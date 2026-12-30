@@ -1,0 +1,29 @@
+up books-de +9.50% +11.65% external/books-de-medium-r24/batch_find_all
+
+books-de                         fix APIs      CPU     wall  low high
+batch                              9   18   +3.43%   +3.75%    0    1
+batch batch_find                   9    9   +4.09%   +4.84%    0    0
+batch batch_find_all               9    9   +2.78%   +2.67%    0    1
+batch family long-r128             1    2   +1.93%   +5.38%    0    0
+batch family long-r24              1    2   +6.26%   +6.57%    0    0
+batch family long-r512             1    2   +1.36%   +2.53%    0    0
+batch family medium-r128           1    2   +6.42%   +9.41%    0    0
+batch family medium-r24            1    2   +7.63%   +8.39%    0    1
+batch family medium-r512           1    2   +3.59%   +3.76%    0    0
+batch family short-r128            1    2   +1.64%   +1.60%    0    0
+batch family short-r24             1    2   -2.51%   -2.44%    0    0
+batch family short-r512            1    2   +4.95%   -0.85%    0    0
+batch length de                    9   18   +3.43%   +3.75%    0    1
+single                             9   18   +4.52%   +5.66%    0    0
+single family long-r128            1    2   +5.90%   +6.70%    0    0
+single family long-r24             1    2   +6.01%   +2.76%    0    0
+single family long-r512            1    2   +2.00%   +2.10%    0    0
+single family medium-r128          1    2   +4.15%   +3.59%    0    0
+single family medium-r24           1    2  +11.01%  +14.04%    0    0
+single family medium-r512          1    2   +4.58%  +16.02%    0    0
+single family short-r128           1    2   +5.13%   +3.47%    0    0
+single family short-r24            1    2   +0.94%   +0.92%    0    0
+single family short-r512           1    2   +1.31%   +2.49%    0    0
+single find                        9    9   +4.03%   +7.18%    0    0
+single find_all_into               9    9   +5.01%   +4.17%    0    0
+single length de                   9   18   +4.52%   +5.66%    0    0

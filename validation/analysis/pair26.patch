@@ -1,0 +1,614 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index a1675252..c8bd20ec 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -10,6 +10,8 @@ pub(crate) struct Facts {
+     heads: Vec<usize>,
+     next: Vec<usize>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
++    // Either u32::MAX or twice the internal rule index plus the side.
++    pub(crate) position_pairs: Box<[u32]>,
+ }
+ 
+ // Pack sixteen rules per word. In each four-bit field the low three
+@@ -163,11 +165,42 @@ impl Layout {
+             heads,
+             next,
+             masks: None,
++            position_pairs: Box::default(),
+         }
+     }
+ }
+ 
+ impl Facts {
++    // Even a veto or a non-nominating term in another rule needs the
++    // original fact. Decide ownership only after interning all conditions.
++    pub(super) fn prepare_position_pairs(&mut self, rules: &[CompiledRule], parsed: &[Parsed<'_>]) {
++        if self.terms.is_empty() || rules.len() > (u32::MAX / 2) as usize {
++            return;
++        }
++        let mut uses = vec![0u8; self.heads.len()];
++        for &fact in &self.terms {
++            uses[fact] = uses[fact].saturating_add(1);
++        }
++        let mut pairs = Vec::new();
++        for (i, rule) in rules.iter().enumerate() {
++            if rule.has_negative || rule.positive != 2 || parsed[i].iter().any(|s| s.threshold != 1)
++            {
++                continue;
++            }
++            let [a, b] = *self.conditions(rules, i) else {
++                unreachable!()
++            };
++            if uses[a] == 1 && uses[b] == 1 {
++                if pairs.is_empty() {
++                    pairs.resize(uses.len(), u32::MAX);
++                }
++                pairs[a] = 2 * i as u32;
++                pairs[b] = 2 * i as u32 + 1;
++            }
++        }
++        self.position_pairs = pairs.into_boxed_slice();
++    }
++
+     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+             return;
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..610e4fb2 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -294,7 +294,10 @@ impl Group {
+                 (index, folded)
+             } else if joint
+                 && independent
+-                && let Some(index) = Index::independent_prefix(&literals)
++                && let Some(index) = Index::independent_prefix(
++                    &literals,
++                    normalization_barriers && pipeline == Transform::NORMALIZE,
++                )
+             {
+                 (index, false)
+             } else {
+@@ -396,6 +399,17 @@ impl Group {
+                     && literals
+                         .iter()
+                         .all(|word| !crate::views::may_change(word, pipeline.bits())),
++                // On the source, a folded hit proves its transformed spelling
++                // only if the key itself survives normalization. Remapping
++                // already rejects every unstable transformed subscriber.
++                source_witness: joint
++                    && ascii_folded
++                    && dictionary.early_witness
++                    && crate::views::NORMALIZE_NONEMPTY
++                    && (remap
++                        || literals
++                            .iter()
++                            .all(|word| !crate::views::may_change(word, pipeline.bits()))),
+                 requires_non_ascii: joint
+                     && NORMALIZE_ASCII_FOLD_SAFE
+                     && pipeline == Transform::NORMALIZE
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..03431434 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -92,6 +92,7 @@ pub(crate) struct Group {
+     pub(crate) ascii_folded: bool,
+     emoji_inert: bool,
+     pub(crate) stable_terms: bool,
++    pub(crate) source_witness: bool,
+     pub(crate) requires_non_ascii: bool,
+     pub(crate) normalization_check: Option<u16>,
+     plan: GroupPlan,
+@@ -457,6 +458,7 @@ impl Compiled {
+         if matches!(input, InputPlan::Combined(_))
+             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+         {
++            facts.prepare_position_pairs(&rules, &parsed);
+             facts.prepare_masks(&rules);
+         }
+         let evaluation_plan = if literal_exists
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..54ebbd9b 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -139,6 +139,21 @@ impl Compiled {
+             {
+                 return ControlFlow::Continue(false);
+             }
++            // Keep the separate raw witness plan on larger remapped inputs.
++            // A failed source attempt can repeat at most one bounded probe.
++            if matches!(goal, Goal::Witness)
++                && group.source_witness
++                && text.len() <= WITNESS_PROBE
++                && (group.raw_words.is_empty() || text.len() <= WITNESS_PREFIX)
++            {
++                self.source_witness(group, text, scratch)?;
++                if crate::views::only_ascii_case_changes(text) {
++                    return ControlFlow::Continue(true);
++                }
++                // An edit may have supplied a missing term or a veto. Start
++                // again in the projected view with no speculative nominees.
++                scratch.ids.clear();
++            }
+             // Counted byte-DFA scans can retire repeated spellings once
+             // the input reaches the full evidence block size. Keep all
+             // witness shortcuts and independent start scans unchanged.
+@@ -205,6 +220,47 @@ impl Compiled {
+         ControlFlow::Continue(false)
+     }
+ 
++    // Each stable folded occurrence survives in the true normalized input.
++    // Replacements are nonempty, so separate source occurrences stay distinct.
++    // The adjacent scalars supply the exact transformed guard classes. Only
++    // a complete positive proof can break before we check for hidden edits.
++    #[inline(never)]
++    fn source_witness(
++        &self,
++        group: &Group,
++        text: &str,
++        scratch: &mut Scratch,
++    ) -> ControlFlow<usize> {
++        use crate::syntax::{UNCONDITIONAL, boundary};
++        scratch.begin_terms(0);
++        group.independent_evidence(text, true, |pattern, span| {
++            for target in &*group.targets[pattern] {
++                if target.scope == Scope::Raw {
++                    let changed = match group.raw_words.get(pattern) {
++                        Some(Some(raw)) => &text[span.clone()] != raw.as_ref(),
++                        _ => text.as_bytes()[span.clone()]
++                            .iter()
++                            .any(u8::is_ascii_uppercase),
++                    };
++                    if changed
++                        || (target.guard != UNCONDITIONAL
++                            && target.guard & boundary::class(text, &span) == 0)
++                    {
++                        continue;
++                    }
++                } else if target.guard != UNCONDITIONAL
++                    && target.guard & boundary::normalized_class(text, &span) == 0
++                {
++                    continue;
++                }
++                if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
++                    scratch.ids.notify(self, target.fact, true)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })
++    }
++
+     // ASCII case folding changes neither offsets nor word boundaries.
+     // The folded index and the input key check prove that every other
+     // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
+@@ -242,10 +298,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch
+-                        .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
++                    scratch.folded_position(self, target, &span);
+                 } else {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -291,7 +344,7 @@ impl Compiled {
+     }
+ 
+     #[inline(never)]
+-    fn scan_normalized(
++    fn scan_normalized<const RETIRE: bool>(
+         &self,
+         index: &crate::search::Normalized,
+         group: &Group,
+@@ -303,6 +356,12 @@ impl Compiled {
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+         index.scan(&group.index, text, |pattern, span| {
++            if RETIRE && scratch.patterns.contains(pattern) {
++                return ControlFlow::Continue(());
++            }
++            // As in the projected tail, every subscriber must prove its
++            // own spelling, boundary and threshold on this occurrence.
++            let mut complete = RETIRE;
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw {
+                     // With stable labels every participating scalar is
+@@ -312,19 +371,27 @@ impl Compiled {
+                         || (target.guard != UNCONDITIONAL
+                             && target.guard & boundary::class(text, &span) == 0)
+                     {
++                        complete = false;
+                         continue;
+                     }
+                 } else if target.guard != UNCONDITIONAL
+                     && target.guard & boundary::normalized_class(text, &span) == 0
+                 {
++                    complete = false;
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    let crossed = scratch.folded_position(self, target, &span);
++                    complete &= target.threshold == 1 || crossed;
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
++                } else {
++                    complete = false;
+                 }
+             }
++            if complete {
++                scratch.patterns.mark_growing(pattern);
++            }
+             ControlFlow::Continue(())
+         })
+     }
+@@ -352,8 +419,12 @@ impl Compiled {
+         scratch.positions.clear();
+         scratch.begin_terms(0);
+         let mut source_base = 0;
++        if RETIRE {
++            // Stable labels and the projected tail share pattern ordinals.
++            scratch.patterns.begin(0);
++        }
+         // Keep the interleaved byte DFA for complete blocks.
+-        if (REMAPPED || (!prefix && !RETIRE))
++        if !prefix
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+@@ -367,7 +438,12 @@ impl Compiled {
+                     return ControlFlow::Continue(true);
+                 }
+             }
+-            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++            let cut = if RETIRE && !REMAPPED {
++                self.scan_normalized::<true>(index, group, text, scratch, goal)?
++            } else {
++                self.scan_normalized::<false>(index, group, text, scratch, goal)?
++            };
++            let Some(cut) = cut else {
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+@@ -379,9 +455,6 @@ impl Compiled {
+             tail = &text[source_base..];
+             consumed = cut - source_base;
+         }
+-        if RETIRE {
+-            scratch.patterns.begin(0);
+-        }
+         loop {
+             let input = if prefix {
+                 &tail[..tail.floor_char_boundary(size)]
+@@ -392,6 +465,14 @@ impl Compiled {
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+                 Projected::folded(input, &mut scratch.projection)
++            } else if !REMAPPED
++                && let crate::search::Index::Prefix(prefix) = &group.index
++                && let Some(impact) = &prefix.impact
++                && impact.clear(input)
++            {
++                // No edited scalar can supply part of a key, and only
++                // raw guards can observe changes outside a key.
++                Transform::NONE.projected_with(input, &mut scratch.projection)
+             } else if group.pipeline == Transform::NORMALIZE
+                 && input.len() >= 128
+                 && !input.is_ascii()
+@@ -476,7 +557,8 @@ impl Compiled {
+                     // on the hit that records its required end. A different
+                     // alternative can still improve the first interval.
+                     if positions {
+-                        let crossed = scratch.record_position(
++                        let crossed = scratch.folded_position(
++                            self,
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
+@@ -772,6 +854,9 @@ impl Compiled {
+         // Joined and raw scans have no competing views. Keep the shared
+         // projection setup and its buffers in the multi-view path.
+         scratch.ranges.clear();
++        scratch
++            .pairs
++            .begin(!self.facts.position_pairs.is_empty() && text.len() < u32::MAX as usize);
+         let goal = if ALL { Goal::Positions } else { Goal::First };
+         if matches!(
+             self.joined_proofs(text, scratch, goal),
+@@ -796,6 +881,18 @@ impl Compiled {
+                 self.visit_views::<ALL>(text, scratch, &mut emit);
+             }
+         }
++        if scratch.pairs.enabled {
++            let rules = self.general_rules();
++            for &id in &scratch.pairs.complete {
++                // Output a complete pair.
++                let entry = &scratch.pairs.entries[id as usize];
++                emit(Match {
++                    id: rules[id as usize].id(),
++                    start: entry.anchor.0 as usize,
++                    end: entry.anchor.1.max(entry.ends[0]).max(entry.ends[1]) as usize,
++                });
++            }
++        }
+         self.emit_positions(scratch, emit);
+     }
+ 
+@@ -1026,7 +1123,90 @@ impl Compiled {
+     }
+ }
+ 
++// A private pair of unit thresholds needs one earliest interval across
++// both sides and the earliest end of each side. An alternative can still
++// improve either value after a pair has become complete.
++#[derive(Default)]
++pub(super) struct PairRanges {
++    entries: Vec<PairRange>,
++    complete: Vec<u32>,
++    epoch: u32,
++    enabled: bool,
++}
++
++#[derive(Default)]
++struct PairRange {
++    epoch: u32,
++    anchor: (u32, u32),
++    ends: [u32; 2],
++}
++
++impl PairRanges {
++    fn begin(&mut self, enabled: bool) {
++        self.enabled = enabled;
++        if enabled {
++            self.complete.clear();
++            self.epoch = self.epoch.wrapping_add(1);
++            if self.epoch == 0 {
++                self.entries.clear();
++                self.epoch = 1;
++            }
++        }
++    }
++
++    #[inline]
++    fn record(&mut self, encoded: u32, source: &Range<usize>) {
++        let rule = encoded / 2;
++        let side = (encoded % 2) as usize;
++        let anchor = (source.start as u32, source.end as u32);
++        if self.entries.len() <= rule as usize {
++            self.entries
++                .resize_with(rule as usize + 1, PairRange::default);
++        }
++        let entry = &mut self.entries[rule as usize];
++        if entry.epoch != self.epoch {
++            // First side on this document.
++            let mut ends = [u32::MAX; 2];
++            ends[side] = anchor.1;
++            *entry = PairRange {
++                epoch: self.epoch,
++                anchor,
++                ends,
++            };
++            return;
++        }
++        // The opposite end is present if the current end is missing.
++        if entry.ends[side] == u32::MAX {
++            // Second side queues the final proof once.
++            self.complete.push(rule);
++        }
++        entry.ends[side] = entry.ends[side].min(anchor.1);
++        entry.anchor = entry.anchor.min(anchor);
++    }
++}
++
+ impl Scratch {
++    // Source checks and guards have already succeeded. Keep this collector
++    // local to joined position scans, across the stable prefix and its tail.
++    #[inline]
++    fn folded_position(
++        &mut self,
++        compiled: &Compiled,
++        target: &Evidence,
++        source: &Range<usize>,
++    ) -> bool {
++        if self.pairs.enabled {
++            let encoded = compiled.facts.position_pairs[target.fact];
++            if encoded != u32::MAX {
++                // Pair slot takes a proved source span.
++                self.pairs.record(encoded, source);
++                // Retirement is unconditional at threshold one.
++                return true;
++            }
++        }
++        self.record_position(target, source)
++    }
++
+     // Shared by a single view and a source-aligned raw batch row. A hit
+     // may count toward a route limit only if all its spellings are exact.
+     pub(super) fn position_hits<'a>(
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..2973ed10 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -251,6 +251,7 @@ pub(crate) struct Scratch {
+     pub(super) patterns: Bitmap,
+     pub(super) positions: Slots<SegmentPosition>,
+     pub(super) ranges: Slots<Bounds>,
++    pub(super) pairs: super::position::PairRanges,
+     routes: Vec<Count>,
+ }
+ 
+diff --git a/matcher_rs/src/search/impact.rs b/matcher_rs/src/search/impact.rs
+new file mode 100644
+index 00000000..0ea9c835
+--- /dev/null
++++ b/matcher_rs/src/search/impact.rs
+@@ -0,0 +1,84 @@
++//! A negative three-byte probe certifies that normalization cannot
++//! contribute a character to this stable prefix dictionary.
++use super::simd;
++use std::ops::ControlFlow;
++
++pub(crate) struct Impact {
++    backend: simd::Backend,
++    tables: simd::Nibbles,
++    empty: bool,
++}
++
++impl Impact {
++    // The caller requires nonempty replacements, stable spellings and
++    // no transformed guards. A disjoint replacement resets all words.
++    pub(super) fn build(text: &str) -> Option<Box<Self>> {
++        // Keep the ordinary preflight on the narrower backends.
++        let backend = simd::Backend::detect().filter(|b| b.rows() >= 32)?;
++        let mut alphabet = vec![0u64; 1024];
++        for c in text.chars() {
++            *alphabet.get_mut(c as usize / 64)? |= 1 << (c as usize % 64);
++        }
++        let present = |c: char| {
++            alphabet
++                .get(c as usize / 64)
++                .is_some_and(|word| word & (1 << (c as usize % 64)) != 0)
++        };
++        let mut keys = Vec::new();
++        for (c, value) in crate::views::normalization_keys() {
++            if value.chars().any(present) {
++                // A four-byte source key may overmatch on its first three
++                // bytes. Shorter than three requires the ordinary preflight.
++                let mut buf = [0; 4];
++                keys.push(*c.encode_utf8(&mut buf).as_bytes().first_chunk::<3>()?);
++            }
++        }
++        // Reserve one bit per lead. Use spare bits on singleton pairs so
++        // that a rare key need not admit an entire 64-character region.
++        let leads = || keys.chunk_by(|a, b| a[0] == b[0]);
++        let mut next = leads().count();
++        let mut tables = [[[0; 16]; 2]; 3];
++        for (i, group) in leads().enumerate() {
++            let shared = 1u8.checked_shl(i as u32)?;
++            for pair in group.chunk_by(|a, b| a[1] == b[1]) {
++                let bit = if pair.len() == 1 && next < 8 {
++                    next += 1;
++                    1 << (next - 1)
++                } else {
++                    shared
++                };
++                for key in pair {
++                    for (row, &b) in tables.iter_mut().zip(key) {
++                        row[0][usize::from(b & 15)] |= bit;
++                        row[1][usize::from(b >> 4)] |= bit;
++                    }
++                }
++            }
++        }
++        Some(Box::new(Self {
++            backend,
++            tables,
++            empty: keys.is_empty(),
++        }))
++    }
++
++    pub(crate) fn clear(&self, text: &str) -> bool {
++        if self.empty {
++            return true;
++        }
++        if text.len() < 128 {
++            return false;
++        }
++        // The first possible key sends the entire source to projection.
++        // A partial scan cannot rule out a later key. Each admitted key
++        // has three bytes, so the final two starts cannot contribute.
++        let done = self
++            .backend
++            .scan(&self.tables, text.as_bytes(), |_, _| ControlFlow::Break(()));
++        matches!(done, ControlFlow::Continue(end) if end == text.len() - 2)
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/search/impact.rs"]
++mod tests;
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..cb6db848 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -10,6 +10,7 @@ mod dense;
+ mod double_array;
+ mod filter;
+ mod first;
++mod impact;
+ mod lanes;
+ mod literal;
+ mod pair;
+@@ -54,6 +55,7 @@ pub(crate) enum Index {
+ }
+ 
+ pub(crate) struct InStartOrder {
++    pub(crate) impact: Option<Box<impact::Impact>>,
+     index: Box<PrefixIndex>,
+     skip: Option<Box<pair::PairFilter>>,
+     text: String,
+@@ -140,7 +142,7 @@ impl Index {
+ 
+     // Prefix probes preserve end order for each individual spelling,
+     // which suffices when different spellings cannot share a counter.
+-    pub(crate) fn independent_prefix(words: &[&str]) -> Option<Self> {
++    pub(crate) fn independent_prefix(words: &[&str], stable_normalization: bool) -> Option<Self> {
+         let index = PrefixIndex::build(words)?;
+         // PrefixIndex caps both cardinality and individual lengths.
+         let mut text = String::with_capacity(words.iter().map(|s| s.len()).sum());
+@@ -153,7 +155,13 @@ impl Index {
+                 text.len() as u32
+             })
+             .collect();
++        let impact = if stable_normalization {
++            impact::Impact::build(&text)
++        } else {
++            None
++        };
+         Some(Self::Prefix(Box::new(InStartOrder {
++            impact,
+             skip: if index.filters_starts() {
+                 None
+             } else {
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 0a658a83..796983e3 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -193,6 +193,21 @@ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+     changed_suffix(text, bits).is_some()
+ }
+ 
++// Iterate occupied normalization pages in scalar order. The membership
++// filter in the prefix index only needs to visit these keys at build time.
++pub(crate) fn normalization_keys() -> impl Iterator<Item = (char, &'static str)> {
++    NORMALIZE
++        .top
++        .iter()
++        .enumerate()
++        .filter(|&(_, page)| *page != [0; 2])
++        .flat_map(|(page, _)| page * 256..page * 256 + 256)
++        .filter_map(|code| {
++            let ch = char::from_u32(code as u32)?;
++            Some((ch, NORMALIZE.lookup(ch)?))
++        })
++}
++
+ pub(super) fn changed_suffix(text: &str, bits: u16) -> Option<&str> {
+     let text = untested(text, bits);
+     let mut rest = text;
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 237c4c70..470bdd92 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -62,7 +62,7 @@ pub(crate) use mapping::{
+     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+     romanization_preserves,
+ };
+-pub(crate) use mapping::{may_change, required::Required};
++pub(crate) use mapping::{may_change, normalization_keys, required::Required};
+ mod pipeline;
+ mod prefix;
+ mod projection;

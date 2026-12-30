@@ -1,0 +1,20 @@
+up rules-batch +12.30% +14.62% external/en-medium-localized/batch_find_all
+up rules-batch +10.99% +12.83% external/nl-medium-topics/batch_find_all
+up rules-batch +14.84% +43.29% external/nl-short-choices/batch_find_all
+up rules-batch +11.86% +12.40% external/it-medium-exceptions/batch_find
+up rules-batch +9.42% +16.71% external/de-medium-exceptions/batch_find
+up rules-batch +12.39% +12.24% external/it-medium-topics/batch_find_all
+up rules-batch +13.56% +13.50% external/fr-medium-choices/batch_find_all
+up rules-batch +8.87% +23.64% external/en-medium-choices/batch_find
+
+rules-batch                      fix APIs      CPU     wall  low high
+batch                             72  144   +4.68%   +5.09%    0    8
+batch batch_find                  72   72   +4.22%   +3.97%    0    3
+batch batch_find_all              72   72   +5.15%   +6.21%    0    5
+batch family choices              18   36   +6.21%   +8.67%    0    3
+batch family exceptions           18   36   +4.16%   +4.03%    0    2
+batch family localized            18   36   +3.96%   +2.99%    0    1
+batch family topics               18   36   +4.40%   +4.74%    0    2
+batch length long                 24   48   +3.11%   +4.54%    0    0
+batch length medium               24   48   +6.07%   +6.23%    0    7
+batch length short                24   48   +4.88%   +4.51%    0    1

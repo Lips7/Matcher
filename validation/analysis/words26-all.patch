@@ -1,0 +1,399 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 16077947..1ecc4527 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -93,12 +93,81 @@ pub(super) enum InputPlan {
+ pub(super) struct InputViews {
+     bits: u16,
+     merged: Group,
++    folded: Option<Box<FoldedLiterals>>,
+     ascii: Option<Box<[Group]>>,
+     reduced: Option<ReducedViews>,
+     // Changes that would invalidate the shared compact scan.
+     join_check: Option<u16>,
+ }
+ 
++// Whole-result queries for independent words can retire each posting
++// separately. Several source spellings may have the same normalized key.
++pub(crate) struct FoldedLiterals {
++    pub index: crate::search::Index,
++    pub ascii_folded: bool,
++    pub postings: Box<[LiteralPosting]>,
++}
++
++pub(crate) struct LiteralPosting {
++    pub id: crate::RuleId,
++    pub raw: Option<Box<str>>,
++}
++
++impl FoldedLiterals {
++    fn build(groups: &[Group], source: &super::RuleInput<'_>) -> Option<Box<Self>> {
++        use crate::search::Index;
++        if !crate::views::NORMALIZE_NONEMPTY
++            || !matches!(source.plan, super::EvaluationPlan::Literals)
++            || groups.len() != 2
++            || groups.iter().all(Group::single_literal_proof)
++        {
++            return None;
++        }
++        let mut rows = Vec::with_capacity(source.rules.len());
++        for (rule, terms) in source.rules.iter().zip(source.parsed) {
++            let [term] = &*terms[0].alternatives else {
++                return None;
++            };
++            let word = term.literal.as_ref();
++            let (key, raw) = match rule.transform {
++                Transform::NONE if word.len() <= crate::search::MAX_OVERLAP_PATTERN => {
++                    (Transform::NORMALIZE.apply(word), Some(Box::from(word)))
++                }
++                // The parser already normalized this spelling.
++                Transform::NORMALIZE => (std::borrow::Cow::Borrowed(word), None),
++                _ => return None,
++            };
++            rows.push((key, LiteralPosting { id: rule.id(), raw }));
++        }
++        rows.sort_unstable_by(|a, b| a.0.cmp(&b.0));
++        if rows
++            .chunk_by(|a, b| a.0 == b.0)
++            .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
++        {
++            return None;
++        }
++        // Both DFA and trie output chains include every ordinal for equal
++        // keys. One ordinal now names exactly one posting and one rule.
++        let keys: Vec<_> = rows.iter().map(|row| row.0.as_ref()).collect();
++        let (index, ascii_folded) = if crate::views::NORMALIZE_ASCII_FOLD_SAFE
++            && let Some(index) = Index::build_ascii_folded(&keys).ok()?
++        {
++            (index, true)
++        } else if !keys[0].as_bytes()[0].is_ascii()
++            && let Some(index) = Index::small_dense(&keys)
++        {
++            (index, false)
++        } else {
++            (Index::build(&keys, false).ok()?, false)
++        };
++        Some(Box::new(Self {
++            index,
++            ascii_folded,
++            postings: rows.into_iter().map(|(_, posting)| posting).collect(),
++        }))
++    }
++}
++
+ // A guarded match can disappear even when deletion leaves its literal
+ // intact. Every alternative matters here, including vetoes.
+ fn deletion_marks(parsed: &[Parsed<'_>]) -> Option<u64> {
+@@ -338,6 +407,7 @@ impl InputPlan {
+             reduced_groups(false, groups, prior, source, layout).or_else(|| shared_barrier(groups));
+         Self::Identity(Box::new(InputViews {
+             join_check: joined_check(&merged, source),
++            folded: FoldedLiterals::build(groups, source),
+             bits,
+             merged,
+             ascii,
+@@ -409,6 +479,25 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
+ }
+ 
+ impl Compiled {
++    pub(crate) fn folded_literals(&self, text: &str) -> Option<&FoldedLiterals> {
++        let InputPlan::Identity(views) = &self.input else {
++            return None;
++        };
++        let folded = views.folded.as_deref()?;
++        // Preserve the tiled scan for long inputs and reduced plans that
++        // already eliminate one or both scanners for ASCII input.
++        if text.len() > crate::views::CACHE_BYTES
++            || (views
++                .ascii
++                .as_deref()
++                .is_some_and(|groups| groups.len() < 2)
++                && text.is_ascii())
++        {
++            return None;
++        }
++        Some(folded)
++    }
++
+     pub(crate) fn combined_index(&self) -> Option<&Group> {
+         match &self.input {
+             InputPlan::Combined(group) => Some(group),
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 3ebfbee0..193f9e50 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -12,6 +12,7 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, syn
+ 
+ pub(crate) use anchors::AnchorPlan;
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
++pub(crate) use input::FoldedLiterals;
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+ pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 5faccaf9..06cfab42 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -183,10 +183,10 @@ impl Group {
+     }
+ 
+     #[inline]
+-    // A stream plan has one unconditional segment per rule. Equal posting
++    // A literal plan has one unconditional segment per rule. Equal posting
+     // and rule counts therefore exclude rules with multiple alternatives.
+     pub(crate) fn single_posting_literals(&self) -> bool {
+-        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
++        self.literal_only() && self.subscribers.len() == self.rules.len()
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/src/query/literals/mod.rs b/matcher_rs/src/query/literals/mod.rs
+index 4f898992..001ee2c9 100644
+--- a/matcher_rs/src/query/literals/mod.rs
++++ b/matcher_rs/src/query/literals/mod.rs
+@@ -11,9 +11,9 @@ use super::{
+     stream::{Goal, Stream},
+ };
+ use crate::{
+-    RuleId,
+-    compiler::{Compiled, Group, LiteralHit, RuleIndex},
+-    views::Transform,
++    Match, RuleId,
++    compiler::{Compiled, FoldedLiterals, Group, LiteralHit, RuleIndex},
++    views::{Projected, Transform},
+ };
+ 
+ const PREFIX_BYTES: usize = 64;
+@@ -34,6 +34,55 @@ impl Transform {
+     }
+ }
+ 
++impl FoldedLiterals {
++    // An exact raw occurrence contributes its whole normalized key. The
++    // source check rejects aliases and partial expansions. Do not suppress
++    // repeated DFA states or suffixes until each raw posting has matched.
++    #[inline(never)]
++    pub(crate) fn collect(&self, text: &str, emit: &mut dyn FnMut(Match)) {
++        super::SCRATCH.with_borrow_mut(|scratch| {
++            let view = if self.ascii_folded {
++                Projected::folded(text, &mut scratch.projection)
++            } else if text.len() >= 128
++                && !text.is_ascii()
++                && let Some(view) = Projected::aligned(text, None, &mut scratch.projection)
++            {
++                view
++            } else {
++                Transform::NORMALIZE.projected_with(text, &mut scratch.projection)
++            };
++            let seen = &mut scratch.patterns;
++            seen.begin(0);
++            let mut remaining = self.postings.len();
++            let _ = self.index.group_hits(&view.text, |pattern, span| {
++                if seen.contains(pattern) {
++                    return ControlFlow::Continue(());
++                }
++                let range = view.original(span);
++                let posting = &self.postings[pattern];
++                if let Some(word) = &posting.raw
++                    && text[range.clone()] != **word
++                {
++                    return ControlFlow::Continue(());
++                }
++                seen.mark_growing(pattern);
++                emit(Match {
++                    id: posting.id,
++                    start: range.start,
++                    end: range.end,
++                });
++                remaining -= 1;
++                if remaining == 0 {
++                    ControlFlow::Break(())
++                } else {
++                    ControlFlow::Continue(())
++                }
++            });
++            view.recycle(&mut scratch.projection);
++        });
++    }
++}
++
+ impl Compiled {
+     pub(crate) fn all_literals(
+         &self,
+@@ -44,6 +93,9 @@ impl Compiled {
+         if let Some(rules) = self.plain_rules() {
+             return rules.all_ids(text, bits, output);
+         }
++        if let Some(plan) = self.folded_literals(text) {
++            return plan.collect(text, &mut |hit| output.push(hit.id));
++        }
+         if let [group] = self.groups.as_slice()
+             && group.single_literal_proof()
+         {
+diff --git a/matcher_rs/src/query/mod.rs b/matcher_rs/src/query/mod.rs
+index 35163619..87c9fa62 100644
+--- a/matcher_rs/src/query/mod.rs
++++ b/matcher_rs/src/query/mod.rs
+@@ -167,6 +167,8 @@ impl Compiled {
+             }
+         } else if self.independent_literals() {
+             self.independent_positions(text, output);
++        } else if let Some(plan) = self.folded_literals(text) {
++            plan.collect(text, &mut |hit| output.push(hit));
+         } else {
+             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
+         }
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index a476ae94..ec28fd53 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1976,3 +1976,149 @@ fn stable_prefix_keeps_transformed_guards_and_raw_neighbors_separate() {
+         }
+     }
+ }
++
++#[test]
++fn complete_literal_scans_keep_aliases_live_until_the_raw_spelling_matches() {
++    let m = Matcher::builder()
++        .add_expression(1, P::NORMALIZE, "fi")
++        .add_literal(3, P::NONE, "fi")
++        .add_expression(5, P::NONE, "FFI")
++        .add_literal(7, P::NONE, "ﬃ")
++        .add_expression(9, P::NORMALIZE, "ﬃ")
++        .add_expression(11, P::NONE, "ffi{1,}")
++        .add_literal(13, P::NORMALIZE, "bar")
++        .add_literal(15, P::NORMALIZE, "cat")
++        .add_literal(u32::MAX, P::NONE, "dog")
++        .build()
++        .unwrap();
++    assert!(m.compiled.folded_literals("fi").unwrap().ascii_folded);
++    check_proofs(&m, "ﬃ", &[(1, "ﬃ"), (7, "ﬃ"), (9, "ﬃ")]);
++    for n in [1, 43, 128, 4096] {
++        let text = format!("{} FFI ffi", "ﬃ".repeat(n));
++        check_proofs(
++            &m,
++            &text,
++            &[
++                (1, "ﬃ"),
++                (3, "fi"),
++                (5, "FFI"),
++                (7, "ﬃ"),
++                (9, "ﬃ"),
++                (11, "ffi"),
++            ],
++        );
++    }
++    let text = "FFI ".repeat(9000);
++    assert!(m.compiled.folded_literals(&text).is_none());
++    check_proofs(&m, &text, &[(1, "FI"), (5, "FFI"), (9, "FFI")]);
++}
++
++#[test]
++fn joint_literals_compare_exact_bytes_in_each_scope() {
++    let mut m = Matcher::builder()
++        .add_expression(1, P::NONE, "Α")
++        .add_expression(2, P::NORMALIZE, "Α")
++        .add_literal(3, P::NONE, "α")
++        .add_literal(4, P::NORMALIZE, "θα")
++        .add_literal(5, P::NONE, "θα")
++        .add_literal(u32::MAX, P::NONE, "Ａ")
++        .build()
++        .unwrap();
++    assert!(!m.compiled.folded_literals("θα").unwrap().ascii_folded);
++    let text = format!("{}θα Α Ａ", "ΘΑ".repeat(1600));
++    let docs = ["α", "Α", "ΘΑ", "Ａ", &text, "θα", "Θα", "θα α ΘΑ"];
++    let expected = docs.map(|doc| checked_positions(&m, doc));
++    let mut batch = m.batch_find_all(&docs);
++    for hits in &mut batch {
++        hits.sort_by_key(|hit| hit.id);
++    }
++    assert_eq!(batch, expected);
++    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
++    assert_eq!(expected, docs.map(|doc| checked_positions(&m, doc)));
++}
++
++#[test]
++fn joint_literals_need_exactly_one_unguarded_spelling_per_rule() {
++    for word in ["abc|def", r"\babc", "abc{2,}", "abc~def"] {
++        let m = Matcher::builder()
++            .add_expression(1, P::NONE, word)
++            .add_expression(2, P::NONE, "abc")
++            .add_expression(3, P::NORMALIZE, "x")
++            .build()
++            .unwrap();
++        assert!(m.compiled.folded_literals("abc").is_none());
++    }
++}
++
++#[test]
++fn one_posting_per_rule_settles_aliases_across_expansions_and_tiles() {
++    let m = Matcher::builder()
++        .add_literal(1, P::NORMALIZE, "ß")
++        .add_expression(3, P::NORMALIZE, "SS")
++        .add_literal(5, P::NORMALIZE, "fi")
++        .add_literal(7, P::NORMALIZE, "ffi")
++        .add_literal(9, P::NORMALIZE, "Α")
++        .add_expression(u32::MAX, P::NORMALIZE, "sffiα")
++        .build()
++        .unwrap();
++    let [group] = m.compiled.groups.as_slice() else {
++        panic!("expected one normalized view")
++    };
++    assert!(group.stream_index().is_none() && group.shift_plan().is_none());
++    assert!(group.single_posting_literals());
++    let expected = [
++        (1, "ß"),
++        (3, "ß"),
++        (5, "ﬃ"),
++        (7, "ﬃ"),
++        (9, "Α"),
++        (u32::MAX, "ßﬃΑ"),
++    ];
++    // The final spelling begins inside the first expansion and spans the tile cut.
++    for n in [0, crate::views::CACHE_BYTES - "ß".len()] {
++        let text = format!("{}ßﬃΑ ssffiα", ".".repeat(n));
++        check_proofs(&m, &text, &expected);
++    }
++}
++
++#[test]
++fn one_posting_retains_each_shift_alias_once() {
++    let m = Matcher::builder()
++        .add_literal(2, P::NORMALIZE, "ß")
++        .add_literal(3, P::NORMALIZE, "SS")
++        .add_expression(4, P::NORMALIZE, "fi")
++        .add_expression(5, P::NORMALIZE, "sffi")
++        .build()
++        .unwrap();
++    let group = &m.compiled.groups[0];
++    assert!(group.shift_plan().is_some() && group.single_posting_literals());
++    check_proofs(
++        &m,
++        "ßﬃ ssffi ßﬃ",
++        &[(2, "ß"), (3, "ß"), (4, "ﬃ"), (5, "ßﬃ")],
++    );
++}
++
++#[test]
++fn alternatives_and_companions_can_still_improve_a_literal_span() {
++    let m = Matcher::builder()
++        .add_expression(2, P::NORMALIZE, "xy|abc")
++        .add_literal(3, P::NORMALIZE, "abc")
++        .build()
++        .unwrap();
++    assert!(!m.compiled.groups[0].single_posting_literals());
++    check_proofs(&m, "XY ABC", &[(2, "XY"), (3, "ABC")]);
++
++    let both = P::NORMALIZE | P::DELETE;
++    let m = Matcher::builder()
++        .add_literal(4, both, "ab")
++        .add_expression(5, both, "tm")
++        .build()
++        .unwrap();
++    let text = "Ａ™b ab";
++    let groups = m.compiled.input_groups(text, None, false);
++    assert_eq!(groups.len(), 2);
++    assert!(groups.iter().all(|group| group.single_posting_literals()));
++    // Ordinary finds ab later. Compact finds it earlier but never sees tm.
++    check_proofs(&m, text, &[(4, "Ａ™b"), (5, "™")]);
++}

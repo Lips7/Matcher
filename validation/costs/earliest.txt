@@ -1,0 +1,13 @@
+worker scope mode n cpu_fixed wall_fixed worst_drop best_drop worst_omitted largest_cell_share
+watch26 all single 387 -10.93% -10.64% -6.38% -13.21% novel-hold-s 2.62%
+watch26 short single 129 -6.23% -6.72% -1.85% -7.71% novel-hold-s 3.07%
+watch26 medium single 129 -27.44% -27.59% -14.40% -34.58% novel-hold-s 3.63%
+watch26 long single 129 -6.08% -5.62% -4.76% -7.46% novel-hold-s 3.55%
+watch26 short_medium single 258 -24.59% -24.79% -12.63% -30.88% novel-hold-s 3.15%
+watch26 other_than_case single 288 -4.20% -3.31% -2.52% -5.22% language-s 3.60%
+watch26 all batch 387 -7.18% -8.64% -4.59% -8.92% novel-hold-b 2.73%
+watch26 short batch 129 -0.37% -0.19% -0.09% -0.72% novel-hold-b 2.25%
+watch26 medium batch 129 -16.01% -16.61% -10.42% -20.24% novel-hold-b 3.67%
+watch26 long batch 129 -4.89% -6.66% -3.32% -6.44% language-b 3.64%
+watch26 short_medium batch 258 -14.13% -14.64% -9.03% -17.89% novel-hold-b 3.23%
+watch26 other_than_case batch 288 -4.04% -5.62% -1.81% -5.51% language-b 3.66%

@@ -1,0 +1,26 @@
+
+vocab-fr                         fix APIs      CPU     wall  low high
+batch                              9    9   -0.16%   -0.70%    0    0
+batch batch_find                   9    9   -0.16%   -0.70%    0    0
+batch family long-r128             1    1   -0.37%  +37.23%    0    0
+batch family long-r24              1    1   +1.43%   +1.50%    0    0
+batch family long-r512             1    1   -2.85%  -19.12%    0    0
+batch family medium-r128           1    1   -1.98%   -0.46%    0    0
+batch family medium-r24            1    1   -1.42%   -1.80%    0    0
+batch family medium-r512           1    1   +1.86%   +3.03%    0    0
+batch family short-r128            1    1   -2.82%   -0.12%    0    0
+batch family short-r24             1    1   -0.67%   -0.78%    0    0
+batch family short-r512            1    1   +5.63%  -16.51%    0    0
+batch length fr                    9    9   -0.16%   -0.70%    0    0
+single                             9    9   +2.23%   +2.79%    0    0
+single family long-r128            1    1   +5.26%   -6.14%    0    0
+single family long-r24             1    1   -0.02%   -0.11%    0    0
+single family long-r512            1    1   -0.33%  -26.75%    0    0
+single family medium-r128          1    1   -0.12%   +0.40%    0    0
+single family medium-r24           1    1   +0.91%  +14.15%    0    0
+single family medium-r512          1    1   +2.03%  +47.60%    0    0
+single family short-r128           1    1   -1.99%   -0.21%    0    0
+single family short-r24            1    1   -0.46%  -17.03%    0    0
+single family short-r512           1    1  +15.87%  +33.19%    0    0
+single find                        9    9   +2.23%   +2.79%    0    0
+single length fr                   9    9   +2.23%   +2.79%    0    0

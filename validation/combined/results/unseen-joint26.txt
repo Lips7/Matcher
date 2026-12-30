@@ -1,0 +1,12 @@
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   +0.52%   +2.53%    0    0
+single family rank0n192           24   96   -0.13%   +2.42%    0    0
+single family rank512n1024        21   84   +1.26%   +2.66%    0    0
+single find                       45   45   +0.87%   +2.74%    0    0
+single find_all_into              45   45   -0.60%   +0.77%    0    0
+single is_match                   45   45   +0.51%   +3.22%    0    0
+single length long                15   60   +0.39%   +3.02%    0    0
+single length medium              15   60   -0.44%   +1.70%    0    0
+single length short               15   60   +1.61%   +2.87%    0    0
+single match_ids_into             45   45   +1.29%   +3.41%    0    0

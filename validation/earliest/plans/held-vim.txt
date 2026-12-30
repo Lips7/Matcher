@@ -1,0 +1,10 @@
+external/held-vim-raw64/batch_find
+external/held-vim-mix128/find
+external/held-vim-control64/find
+external/held-vim-mix16/find
+external/held-vim-mix16/batch_find
+external/held-vim-mix64/find
+external/held-vim-raw64/find
+external/held-vim-mix128/batch_find
+external/held-vim-mix64/batch_find
+external/held-vim-control64/batch_find

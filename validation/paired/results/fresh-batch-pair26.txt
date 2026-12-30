@@ -1,0 +1,10 @@
+
+fresh-batch                      fix APIs      CPU     wall  low high
+batch                             18   36   +3.05%   +1.02%    0    0
+batch batch_find                  18   18   +2.66%   -1.07%    0    0
+batch batch_find_all              18   18   +3.44%   +3.15%    0    0
+batch family mixed                 9   18   +4.33%   +5.82%    0    0
+batch family mixed-small           9   18   +1.79%   -3.56%    0    0
+batch length long                  6   12   +0.93%   +2.97%    0    0
+batch length medium                6   12   +5.28%   +0.26%    0    0
+batch length short                 6   12   +2.99%   -0.15%    0    0

@@ -1,0 +1,13 @@
+up rules-eval +20.21% +86.62% external/nl-medium-choices/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72  144   +5.48%   +8.21%    0    1
+single family choices             18   36   +6.48%  +10.30%    0    1
+single family exceptions          18   36   +5.33%  +11.30%    0    0
+single family localized           18   36   +4.16%   +4.80%    0    0
+single family topics              18   36   +5.96%   +6.55%    0    0
+single find                       72   72   +4.78%   +7.61%    0    1
+single find_all_into              72   72   +6.18%   +8.80%    0    0
+single length long                24   48   +3.89%   +4.82%    0    0
+single length medium              24   48   +7.18%  +10.83%    0    1
+single length short               24   48   +5.38%   +9.06%    0    0

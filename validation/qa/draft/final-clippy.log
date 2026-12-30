@@ -1,0 +1,5 @@
+    Blocking waiting for file lock on package cache
+   Compiling pyo3-ffi v0.30.1
+   Compiling pyo3 v0.30.1
+   Compiling matcher_py v1.0.0 (/workspace/scratch/ongoing/twentysixth/draft/matcher_py)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 26.51s

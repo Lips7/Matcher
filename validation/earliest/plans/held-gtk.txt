@@ -1,0 +1,10 @@
+external/held-gtk-control64/find
+external/held-gtk-mix16/batch_find
+external/held-gtk-raw64/find
+external/held-gtk-mix128/find
+external/held-gtk-mix128/batch_find
+external/held-gtk-mix16/find
+external/held-gtk-control64/batch_find
+external/held-gtk-mix64/find
+external/held-gtk-raw64/batch_find
+external/held-gtk-mix64/batch_find

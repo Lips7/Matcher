@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;T=$O/twentysixth;q=$T/qa/draft
+. "$s/tool-env"
+cd /workspace/Matcher
+base=$(git rev-parse 2eb0cb37);draft=$(cat "$T/draft-rev");tip=$(cat "$T/contract-rev")
+test "$(git rev-parse "$draft^")" = "$base";test "$(git rev-parse "$tip^")" = "$draft"
+test -z "$(git -C "$T/draft" status --porcelain)"
+test -z "$(git -C "$T/contract" status --porcelain)"
+git diff --check "$base" "$tip"
+git diff "$base" "$draft" -- matcher_rs |cmp - "$T/joint26-all.patch"
+git diff "$draft" "$tip" |cmp - "$T/contracts.patch"
+git diff --exit-code "$draft" "$tip" -- matcher_rs/src
+git diff --name-only "$draft" "$tip" |cmp - <(printf '%s\n' DESIGN.md matcher_rs/tests/unit/query/frontier.rs)
+for name in lint cross native oracles;do test -f "$q/$name.done";done
+for name in earliest paired combined dependencies hold-words26 hold-joint26;do test -f "$T/$name/all.done";done
+for name in joint26 words26;do
+ test -f "$T/$name-oracle.done";test -f "$T/$name-verified.done"
+ for group in hold scope;do cmp "$T/$name-$group.tsv" "$O/twentyfifth/$group/oracle.tsv";done
+done
+grep -q '^all 521 0 1' "$T/native.log"
+grep -q '^extended 1 0 0' "$T/native.log"
+grep -q '^nodefault 511 0 1' "$T/native.log"
+grep -q '319 passed; 0 failed' "$q/msrv.log"
+grep -q '11 passed; 0 failed' "$T/contract.log"
+grep -q 'passed=208 failed=0' "$q/cross/result"
+test "$(grep -c 'passed=315 failed=0' "$q/cross/result")" = 2
+grep -q '692160 interface checks' "$q/random.log"
+grep -q '2007040 core checks' "$q/scalars.log"
+grep -q '18564 documents' "$q/oracles.out"
+grep -qx '186 native tables verified' "$T/assemble.log"
+(cd "$T/package/validation";sha256sum --quiet -c ARCHIVE.sha256)
+python3 -B "$T/package/validation/workers.py"
+(cd "$T/contract";cargo fmt --all -- --check)
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$base"
+test "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)" = "$base"
+test -s "$T/acceptance.md"
+git merge --ff-only "$tip"
+git push origin perf/matcher
+git ls-remote origin refs/heads/perf/matcher |tee "$T/remote"
+test "$(cut -f1 "$T/remote")" = "$tip"
+echo 'Verified delivery'

@@ -1,0 +1,11 @@
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72   72   +0.51%   +2.91%    0    0
+single family choices             18   18   +0.02%   +0.72%    0    0
+single family exceptions          18   18   -0.24%   -2.25%    0    0
+single family localized           18   18   +1.04%   +3.29%    0    0
+single family topics              18   18   +1.21%  +10.27%    0    0
+single find                       72   72   +0.51%   +2.91%    0    0
+single length long                24   24   -1.06%   -1.73%    0    0
+single length medium              24   24   +1.19%   +3.36%    0    0
+single length short               24   24   +1.41%   +7.29%    0    0

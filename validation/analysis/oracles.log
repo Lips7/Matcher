@@ -1,0 +1,10 @@
+f26827a1e40b5a0bbe37b32f4d2c4d8c79b87f986c00a5f0d754ffedace259d0  /workspace/scratch/checked11folded-target/release/libmatcher_rs.rlib
+Passed 96 documents (279790 UTF-8 bytes) over 48 dictionaries; single and batch find/is_match/find_any/match_ids/find_all agree with str::find.
+f26827a1e40b5a0bbe37b32f4d2c4d8c79b87f986c00a5f0d754ffedace259d0  /workspace/scratch/checked11folded-target/release/libmatcher_rs.rlib
+/workspace/scratch/rethink/mine/compounds: cumulative 144 fixtures, 10110 documents, 10 contracts
+/workspace/scratch/continuum/unstable/novel: cumulative 243 fixtures, 17286 documents, 10 contracts
+/workspace/scratch/continuum/unstable/language: cumulative 261 fixtures, 18564 documents, 10 contracts
+PASS 560 dictionaries 69216 document-fixture pairs 692160 interface checks
+Wed Dec 30 03:05:49 UTC 2026
+PASS 448 dictionaries 200704 document-fixture pairs 2007040 core checks 802816 buffer checks 3136 explicit source and guard checks
+Wed Dec 30 03:08:23 UTC 2026

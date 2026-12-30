@@ -1,0 +1,6 @@
+books aa 108 verified
+books pair26 108 verified
+vocab aa 108 verified
+vocab pair26 108 verified
+held aa 100 verified
+held pair26 100 verified

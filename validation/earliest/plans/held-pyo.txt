@@ -1,0 +1,10 @@
+external/held-pyo-raw64/find
+external/held-pyo-mix64/find
+external/held-pyo-control64/batch_find
+external/held-pyo-mix128/batch_find
+external/held-pyo-raw64/batch_find
+external/held-pyo-mix128/find
+external/held-pyo-control64/find
+external/held-pyo-mix64/batch_find
+external/held-pyo-mix16/batch_find
+external/held-pyo-mix16/find

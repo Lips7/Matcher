@@ -1,0 +1,390 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index a1675252..c8bd20ec 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -10,6 +10,8 @@ pub(crate) struct Facts {
+     heads: Vec<usize>,
+     next: Vec<usize>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
++    // Either u32::MAX or twice the internal rule index plus the side.
++    pub(crate) position_pairs: Box<[u32]>,
+ }
+ 
+ // Pack sixteen rules per word. In each four-bit field the low three
+@@ -163,11 +165,42 @@ impl Layout {
+             heads,
+             next,
+             masks: None,
++            position_pairs: Box::default(),
+         }
+     }
+ }
+ 
+ impl Facts {
++    // Even a veto or a non-nominating term in another rule needs the
++    // original fact. Decide ownership only after interning all conditions.
++    pub(super) fn prepare_position_pairs(&mut self, rules: &[CompiledRule], parsed: &[Parsed<'_>]) {
++        if self.terms.is_empty() || rules.len() > (u32::MAX / 2) as usize {
++            return;
++        }
++        let mut uses = vec![0u8; self.heads.len()];
++        for &fact in &self.terms {
++            uses[fact] = uses[fact].saturating_add(1);
++        }
++        let mut pairs = Vec::new();
++        for (i, rule) in rules.iter().enumerate() {
++            if rule.has_negative || rule.positive != 2 || parsed[i].iter().any(|s| s.threshold != 1)
++            {
++                continue;
++            }
++            let [a, b] = *self.conditions(rules, i) else {
++                unreachable!()
++            };
++            if uses[a] == 1 && uses[b] == 1 {
++                if pairs.is_empty() {
++                    pairs.resize(uses.len(), u32::MAX);
++                }
++                pairs[a] = 2 * i as u32;
++                pairs[b] = 2 * i as u32 + 1;
++            }
++        }
++        self.position_pairs = pairs.into_boxed_slice();
++    }
++
+     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+             return;
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 3ebfbee0..03431434 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -458,6 +458,7 @@ impl Compiled {
+         if matches!(input, InputPlan::Combined(_))
+             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+         {
++            facts.prepare_position_pairs(&rules, &parsed);
+             facts.prepare_masks(&rules);
+         }
+         let evaluation_plan = if literal_exists
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index acd663d5..54ebbd9b 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -298,10 +298,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    scratch
+-                        .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
++                    scratch.folded_position(self, target, &span);
+                 } else {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -384,7 +381,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if positions {
+-                    let crossed = scratch.record_position(target, &span);
++                    let crossed = scratch.folded_position(self, target, &span);
+                     complete &= target.threshold == 1 || crossed;
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+@@ -560,7 +557,8 @@ impl Compiled {
+                     // on the hit that records its required end. A different
+                     // alternative can still improve the first interval.
+                     if positions {
+-                        let crossed = scratch.record_position(
++                        let crossed = scratch.folded_position(
++                            self,
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+                         );
+@@ -856,6 +854,9 @@ impl Compiled {
+         // Joined and raw scans have no competing views. Keep the shared
+         // projection setup and its buffers in the multi-view path.
+         scratch.ranges.clear();
++        scratch
++            .pairs
++            .begin(!self.facts.position_pairs.is_empty() && text.len() < u32::MAX as usize);
+         let goal = if ALL { Goal::Positions } else { Goal::First };
+         if matches!(
+             self.joined_proofs(text, scratch, goal),
+@@ -880,6 +881,18 @@ impl Compiled {
+                 self.visit_views::<ALL>(text, scratch, &mut emit);
+             }
+         }
++        if scratch.pairs.enabled {
++            let rules = self.general_rules();
++            for &id in &scratch.pairs.complete {
++                // Output a complete pair.
++                let entry = &scratch.pairs.entries[id as usize];
++                emit(Match {
++                    id: rules[id as usize].id(),
++                    start: entry.anchor.0 as usize,
++                    end: entry.anchor.1.max(entry.ends[0]).max(entry.ends[1]) as usize,
++                });
++            }
++        }
+         self.emit_positions(scratch, emit);
+     }
+ 
+@@ -1110,7 +1123,90 @@ impl Compiled {
+     }
+ }
+ 
++// A private pair of unit thresholds needs one earliest interval across
++// both sides and the earliest end of each side. An alternative can still
++// improve either value after a pair has become complete.
++#[derive(Default)]
++pub(super) struct PairRanges {
++    entries: Vec<PairRange>,
++    complete: Vec<u32>,
++    epoch: u32,
++    enabled: bool,
++}
++
++#[derive(Default)]
++struct PairRange {
++    epoch: u32,
++    anchor: (u32, u32),
++    ends: [u32; 2],
++}
++
++impl PairRanges {
++    fn begin(&mut self, enabled: bool) {
++        self.enabled = enabled;
++        if enabled {
++            self.complete.clear();
++            self.epoch = self.epoch.wrapping_add(1);
++            if self.epoch == 0 {
++                self.entries.clear();
++                self.epoch = 1;
++            }
++        }
++    }
++
++    #[inline]
++    fn record(&mut self, encoded: u32, source: &Range<usize>) {
++        let rule = encoded / 2;
++        let side = (encoded % 2) as usize;
++        let anchor = (source.start as u32, source.end as u32);
++        if self.entries.len() <= rule as usize {
++            self.entries
++                .resize_with(rule as usize + 1, PairRange::default);
++        }
++        let entry = &mut self.entries[rule as usize];
++        if entry.epoch != self.epoch {
++            // First side on this document.
++            let mut ends = [u32::MAX; 2];
++            ends[side] = anchor.1;
++            *entry = PairRange {
++                epoch: self.epoch,
++                anchor,
++                ends,
++            };
++            return;
++        }
++        // The opposite end is present if the current end is missing.
++        if entry.ends[side] == u32::MAX {
++            // Second side queues the final proof once.
++            self.complete.push(rule);
++        }
++        entry.ends[side] = entry.ends[side].min(anchor.1);
++        entry.anchor = entry.anchor.min(anchor);
++    }
++}
++
+ impl Scratch {
++    // Source checks and guards have already succeeded. Keep this collector
++    // local to joined position scans, across the stable prefix and its tail.
++    #[inline]
++    fn folded_position(
++        &mut self,
++        compiled: &Compiled,
++        target: &Evidence,
++        source: &Range<usize>,
++    ) -> bool {
++        if self.pairs.enabled {
++            let encoded = compiled.facts.position_pairs[target.fact];
++            if encoded != u32::MAX {
++                // Pair slot takes a proved source span.
++                self.pairs.record(encoded, source);
++                // Retirement is unconditional at threshold one.
++                return true;
++            }
++        }
++        self.record_position(target, source)
++    }
++
+     // Shared by a single view and a source-aligned raw batch row. A hit
+     // may count toward a route limit only if all its spellings are exact.
+     pub(super) fn position_hits<'a>(
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..2973ed10 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -251,6 +251,7 @@ pub(crate) struct Scratch {
+     pub(super) patterns: Bitmap,
+     pub(super) positions: Slots<SegmentPosition>,
+     pub(super) ranges: Slots<Bounds>,
++    pub(super) pairs: super::position::PairRanges,
+     routes: Vec<Count>,
+ }
+ 
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 855b2d17..687bbc8a 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -356,3 +356,150 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+     }
+ }
++
++#[test]
++fn isolated_unit_pairs_bypass_ranges_while_shared_and_counted_facts_stay() {
++    use crate::{Matcher, Transform as T};
++    let m = Matcher::builder()
++        .add_expression(11, T::NONE, r"\bcat\b&dog")
++        .add_expression(12, T::NORMALIZE, "abxyz|x&b")
++        .add_expression(13, T::NORMALIZE, "mist&sun")
++        .add_expression(14, T::NORMALIZE, "moon~mist")
++        .add_expression(15, T::NORMALIZE, "cold&ice{2,}")
++        .add_expression(16, T::NORMALIZE, "sun&rain")
++        .add_expression(17, T::NONE, "blue&light&sky")
++        .build()
++        .unwrap();
++    let c = &m.compiled;
++    assert!(c.joint_fold().is_some());
++    let terms = |i| c.facts.conditions(c.general_rules(), i);
++    for id in 0..2 {
++        for (side, &f) in terms(id).iter().enumerate() {
++            assert_eq!(c.facts.position_pairs[f] as usize, 2 * id + side);
++        }
++    }
++    for id in 2..7 {
++        for &f in terms(id) {
++            assert_eq!(c.facts.position_pairs[f], u32::MAX);
++        }
++    }
++    let mut scratch = Scratch::new();
++    let mut out = Vec::new();
++    c.all_positions(
++        "cat dog ABXYZ mist sun rain cold ice ice",
++        &mut scratch,
++        &mut out,
++    );
++    out.sort_by_key(|m| m.id);
++    assert_eq!(
++        out.iter().map(|m| m.id).collect::<Vec<_>>(),
++        [11, 12, 13, 15, 16]
++    );
++    assert_eq!(out[1].range(), 8..13);
++    for id in 0..2 {
++        for &f in terms(id) {
++            assert!(scratch.ranges.get(f).is_none());
++        }
++    }
++    for &f in terms(2) {
++        assert!(scratch.ranges.get(f).is_some());
++    }
++    for doc in [
++        "cat",
++        "dog",
++        "b",
++        "x",
++        "ABXYZ",
++        "ABXYZ ABXYZ",
++        "b",
++        "x",
++        "cat dog",
++    ] {
++        out.clear();
++        c.all_positions(doc, &mut scratch, &mut out);
++        assert_eq!(
++            out.len(),
++            usize::from(doc.starts_with("ABXYZ") || doc == "cat dog")
++        );
++    }
++}
++
++#[test]
++fn joined_pairs_preserve_late_anchor_and_earliest_end_across_projection() {
++    use crate::{Matcher, Transform as T};
++    for raw in [r"\bcat\b&dog", r"\bCat\b&dog"] {
++        let entries = [
++            (0, T::NONE, raw),
++            (1, T::NORMALIZE, "abxyz|x&b"),
++            (2, T::NORMALIZE, "go|gone&ss"),
++            (3, T::NORMALIZE, "abxyz~stop"),
++            (4, T::NORMALIZE, "ß{2,}&ice"),
++            (5, T::NORMALIZE, "mist&sun"),
++            (6, T::NORMALIZE, "moon~mist"),
++            (u32::MAX, T::NORMALIZE, "fi&tm"),
++        ];
++        let m = entries
++            .into_iter()
++            .fold(Matcher::builder(), |b, (id, t, e)| {
++                b.add_expression(id, t, e)
++            })
++            .build()
++            .unwrap();
++        let singles =
++            entries.map(|(id, t, e)| Matcher::builder().add_expression(id, t, e).build().unwrap());
++        let c = &m.compiled;
++        assert!(c.joint_fold().or_else(|| c.combined_index()).is_some());
++        assert!(c.facts.position_pairs.iter().any(|&v| v != u32::MAX));
++        for pad in [0, 127, 128, 384, 513, 4096] {
++            let gap = ".".repeat(pad);
++            let docs = [
++                ("ABXYZ", "stop"),
++                ("b", "ABXYZ"),
++                ("X", "b"),
++                ("cat", "dog"),
++                ("Cat", "dog"),
++                ("bobcat", "dog"),
++                ("DOG", "Cat"),
++                ("dog", "Cat"),
++                ("b", ""),
++                ("", "x"),
++                ("ß", "gone"),
++                ("go", "ß"),
++                ("ss go", "gone"),
++                ("ice", "ßß"),
++                ("mist", "SUN"),
++                ("moon", "ＭＩＳＴ"),
++                ("ＳＳ", "ＧＯＮＥ"),
++                ("ﬃ", "™"),
++                ("™", "ﬁ"),
++                ("abxyz", "ＡＢＸＹＺ"),
++                ("", ""),
++            ]
++            .map(|(a, b)| format!("{a}{gap}{b}"));
++            let texts = docs.each_ref().map(String::as_str);
++            let mut all = m.batch_find_all(&texts);
++            let first = m.batch_find(&texts);
++            for (i, text) in texts.into_iter().enumerate() {
++                let mut expected = singles
++                    .iter()
++                    .filter_map(|s| s.find(text))
++                    .collect::<Vec<_>>();
++                let sort = |v: &mut Vec<crate::Match>| v.sort_by_key(|m| (m.start, m.end, m.id));
++                let mut found = m.find_all(text);
++                sort(&mut expected);
++                sort(&mut found);
++                sort(&mut all[i]);
++                assert_eq!(found, expected);
++                assert_eq!(all[i], expected);
++                assert_eq!(m.find(text).as_ref(), expected.first());
++                assert_eq!(first[i].as_ref(), expected.first());
++                assert_eq!(m.is_match(text), !expected.is_empty());
++                let mut ids = m.match_ids(text);
++                ids.sort_unstable();
++                let mut wanted = expected.iter().map(|m| m.id).collect::<Vec<_>>();
++                wanted.sort_unstable();
++                assert_eq!(ids, wanted);
++            }
++        }
++    }
++}

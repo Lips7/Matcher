@@ -1,0 +1,61 @@
+diff --git a/DESIGN.md b/DESIGN.md
+index 5c6d0217..7d8903b6 100644
+--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -238,6 +238,16 @@ needs at most one more literal lookup. Secondary spellings are interned
+ by fact. The existing shortcuts handle single rules, single spellings
+ and direct-majority dictionaries.
+ 
++For a joined DFA scan, a verified positive fact that proves a rule on
++its own bounds the start of the winning match. The scanner visits hits
++in order of projected end. Once the earliest possible source start of
++any remaining hit strictly exceeds that bound, every contender already
++has a positive occurrence. Keep scanning for its other conditions,
++vetoes and outstanding counts. A 63-bit spelling mask summarizes these
++dependencies. Collisions keep extra work alive. An empty mask ends the
++scan. Only `find` can discard this evidence. Complete results still need
++rules that start later.
++
+ At 1,024 source bytes and above, the query can probe a 128-byte head.
+ Each participating index supplies a lower bound for unseen starts.
+ Subtract the maximum spelling width from the projected length, then
+@@ -582,6 +592,14 @@ information to replay the last partial word without splitting an expansion.
+ 
+ [Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
+ facts, then checks their remaining counts and vetoes before accepting a proof.
++For complete literal results, a single active group with exactly one
++posting per rule can emit the first occurrence directly. When a raw and
++a normalized dictionary each have one spelling per rule, the compiler
++can index their normalized keys together. Equal keys retain independent
++postings. A raw posting checks the original source bytes before retiring,
++so a normalized alias or part of an expansion cannot hide a later exact
++match. Long inputs retain the existing tiled projection.
++
+ Position queries retain the earliest source span for each fact and combine the
+ spans needed by each rule. Positions use half-open source byte ranges. Ties in
+ `find` are resolved by start, end, then rule ID. Long transformed literal
+diff --git a/matcher_rs/tests/unit/query/frontier.rs b/matcher_rs/tests/unit/query/frontier.rs
+index 35f4f691..55c78f6e 100644
+--- a/matcher_rs/tests/unit/query/frontier.rs
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -330,10 +330,20 @@ fn spelling_collisions_and_shared_positive_facts_keep_all_late_conditions() {
+     ] {
+         let text = format!("{head} {pad} {tail}");
+         assert!(text.len() < super::MIN_INPUT);
++        // Finding an early winner can discard later, unrelated evidence.
++        // The next complete query must still see every filler rule.
++        let first = compiled.find(&text);
+         let mut all = Vec::new();
+         compiled.append_find_all(&text, &mut all);
++        let mut ids = Vec::new();
++        compiled.append_match_ids(&text, &mut ids);
++        for id in 4..words.len() as u32 {
++            assert!(ids.contains(&id));
++            assert!(all.iter().any(|hit| hit.id == id));
++        }
+         let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
+         assert_eq!(expected.unwrap().id, winner, "{head} / {tail}");
++        assert_eq!(first, expected);
+         assert_eq!(compiled.find(&text), expected);
+     }
+ }

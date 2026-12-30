@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+. ./env.sh
+scratch=$(mktemp -d "$here/trial.XXXXXXXX")
+trap 'rm -r "$scratch"' EXIT
+git -C "$repo" archive "$rev" matcher_rs/src | tar -x -C "$scratch"
+(cd "$scratch";git apply --include='matcher_rs/src/*' "$here/../watch26-all.patch")
+file="$scratch/matcher_rs/src/query/frontier.rs"
+sed -i '/let mut watch = Some(Watch {/i\    crate::CHECKED.fetch_add(1,crate::Relaxed);
+ /active = prefix.needed/a\            crate::CUT.fetch_add(1,crate::Relaxed);if active==0{crate::EMPTY.fetch_add(1,crate::Relaxed);}' "$file"
+cat compare.rs >>"$scratch/matcher_rs/src/lib.rs"
+"${rustc[@]}" "$scratch/matcher_rs/src/lib.rs" -o "$scratch/check"
+"$scratch/check"

@@ -1,0 +1,15 @@
+kind	id	base	path	sha256
+book	800	books	texts/800.txt	bd89ef4c406ae063a1eeba2ec0689532e8c83ecfb1fce742cdd22bc47cb888da
+book	22367	books	texts/22367.txt	359d3f5983c812393f4bd7ee49a350ffffc7d476015e58d6b84b6c848dd2b0e9
+book	2000	books	texts/2000.txt	8a3738c61aa507f2319fad526a886c2de74c17c7ba1d64726c53d3591fa62321
+documents	books-fr-short	books	prepared/data/external/books-fr-short-r24.docs	c4a12fcb2a38850c1cdc48800edbb6e31cd4b7924270b38bf030e56b2272f4e4
+documents	books-fr-medium	books	prepared/data/external/books-fr-medium-r24.docs	11f8f37e392f3e96ad5ec447c4a52ecf223a76872d98e446f0acb7a5d4528982
+documents	books-fr-long	books	prepared/data/external/books-fr-long-r24.docs	fcf0adeaacfdb39ab43bbbdf3b791040446cc70d7bef13481aa3a47e4dbc1fee
+documents	books-de-short	books	prepared/data/external/books-de-short-r24.docs	c5cc02eed0824bc66ffcdd56e7645cfad51534cdf091339ae49010ebf9d5ee47
+documents	books-de-medium	books	prepared/data/external/books-de-medium-r24.docs	26295bb6cfcd9f433bc2e15f49108bc3461fca76ac0e58ae55817f03a312e9cc
+documents	books-de-long	books	prepared/data/external/books-de-long-r24.docs	1a2a31244a855f28ccd84588a829bd4b73413ff437afd6478099af6d2425cd03
+documents	books-es-short	books	prepared/data/external/books-es-short-r24.docs	0ab56a7dfab1d0e384e5bdb9ed8fdeca42eaa0553d3ae1da80b5111476da598e
+documents	books-es-medium	books	prepared/data/external/books-es-medium-r24.docs	e29a4c3519a683a4579ed62058fcc21aa4e82373e3ffad83066e37d6a7bbd9d1
+documents	books-es-long	books	prepared/data/external/books-es-long-r24.docs	0081a704f27326018fdf0c1344b83e19bba00e925540f52dd93567494479d43c
+split-audit	books-source-audit	books	prepared/source-audit.tsv	e8d90e32c5309607aca5c57d0fe3c23fea727b3b8d020b4f8d31393dc134352d
+map	normalize	repo	matcher_rs/process_map/NORMALIZE.txt	213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3

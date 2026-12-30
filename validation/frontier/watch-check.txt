@@ -1,0 +1,12 @@
+watch26 e461595d144de91b97683c4acdb7f4edf6a15992719cb85979e35ecfe91e6f11 same patch bodies as watch19
+tie reference [(0, 2, 1)] mutated [(0, 2, 2)]
+offset reference [(0, 2, 1)] mutated [(0, 2, 2)]
+count reference [(0, 3, 0)] mutated [(1, 2, 2)]
+only_complete reference [(0, 3, 0)] mutated [(1, 2, 2)]
+early reference [(1, 2, 2)] mutated []
+unchecked reference [(1, 2, 1)] mutated []
+veto reference [(1, 2, 1)] mutated [(0, 1, 0)]
+cancel reference [(1, 2, 1)] mutated [(0, 1, 0)]
+reordered reference [(0, 2, 1)] mutated [(0, 2, 5)]
+all-results counterexample reference [(1, 2, 2)] pruned [(1, 2, 2), (2, 3, 3)]
+retire on/off {'cut': 8174, 'different_full': 1686, 'retired': 35544, 'trials': 8192, 'dropped': 32476, 'stop': 136}

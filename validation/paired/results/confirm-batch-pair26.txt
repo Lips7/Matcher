@@ -1,0 +1,11 @@
+up confirm-batch +23.22% +37.59% external/nl-medium-mixed-small/batch_find
+
+confirm-batch                    fix APIs      CPU     wall  low high
+batch                             18   36   +5.88%   +8.19%    0    1
+batch batch_find                  18   18   +5.25%   +9.67%    0    1
+batch batch_find_all              18   18   +6.52%   +6.73%    0    0
+batch family mixed                 9   18   +6.52%  +11.20%    0    0
+batch family mixed-small           9   18   +5.24%   +5.26%    0    1
+batch length long                  6   12   +4.86%   +9.31%    0    0
+batch length medium                6   12   +7.30%   +7.47%    0    1
+batch length short                 6   12   +5.50%   +7.81%    0    0

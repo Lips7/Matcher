@@ -1,0 +1,20 @@
+    Blocking waiting for file lock on build directory
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/twentysixth/contract/matcher_rs)
+    Finished `test` profile [unoptimized] target(s) in 5m 11s
+     Running unittests src/lib.rs (/workspace/scratch/test-target/debug/build/matcher_rs/169f5561f0ded080/out/matcher_rs-169f5561f0ded080)
+
+running 11 tests
+test query::frontier::tests::competing_starts_preserve_ties_and_unknown_owners ... ok
+test query::frontier::tests::completed_and_partial_evidence_use_their_own_source_coordinates ... ok
+test query::frontier::tests::earliest_positive_may_need_a_late_check_or_an_overlap ... ok
+test query::frontier::tests::expansion_ties_keep_both_views_and_the_first_alternative_end ... ok
+test query::frontier::tests::ignored_ascii_edits_keep_repeated_term_offsets_at_a_changed_tail ... ok
+test query::frontier::tests::a_late_spelling_can_change_the_earliest_proof ... ok
+test query::frontier::tests::only_non_erasing_normalization_can_supply_secondary_proofs ... ok
+test query::frontier::tests::original_and_folded_compete_before_and_across_the_cut ... ok
+test query::frontier::tests::simple_identity_queries_keep_existing_shortcuts ... ok
+test query::frontier::tests::late_longer_matches_and_projection_cuts_do_not_escape ... ok
+test query::frontier::tests::spelling_collisions_and_shared_positive_facts_keep_all_late_conditions ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 308 filtered out; finished in 0.09s
+

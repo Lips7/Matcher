@@ -1,0 +1,5 @@
+group	dictionaries	rows	hits
+masks	384	6912	18048
+normalization_keys	6432
+normalization	430	2150	64320
+boundaries	10	160	155

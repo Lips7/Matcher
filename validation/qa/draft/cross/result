@@ -1,0 +1,9 @@
+Preparing worktree (detached HEAD 95780934)
+HEAD is now at 95780934 Share a normalized literal scan and prune irrelevant first-match evidence
+[2026-12-30T02:54:55Z] arm SHA=9578093469648b80ff36bbc4782bf50ccb6deff0
+passed=208 failed=0 ignored=0
+[2026-12-30T03:06:10Z] wasm-simd SHA=9578093469648b80ff36bbc4782bf50ccb6deff0 RUSTFLAGS=-C target-feature=+simd128
+passed=315 failed=0 ignored=1
+[2026-12-30T03:09:02Z] wasm-scalar SHA=9578093469648b80ff36bbc4782bf50ccb6deff0 RUSTFLAGS=-C target-feature=-simd128
+passed=315 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 9578093469648b80ff36bbc4782bf50ccb6deff0; logs: /workspace/scratch/research/meter/logs/95780934

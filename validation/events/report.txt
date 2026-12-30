@@ -1,0 +1,6 @@
+worker scope cells gIr_pct Ir_delta_per_doc Dr_delta_per_doc Dw_delta_per_doc Bc_delta_per_doc Bcm_delta_per_doc Bi_delta_per_doc Bim_delta_per_doc D1mr_delta_per_doc D1mw_delta_per_doc I1mr_delta_per_doc
+watch26 all 21 -12.01% -6084.451 -1919.864 -998.604 -768.331 -74.137 -9.716 +0.039 -47.556 -5.827 -1.475
+watch26 find 21 -12.01% -6084.451 -1919.864 -998.604 -768.331 -74.137 -9.716 +0.039 -47.556 -5.827 -1.475
+watch26 long 9 -8.08% -9454.199 -2815.058 -1444.831 -1181.429 -115.007 -17.586 +0.000 -77.009 -9.228 +3.280
+watch26 medium 8 -18.63% -5115.353 -1785.827 -951.807 -658.543 -62.318 -5.886 +0.103 -36.933 -4.993 -6.442
+watch26 short 4 -6.76% -440.715 -173.751 -88.190 -58.435 -5.817 +0.333 +0.000 -2.530 +0.157 -2.240

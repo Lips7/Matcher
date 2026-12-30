@@ -1,0 +1,12 @@
+up unseen +9.87% +29.19% external/ta-short-rank512n1024/find
+up unseen +18.93% +51.89% external/hy-long-rank512n1024/find
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45   90   +2.41%   +4.66%    0    2
+single family rank0n192           24   48   +1.92%   +4.93%    0    0
+single family rank512n1024        21   42   +2.99%   +4.34%    0    2
+single find                       45   45   +4.87%   +8.00%    0    2
+single find_all_into              45   45   +0.02%   +1.42%    0    0
+single length long                15   30   +1.77%   +4.94%    0    1
+single length medium              15   30   +2.58%   +6.45%    0    0
+single length short               15   30   +2.89%   +2.62%    0    1

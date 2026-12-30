@@ -1,0 +1,40 @@
+up vocab-de +17.57% +17.63% external/vocab-de-medium-r128/batch_is_match
+up vocab-de +16.68% +17.12% external/vocab-de-medium-r128/is_match
+up vocab-de +10.05% +11.52% external/vocab-de-medium-r512/is_match
+up vocab-de +12.02% +11.70% external/vocab-de-medium-r512/batch_is_match
+up vocab-de +12.36% +12.45% external/vocab-de-medium-r24/is_match
+up vocab-de +12.61% +13.61% external/vocab-de-medium-r24/batch_is_match
+up vocab-de +16.02% +16.33% external/vocab-de-long-r24/batch_is_match
+up vocab-de +21.39% +23.13% external/vocab-de-long-r128/batch_is_match
+
+vocab-de                         fix APIs      CPU     wall  low high
+batch                              9   36   +2.52%   +0.62%    1    5
+batch batch_find                   9    9   +0.22%   -1.20%    0    0
+batch batch_find_all               9    9   +1.49%   +1.37%    0    0
+batch batch_is_match               9    9   +9.39%   +7.11%    0    5
+batch batch_match_ids              9    9   -0.70%   -4.44%    1    0
+batch family long-r128             1    4   +5.65%   +3.51%    0    1
+batch family long-r24              1    4   +4.62%   +4.32%    0    1
+batch family long-r512             1    4   +1.31%   +1.50%    0    0
+batch family medium-r128           1    4   +4.95%   +4.34%    0    1
+batch family medium-r24            1    4   +2.64%   +4.10%    0    1
+batch family medium-r512           1    4   +5.36%   +5.73%    0    1
+batch family short-r128            1    4   -0.44%   -5.96%    0    0
+batch family short-r24             1    4   -2.46%   -7.30%    1    0
+batch family short-r512            1    4   +1.41%   -3.63%    0    0
+batch length de                    9   36   +2.52%   +0.62%    1    5
+single                             9   36   +1.26%   -0.35%    1    3
+single family long-r128            1    4   +3.13%   +0.40%    0    0
+single family long-r24             1    4   +3.82%   +0.21%    0    0
+single family long-r512            1    4   +3.08%   -0.68%    0    0
+single family medium-r128          1    4   +2.96%   +3.39%    0    1
+single family medium-r24           1    4   +3.65%   +3.18%    0    1
+single family medium-r512          1    4   +2.78%   +2.94%    0    1
+single family short-r128           1    4   -1.04%   -4.64%    0    0
+single family short-r24            1    4   -6.83%   -7.64%    1    0
+single family short-r512           1    4   +0.32%   +0.28%    0    0
+single find                        9    9   -0.61%   -0.39%    0    0
+single find_all_into               9    9   +1.44%   -0.51%    0    0
+single is_match                    9    9   +7.28%   +4.40%    0    3
+single length de                   9   36   +1.26%   -0.35%    1    3
+single match_ids_into              9    9   -2.78%   -4.69%    1    0
