@@ -24,6 +24,18 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
+    // Overlapping pairs keep two subscribers per spelling as the
+    // vocabulary grows. Neither the pairings nor fanout depend on hits.
+    if shape == "shared-or" {
+        return words
+            .iter()
+            .enumerate()
+            .map(|(i, word)| {
+                let next = words[(i + 1) % words.len()];
+                (Transform::NORMALIZE, i as u32, format!("{word}|{next}"))
+            })
+            .collect();
+    }
     // Keep the vocabulary fixed while varying how soon all rule IDs
     // can be settled. Distribute alternatives without inspecting the input.
     if let Some(count) = shape.strip_prefix("or-") {
@@ -208,6 +220,9 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-direct",
             "normalized-or-2",
             "normalized-or-4",
+            "normalized-shared-or-16",
+            "normalized-shared-or-64",
+            "normalized-shared-or-256",
             "normalized-links-8",
             "normalized-links-16",
             "normalized-links-32",
@@ -313,6 +328,7 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .strip_prefix("wide-")
                 .or_else(|| shape.strip_prefix("range-"))
                 .or_else(|| shape.strip_prefix("normalized-direct-"))
+                .or_else(|| shape.strip_prefix("normalized-shared-or-"))
                 .or_else(|| shape.strip_prefix("normalized-links-"))
                 .or_else(|| shape.strip_prefix("raw-only-all-range-"))
             {
