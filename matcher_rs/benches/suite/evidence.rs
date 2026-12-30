@@ -40,6 +40,11 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     // can be settled. Distribute alternatives without inspecting the input.
     if let Some(count) = shape.strip_prefix("or-") {
         let count = count.parse::<usize>().unwrap();
+        let transform = if raw {
+            Transform::NONE
+        } else {
+            Transform::NORMALIZE
+        };
         return (0..count)
             .map(|i| {
                 let rule = words
@@ -49,7 +54,7 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
                     .step_by(count)
                     .collect::<Vec<_>>()
                     .join("|");
-                (Transform::NORMALIZE, i as u32, rule)
+                (transform, i as u32, rule)
             })
             .collect();
     }
@@ -220,6 +225,11 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-direct",
             "normalized-or-2",
             "normalized-or-4",
+            // Only the first rule has two spellings. This dictionary
+            // rarely retires early even with many matching words.
+            "normalized-or-25",
+            "raw-only-or-4",
+            "raw-only-or-25",
             "normalized-shared-or-16",
             "normalized-shared-or-64",
             "normalized-shared-or-256",
