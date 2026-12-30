@@ -412,11 +412,27 @@ impl Bitmap {
 
     #[inline]
     fn mark(&mut self, id: usize) -> bool {
-        let slot = &mut self.words[id / 32];
-        let mask = 1u32 << (id % 32);
+        self.mark_bits(id / 32, 1 << (id % 32)) != 0
+    }
+
+    // Each pattern owns two adjacent bits in one word. Bit zero
+    // settles ordinary subscribers, bit one deletion-tolerant ones.
+    #[inline]
+    pub(super) fn mark_scopes(&mut self, pattern: usize, gap: bool) -> u32 {
+        let word = pattern / 16;
+        if word >= self.words.len() {
+            self.words.resize(word + 1, (0, 0));
+        }
+        let shift = 2 * (pattern % 16);
+        self.mark_bits(word, (3 - u32::from(gap)) << shift) >> shift
+    }
+
+    #[inline]
+    fn mark_bits(&mut self, word: usize, mask: u32) -> u32 {
+        let slot = &mut self.words[word];
         let old = if slot.0 == self.generation { slot.1 } else { 0 };
         *slot = (self.generation, old | mask);
-        old & mask == 0
+        mask & !old
     }
 }
 

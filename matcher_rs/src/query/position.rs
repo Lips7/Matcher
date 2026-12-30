@@ -180,13 +180,16 @@ impl Compiled {
             let mut crosses = view.gap_test(&scratch.gaps);
             let rules = self.general_rules();
             let mut remaining = rules.len();
-            let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
+            scratch.patterns.begin(0);
             let _ = group.index.group_hits(view.text(), |pattern, span| {
-                let gap = crosses(&span);
+                let scopes = scratch.patterns.mark_scopes(pattern, crosses(&span));
+                if scopes == 0 {
+                    return ControlFlow::Continue(());
+                }
                 let mut source = None;
                 for id in group.pattern_rules(pattern) {
                     let rule = &rules[id.0];
-                    if (!gap || rule.allows_deletions()) && seen.insert(id.0) {
+                    if scopes & (1 << u32::from(rule.allows_deletions())) != 0 {
                         let range = source.get_or_insert_with(|| {
                             view.original(span.clone(), &mut |_| unreachable!())
                         });
@@ -813,17 +816,14 @@ impl Compiled {
         group.index.evidence(view.text(), WITNESS, |pattern, span| {
             // A contiguous hit settles both scopes. Until then the
             // first gapped hit settles just the DELETE subscribers.
-            let key = 2 * pattern;
-            if scratch.patterns.contains(key) {
-                return ControlFlow::Continue(());
-            }
             let gap = crosses(&span);
-            if !scratch.patterns.mark_growing(key + usize::from(gap)) {
+            let scopes = scratch.patterns.mark_scopes(pattern, gap);
+            if scopes == 0 {
                 return ControlFlow::Continue(());
             }
             let targets = group.targets[pattern]
                 .iter()
-                .filter(|t| !gap || t.scope == Scope::Compact);
+                .filter(|t| scopes & (1 << u32::from(t.scope == Scope::Compact)) != 0);
             if !positions {
                 for target in targets {
                     scratch.ids.notify(self, target.fact, WITNESS)?;

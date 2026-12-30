@@ -356,3 +356,22 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
     }
 }
+
+#[test]
+fn each_scope_retires_once_per_pattern_and_generation() {
+    let mut bits = Bitmap::default();
+    for _ in 0..2 {
+        bits.begin(0);
+        for id in [0, 15, 16, 31, 32, 1023, 1024] {
+            assert_eq!(bits.mark_scopes(id, true), 2);
+            assert_eq!(bits.mark_scopes(id, true), 0);
+        }
+        for id in [0, 15, 16, 31, 32, 1023, 1024] {
+            assert_eq!(bits.mark_scopes(id, false), 1);
+            assert_eq!(bits.mark_scopes(id, true), 0);
+            assert_eq!(bits.mark_scopes(id, false), 0);
+        }
+        assert_eq!(bits.mark_scopes(14, false), 3);
+        assert_eq!(bits.mark_scopes(14, true), 0);
+    }
+}
