@@ -997,6 +997,9 @@ fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
     assert!(group.ascii_folded && group.index.batch_dfa().is_some());
     assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
     let long = format!("{}a126 b126", " ".repeat(4096));
+    // Fill the accepting-state buffer before the first exact spelling.
+    let resumed = format!("{}a126 b126", "A126 ".repeat(24));
+    let vetoed = format!("{resumed} c126");
     let cases = [
         ("a000 b000 A127 B127", &[0, 127][..]),
         ("A126 B126", &[]),
@@ -1006,6 +1009,8 @@ fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
         ("Ａ127 Ｂ127", &[127]),
         ("A126 B126 a126 b126 c126", &[]),
         (&long, &[126]),
+        (&resumed, &[126]),
+        (&vetoed, &[]),
     ];
     let rows = cases
         .iter()
@@ -1013,7 +1018,9 @@ fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
         .take(163)
         .map(|pair| pair.0)
         .collect::<Vec<_>>();
-    let mut ids = m.batch_match_ids(&rows);
+    let mut ids = vec![vec![u32::MAX]; rows.len() + 1];
+    m.batch_match_ids_into(&rows, &mut ids);
+    assert_eq!(ids.len(), rows.len());
     for (row, (_, expected)) in ids.iter_mut().zip(cases.iter().cycle()) {
         row.sort_unstable();
         assert_eq!(row, expected);

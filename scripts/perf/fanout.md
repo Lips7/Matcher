@@ -91,3 +91,91 @@ Report medians across seven sources. For a second cost view, weight each
 CPU ratio by units per pass times the geometric mean of the two reported
 control CPU ns/unit values. This estimates the cost of one pass per
 fixture and gives no source a production traffic assumption.
+
+## Joined engine at c0a4d061
+
+Cells show percent change in median CPU / weighted CPU / median
+wall throughput. Lower CPU and higher throughput are better. These
+are comparisons within each shape, not a composite score.
+
+| Shape | Single IDs | Batch IDs |
+|---|---|---|
+| one-guard | -31.3 / -29.4 / +44.6 | -29.7 / -41.4 / +42.5 |
+| links-64 | -46.7 / -45.0 / +91.9 | -61.4 / -44.9 / +160.1 |
+| links-65 | -39.5 / -34.0 / +65.2 | -36.5 / -33.0 / +57.9 |
+| links-128 | -40.2 / -34.5 / +71.2 | -35.7 / -31.7 / +56.2 |
+| links-256 | -32.8 / -21.5 / +48.5 | -38.8 / -21.0 / +65.7 |
+| wide-65 | -21.3 / -33.0 / +28.5 | -10.4 / -33.7 / +11.8 |
+| wide-128 | -29.3 / -36.0 / +41.2 | -22.5 / -39.3 / +28.7 |
+
+| Control | Boolean | Single IDs | All positions |
+|---|---|---|---|
+| links | +0.0 / -0.1 / +1.0 | +1.5 / +0.0 / -1.1 | +1.5 / +1.4 / -1.2 |
+| one-triple | -0.0 / +0.2 / +0.0 | +1.2 / +1.1 / -1.2 | +1.7 / +1.5 / -1.8 |
+| wide-129 | -0.2 / -0.7 / +0.1 | +1.3 / +1.1 / -1.2 | +0.7 / +0.1 / -1.8 |
+| mixed | -0.9 / -0.4 / +1.1 | -0.9 / -0.6 / +1.0 | +1.7 / +2.1 / -1.5 |
+
+The 256-rule case keeps sparse evaluation or ordinary nominations.
+Its improvement comes from admitting a joint scan when repeated
+subscriptions collapse to at most two facts per spelling and there
+are no independent anchors. The 129-rule control keeps three postings
+per spelling and has no new dense table.
+
+On the Chinese paragraph controls the two-order screen sometimes
+showed higher CPU. Single ID instruction deltas on Chinese commands /
+paragraphs were +0.5 / +0.1% on links, +0.8 / +0.2% on mixed,
++0.5 / +0.1% on one-triple and +0.5 / +0.2% on wide-129. Small changes
+in total native cost are uncertain. Do not assume a speedup on guards
+that force projection or on counts above two.
+
+The initial dense batch plan accumulated eight words per active row.
+One short-message cell showed a repeatable loss even though simulated
+work decreased. On bank-short-wide-65, batch instructions per document
+changed from 1,460 to 1,283. Six pairs of four blocks at 10 ms on CPU 2
+raised native CPU by 6.3 / 6.5% in development and 5.5 / 11.1% on holdout.
+Computing all eight completion words before iterating IDs brought the
+work down further to 1,201 but left a 6–7% CPU increase. Fewer simulated
+instructions alone do not settle this decision.
+
+## Reusing the ordered batch evidence buffer
+
+Move the eight-word reduction out of the interleaved transition loop.
+Reuse the buffer that the general batch matcher fills with accepting
+states. Rows without hits need no proof, and a full buffer resumes at
+the stored cursor. Each active row now needs just one local proof, so
+the batch evaluator no longer fills a 4 KiB array of row accumulators.
+The same completion test serves batch and single queries.
+
+Using the same pass subtraction with batch_match_ids on development,
+the revised costs in simulated instructions per document were as follows.
+
+| Document | wide-65 before / after | wide-128 before / after |
+|---|---:|---:|
+| Banking message | 1,460 / 1,197 | 1,539 / 1,197 |
+| Banking paragraph | 5,907 / 4,503 | 6,270 / 4,495 |
+| English paragraph | 16,860 / 10,066 | 18,925 / 10,038 |
+
+The last row used fewer instructions in the interleaved prototype.
+Look at the native comparison with the original engine to judge the
+end-to-end tradeoff. For the following holdout rerun use the same
+seven sources with wide-65, wide-128 and links-128 only, five pairs,
+four blocks at 7 ms. Forward order ran on CPU 3 and reverse on CPU 2.
+
+| Shape | Single IDs | Batch IDs |
+|---|---|---|
+| wide-65 | -23.2 / -33.5 / +37.2 | -23.9 / -34.9 / +31.7 |
+| wide-128 | -29.6 / -38.3 / +42.7 | -29.2 / -40.3 / +40.9 |
+| links-128 | -40.6 / -35.7 / +73.5 | -48.1 / -35.4 / +99.6 |
+
+Repeating the original six-pair 10 ms check on bank-short-wide-65
+gave −17.4 / −16.5% development and −18.8 / −14.2% holdout. The short
+message regression did not persist after moving the proof out of
+the transition loop. A 24-end regression test fills the buffer with
+inexact spellings, then checks a later exact spelling and a late veto
+in separate rows alongside empty, transformed and long fallback rows.
+
+The remaining single-condition cliff is one-triple. A useful next
+comparison is to compile subscribers of higher thresholds separately,
+contribute their bits only on crossing, and measure how ordinary
+conditions pay for those counters when the counted term is absent.
+Include positive and veto conditions and vary the counted spelling.

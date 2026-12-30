@@ -208,6 +208,12 @@ impl Compiled {
         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
     ) {
         let (group, batch) = plan;
+        let dense = self
+            .facts
+            .masks
+            .as_ref()
+            .and_then(|m| m.dense.as_deref())
+            .filter(|_| !POS);
         let eligible = |text: &str| {
             text.len() < MIN_EVIDENCE_BYTES
                 && !(group.requires_non_ascii && text.is_ascii())
@@ -219,6 +225,18 @@ impl Compiled {
             let Some(row) = row else {
                 return fallback(text, slot);
             };
+            // The shared scan already skips rows without evidence. Accumulate
+            // one proof at a time outside the transition loop.
+            if let Some(dense) = dense {
+                let mut proof = dense.initial();
+                let _ = row.visit(|pattern, span| {
+                    dense.record(group, &mut proof, text, pattern, span);
+                    std::ops::ControlFlow::<()>::Continue(())
+                });
+                let rules = self.general_rules();
+                super::evaluate::emit_dense(&proof, |id| emit(slot, rules[id].id(), 0, 0));
+                return;
+            }
             super::SCRATCH.with_borrow_mut(|scratch| {
                 if POS {
                     scratch.ranges.clear();
@@ -407,33 +425,6 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                         // Empty placeholders have already gone through fallback.
                         if !text.is_empty() {
                             for id in super::evaluate::mask_rules(group, proof.proved()) {
-                                slot.push(result(rules[id].id(), 0, 0));
-                            }
-                        }
-                    }
-                });
-            }
-            if !POS
-                && let Some(dense) = compiled
-                    .facts
-                    .masks
-                    .as_ref()
-                    .and_then(|m| m.dense.as_deref())
-            {
-                let (group, batch) = plan;
-                let rules = compiled.general_rules();
-                return aligned_tiles(group, texts, output, fallback, |active, slots| {
-                    let mut proofs = [dense.initial(); TILE];
-                    batch.visit(active, |_, row, pattern, start, end| {
-                        dense.record(group, &mut proofs[row], active[row], pattern, start..end);
-                        BatchAction::Continue
-                    });
-                    for ((words, slot), text) in proofs.into_iter().zip(slots).zip(active) {
-                        if text.is_empty() {
-                            continue;
-                        }
-                        for (block, word) in words.into_iter().enumerate() {
-                            for id in super::evaluate::block_rules(block, word) {
                                 slot.push(result(rules[id].id(), 0, 0));
                             }
                         }

@@ -18,9 +18,28 @@ pub(super) fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item =
     })
 }
 
-pub(super) fn block_rules(block: usize, word: u64) -> impl Iterator<Item = usize> {
+#[inline]
+fn ready_bits(word: u64) -> u64 {
     // Retain the low bit of a field exactly when it contains 0111.
-    let mut ready = word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
+    word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111
+}
+pub(super) fn block_rules(block: usize, word: u64) -> impl Iterator<Item = usize> {
+    ready_rules(block, ready_bits(word))
+}
+// Compute every field before walking set bits so the compiler can vectorize
+// the test and discard an entire empty row.
+#[inline]
+pub(super) fn emit_dense(words: &[u64; 8], mut emit: impl FnMut(usize)) {
+    let ready = words.map(ready_bits);
+    if ready != [0; 8] {
+        for (block, bits) in ready.into_iter().enumerate() {
+            for id in ready_rules(block, bits) {
+                emit(id);
+            }
+        }
+    }
+}
+fn ready_rules(block: usize, mut ready: u64) -> impl Iterator<Item = usize> {
     std::iter::from_fn(move || {
         if ready == 0 {
             return None;
@@ -120,11 +139,7 @@ impl Compiled {
                 && let Some(group) = self.combined_index().or_else(|| self.joint_fold())
                 && let Some(words) = dense.scan(group, text)
             {
-                for (block, word) in words.into_iter().enumerate() {
-                    for id in block_rules(block, word) {
-                        output.push(rules[id].id());
-                    }
-                }
+                emit_dense(&words, |id| output.push(rules[id].id()));
                 return;
             }
             scratch.ids.begin_masks(masks.initial.len());
