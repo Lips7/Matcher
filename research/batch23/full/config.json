@@ -1,0 +1,17 @@
+{
+  "apis": "complete",
+  "blocks": 4,
+  "cpus": [
+    1,
+    3
+  ],
+  "kit_sha": "23b0a1b1658f3a07bb98641f00e318da6c4a244bd3420ee498c76296e7b01ec3",
+  "ms": 3,
+  "pairs": 2,
+  "scope": "all",
+  "worker_sha": {
+    "batch13": "0486ad0e5567e3d524e20171a9f9108d177326bcce7951b77fdf53d3db1782fc",
+    "tails23b": "2fb48a5f96093daff8597b3a60355fba23d3113c26a36d922c3b1eecb442bb00",
+    "views11": "0469aeb386ae56092c7906250a1860fb6d822cc2150ced52f31bd6d96f3be2ac"
+  }
+}

@@ -1,0 +1,249 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..a5a551de 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -178,6 +178,95 @@ impl Compiled {
+         });
+     }
+ 
++    // One joined dictionary and unchanged offsets are required. Keep the
++    // first-result, local ID mask and ordinary raw group routes untouched.
++    fn prefix_rows<const POS: bool>(&self) -> Option<&Group> {
++        let group = self.joint_fold().or_else(|| self.combined_index())?;
++        (group.quads.is_some()
++            && group.ascii_folded
++            && group.raw_words.is_empty()
++            && !group.requires_non_ascii
++            && self.direct_majority().is_none()
++            && (POS || group.local_masks().is_none()))
++        .then_some(group)
++    }
++
++    #[inline(never)]
++    fn collect_prefixes<'a, T, const POS: bool>(
++        &self,
++        texts: &[&'a str],
++        group: &Group,
++        output: &mut [Vec<T>],
++        fallback: impl Fn(&'a str, &mut Vec<T>),
++        result: impl Fn(RuleId, usize, usize) -> T,
++    ) {
++        use std::ops::ControlFlow;
++        let probes = group.quads.as_deref().unwrap();
++        let width = probes.row_width();
++        let masks = self.facts.masks.as_deref();
++        let rules = self.general_rules();
++        // Visit the original row once. No staging buffer, shared starts or replay.
++        for (slot, &text) in output.iter_mut().zip(texts) {
++            if !(4..=2 * width + 3).contains(&text.len())
++                || !crate::views::only_ascii_case_changes(text)
++            {
++                fallback(text, slot);
++                continue;
++            }
++            slot.clear();
++            super::SCRATCH.with_borrow_mut(|scratch| {
++                scratch.begin_terms(0);
++                if POS {
++                    scratch.ranges.clear();
++                    scratch.positions.clear();
++                } else if let Some(masks) = masks {
++                    scratch.ids.begin_masks(masks.initial.len());
++                } else {
++                    scratch.ids.clear();
++                }
++                let _: ControlFlow<usize> =
++                    probes.visit(&group.index, text, false, &mut |pattern, span| {
++                        let mut raw = None;
++                        group.dispatch(text, pattern, &span, |target| {
++                            if target.scope == Scope::Raw
++                                && !*raw.get_or_insert_with(|| {
++                                    !text.as_bytes()[span.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                                })
++                            {
++                                return ControlFlow::Continue(());
++                            }
++                            if POS {
++                                scratch.record_position(target, &span);
++                            } else if target.threshold == 1
++                                || scratch.count(target.fact, target.threshold)
++                            {
++                                if masks.is_some() {
++                                    scratch.ids.mask_fact(self, target.fact);
++                                } else {
++                                    scratch.ids.notify(self, target.fact, false)?;
++                                }
++                            }
++                            ControlFlow::Continue(())
++                        })
++                    });
++                if POS {
++                    scratch.finish_positions();
++                    self.emit_positions(scratch, |h| slot.push(result(h.id, h.start, h.end)));
++                } else if let Some(masks) = masks {
++                    for j in scratch.ids.masked_indices(&masks.initial) {
++                        slot.push(result(rules[j].id(), 0, 0));
++                    }
++                } else {
++                    for j in scratch.ids.matching_indices(self) {
++                        slot.push(result(rules[j].id(), 0, 0));
++                    }
++                }
++            });
++        }
++    }
++
+     // A raw dictionary with shared spellings can reuse the exact
+     // single-view consumers, including the positional proof horizon.
+     #[inline(never)]
+@@ -307,6 +396,11 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+                 |row, id, start, end| row.push(result(id, start, end)),
+             );
+         }
++        if texts.len() >= MIN_BATCH
++            && let Some(group) = compiled.prefix_rows::<POS>()
++        {
++            return compiled.collect_prefixes::<_, POS>(texts, group, output, fallback, result);
++        }
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 9496bb60..586adf6b 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -292,6 +292,10 @@ impl Quads {
+         self.entries.len() <= self.backend.rows() * 2
+     }
+ 
++    pub(crate) fn row_width(&self) -> usize {
++        self.backend.lanes()
++    }
++
+     #[inline(never)]
+     pub(crate) fn visit<B>(
+         &self,
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 905ac256..b741a37d 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -61,6 +61,10 @@ mod fixed {
+             (Bytes::LANES > 1).then_some(Self(()))
+         }
+ 
++        pub(in crate::search) fn lanes(self) -> usize {
++            Bytes::LANES
++        }
++
+         pub(in crate::search) fn masked_loads(self) -> bool {
+             false
+         }
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index ce5a5ecd..7696bb97 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -42,6 +42,14 @@ impl Backend {
+         matches!(self.0, Width::Avx2).then_some(Self(Width::Avx2Slim))
+     }
+ 
++    pub(in crate::search) fn lanes(self) -> usize {
++        match self.0 {
++            Width::Vbmi => 64,
++            Width::Avx2 | Width::Avx2Slim => 32,
++            Width::Ssse3 => 16,
++        }
++    }
++
+     #[inline]
+     pub(in crate::search) fn masked_loads(self) -> bool {
+         matches!(self.0, Width::Vbmi)
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 9320b3f6..637e2a8b 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -597,3 +597,83 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
+     }
+     check_batch_proofs(&m, &rows);
+ }
++
++#[test]
++fn folded_rows_keep_scope_and_reused_results_local() {
++    let full = format!("{}word", ".".repeat(127));
++    let long = format!("{full}!");
++    let dense = "a".repeat(96);
++    let mut docs = [
++        "word",
++        "WORD",
++        "word STOP",
++        "",
++        "ＷＯＲＤ",
++        "word stop",
++        "AAAAA",
++        "aaaaa",
++        "aaaa",
++        "aaaaaa",
++        "a",
++        "k003 test",
++        "K003 TEST",
++        "test k003 deny",
++        &dense,
++        &full,
++        &long,
++        "blue kiwi pear lime",
++        "éword",
++        "word!",
++        "aaaa ＳＴＯＰ",
++        "k012 TEST",
++        "nothing",
++        "wo",
++    ];
++    for counted in [false, true] {
++        for sparse in [false, true] {
++            let mut b = Matcher::builder()
++                .add_expression(1, Transform::NONE, r"\bword\b~stop")
++                .add_expression(2, Transform::NORMALIZE, r"\bword\b~stop")
++                .add_expression(
++                    3,
++                    Transform::NORMALIZE,
++                    if counted { "aaaa{2,3}" } else { "aaaa~stop" },
++                );
++            if sparse {
++                b = b.add_expression(4, Transform::NONE, "blue&kiwi&pear&lime");
++            }
++            for i in 0..16 {
++                let scope = if i % 2 == 0 {
++                    Transform::NONE
++                } else {
++                    Transform::NORMALIZE
++                };
++                b = b.add_expression(10 + i, scope, format!("k{i:03}&test~deny"));
++            }
++            let m = b.build().unwrap();
++            let g = m.compiled.joint_fold().unwrap();
++            assert!(g.ascii_folded);
++            assert_eq!(m.compiled.facts.masks.is_none(), sparse);
++            let active = g.quads.is_some();
++            assert_eq!(m.compiled.prefix_rows::<true>().is_some(), active);
++            assert_eq!(m.compiled.prefix_rows::<false>().is_some(), active);
++            let mut hits = m.batch_find_all(&docs);
++            let mut ids = m.batch_match_ids(&docs);
++            for n in [24, 8, 7, 16, 24] {
++                docs.rotate_left(5);
++                let rows = &docs[..n];
++                m.batch_find_all_into(rows, &mut hits);
++                m.batch_match_ids_into(rows, &mut ids);
++                assert_eq!((hits.len(), ids.len()), (n, n));
++                for (i, &text) in rows.iter().enumerate() {
++                    let mut expected = m.find_all(text);
++                    expected.sort_unstable_by_key(|h| h.id);
++                    hits[i].sort_unstable_by_key(|h| h.id);
++                    ids[i].sort_unstable();
++                    assert_eq!(hits[i], expected, "{text:?}");
++                    assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
++                }
++            }
++        }
++    }
++}

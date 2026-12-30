@@ -1,0 +1,1 @@
+15360 queries, 48 compiled tables, 12066 entries, 8967 cuts, 2145 empty masks

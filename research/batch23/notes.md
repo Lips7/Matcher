@@ -1,0 +1,3 @@
+# Cross-document SIMD and row cost
+
+The same 93 sets, batch length 24 and both complete interfaces as the previous panel. Queue one to sixteen consecutive inputs per exclusive CPU lease while leaving child processes independent. The previous full concatenation is retained as a simultaneous scale comparison. The new executable is tails23b. Distinguish the weighted within-program gap for the short rows, paragraphs and software groups. Also report separate ID and position effects. Ineligible rows, especially all paragraph inputs, control for dispatch and final code placement. No grouping by observed speedup. A reduction in vector count alone is insufficient if more result work is introduced. No external inputs are included in this directory.

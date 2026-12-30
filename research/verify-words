@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch; . "$s/tool-env"
+cd "$s/ongoing/twentysixth"
+v=$1
+until test -f "$v-verified.done";do
+ if grep -qsE '^error|FAILED\.' "$v-run.log" "$s/ongoing/main/$v.log" "$v-isolated.log";then tail -16 "$v-run.log";exit 1;fi
+ sleep 10
+done
+lib=$(python3 -c 'import json,sys;print(next(f for l in open(sys.argv[1]) if (r:=json.loads(l)).get("target",{}).get("name")=="matcher_rs" for f in r.get("filenames",[]) if f.endswith(".rlib")))' "$s/batchlab/profile-on-$v.json")
+src=../twentyfifth
+map=/workspace/Matcher/matcher_rs/process_map/NORMALIZE.txt
+sha256sum "$lib" "$src/scope/oracle.rs" "$src/scope/oracle" "$map" >"$v-oracle.sha256"
+for group in scope hold;do
+ data="$src/hold/data";if [[ $group == scope ]];then data="$src/scope/prepared/data";fi
+ nice -n 10 bash "$src/scope/oracle" "$lib" "$map" "$data/external" >"$v-$group.tsv"
+ cmp "$src/$group/oracle.tsv" "$v-$group.tsv"
+done
+touch "$v-oracle.done"
+bash "hold-$v/run"
+python3 -B "$src/paired.py" "hold-$v" >"hold-$v/report.txt"

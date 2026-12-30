@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+sha256sum --quiet -c CHECKSUMS
+for p in *26-all.patch;do git -C .. apply --check "research/$p";done
+for t in hold/*.tsv;do cmp hold/oracle.tsv "$t";done
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+(cd batch23
+ mkdir "$tmp/full";cp -r full/{config.json,raw} "$tmp/full/"
+ python3 -B offline.py --out "$tmp/full" >"$tmp/report"
+ cmp full-report.txt "$tmp/report"
+ for file in full/*.tsv;do cmp "$file" "$tmp/$file";done)
+echo 'Batch reports, candidate patches and independent answers verified'
