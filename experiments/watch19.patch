@@ -1,0 +1,419 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index a1675252..6d86a067 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -10,6 +10,7 @@ pub(crate) struct Facts {
+     heads: Vec<usize>,
+     next: Vec<usize>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
++    pub(crate) pending: Box<[u64]>,
+ }
+ 
+ // Pack sixteen rules per word. In each four-bit field the low three
+@@ -163,11 +164,65 @@ impl Layout {
+             heads,
+             next,
+             masks: None,
++            pending: Box::default(),
+         }
+     }
+ }
+ 
++// The top bit identifies a fact sufficient to prove a rule on its own.
++// The remaining bits select spellings. A collision only retains extra work.
++pub(crate) const SUFFICIENT: u64 = 1 << 63;
++
++#[inline]
++pub(crate) fn spelling_bit(pattern: usize) -> u64 {
++    1 << (pattern % 63)
++}
++
+ impl Facts {
++    // A verified occurrence can supply a rule's earliest start. Compile
++    // the spellings that might still change that rule after all possible
++    // earlier starts have been observed. Use the final remapped order.
++    pub(super) fn prepare_pending(&mut self, rules: &[CompiledRule], group: &super::Group) {
++        if group.index.dfa().is_none()
++            || group.quads.is_some()
++            || !rules.iter().any(|r| r.positive == 1 && !r.has_negative)
++        {
++            return;
++        }
++        let mut spellings = vec![0; self.heads.len()];
++        let mut pending = vec![0; self.heads.len()];
++        for (pattern, targets) in group.targets.iter().enumerate() {
++            let bit = spelling_bit(pattern);
++            for target in &**targets {
++                spellings[target.fact] |= bit;
++                // Even the earliest term may need further occurrences.
++                if target.threshold > 1 {
++                    pending[target.fact] |= bit;
++                }
++            }
++        }
++        for (id, rule) in rules.iter().enumerate() {
++            let (positive, veto) = self.conditions(rules, id).split_at(rule.positive);
++            if positive.len() == 1 && veto.is_empty() {
++                pending[positive[0]] |= SUFFICIENT;
++                continue;
++            }
++            // Union all other terms, including vetoes. Two linear passes
++            // preserve bits shared between different conditions.
++            let mut earlier = 0;
++            for &fact in positive {
++                pending[fact] |= earlier;
++                earlier |= spellings[fact];
++            }
++            let mut later = veto.iter().fold(0, |bits, &f| bits | spellings[f]);
++            for &fact in positive.iter().rev() {
++                pending[fact] |= later;
++                later |= spellings[fact];
++            }
++        }
++        self.pending = pending.into_boxed_slice();
++    }
++
+     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+             return;
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..89ed8546 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -11,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use facts::{SUFFICIENT, spelling_bit};
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+@@ -458,6 +459,11 @@ impl Compiled {
+             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+         {
+             facts.prepare_masks(&rules);
++            let group = match &input {
++                InputPlan::Combined(group) => group.as_ref(),
++                _ => &groups[0],
++            };
++            facts.prepare_pending(&rules, group);
+         }
+         let evaluation_plan = if literal_exists
+             && groups.iter().all(Group::single_literal_proof)
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+index 2e457fec..05107c0c 100644
+--- a/matcher_rs/src/query/frontier.rs
++++ b/matcher_rs/src/query/frontier.rs
+@@ -3,7 +3,7 @@
+ use super::Scratch;
+ use crate::{
+     Match,
+-    compiler::{Check, Compiled, Group, Owner, Scope, Start, Starts},
++    compiler::{Check, Compiled, Group, Owner, SUFFICIENT, Scope, Start, Starts, spelling_bit},
+     syntax::{UNCONDITIONAL, boundary},
+     views::{Projected, ProjectionBuffer, Transform},
+ };
+@@ -13,6 +13,65 @@ const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
+ // Keep the extra prefix scan small relative to a full fallback.
+ pub(super) const MIN_INPUT: usize = 8 * PREFIX;
+ 
++pub(super) struct Watch<'a> {
++    dependencies: &'a [u64],
++    needed: u64,
++    upper: usize,
++}
++
++impl Watch<'_> {
++    #[inline]
++    pub(super) fn observe(&mut self, fact: usize, start: usize, crossed: bool) {
++        let row = self.dependencies[fact];
++        self.needed |= row;
++        // The true earliest start of a counted fact can precede this
++        // crossing. The current occurrence still supplies an upper bound.
++        if crossed && row & SUFFICIENT != 0 {
++            self.upper = self.upper.min(start);
++        }
++    }
++}
++
++// Only a complete joined view with end-ordered reports is eligible.
++// Once every future start lies after a verified winner, any contender
++// must have an accepted positive occurrence in the prefix. For each such
++// occurrence we retained every other condition and all further counts.
++// A later start cannot improve its own threshold-one anchor or first end.
++#[inline(never)]
++pub(super) fn watch_first(
++    group: &Group,
++    view: &Projected<'_>,
++    dependencies: &[u64],
++    mut record: impl FnMut(usize, std::ops::Range<usize>, Option<&mut Watch<'_>>) -> ControlFlow<usize>,
++) {
++    let width = group.index.max_pattern_len();
++    let mut watch = Some(Watch {
++        dependencies,
++        needed: 0,
++        upper: usize::MAX,
++    });
++    let mut active = u64::MAX;
++    let _ = group.independent_evidence(&view.text, false, |pattern, span| {
++        if let Some(prefix) = &watch
++            && prefix.upper != usize::MAX
++            && span.end > width
++            // The lower bound may lie inside an expansion. Keep ties.
++            && view.original(span.end - width..span.end).start > prefix.upper
++        {
++            active = prefix.needed & !SUFFICIENT;
++            if active == 0 {
++                return ControlFlow::Break(());
++            }
++            watch = None;
++        }
++        if active & spelling_bit(pattern) != 0 {
++            let result = record(pattern, span, watch.as_mut());
++            debug_assert!(result.is_continue());
++        }
++        ControlFlow::Continue(())
++    });
++}
++
+ #[derive(Clone, Copy)]
+ struct Candidate<'a> {
+     owner: &'a Owner,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..71c7c9b4 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,72 +428,88 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
+-                if RETIRE && scratch.patterns.contains(pattern) {
+-                    return ControlFlow::Continue(());
+-                }
+-                let source = view.original(span.clone());
+-                // Defer the last source scalar of each window until the
+-                // right neighbor is available. Count every expansion once.
+-                if source.end <= consumed || (prefix && source.end == input.len()) {
+-                    return ControlFlow::Continue(());
+-                }
+-                // This fixed spelling cannot improve either endpoint on a later
+-                // visit. Other alternatives remain live. Every subscriber must
+-                // pass in its own scope before we can retire the spelling.
+-                let mut complete = RETIRE;
+-                for target in &*group.targets[pattern] {
+-                    let (haystack, range) = if target.scope == Scope::Raw {
+-                        // A matching raw spelling normalizes to the entire
+-                        // key. A partial expansion would produce more bytes.
+-                        let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
+-                            input[source.clone()] != **raw
+-                        } else if matches!(view.text, Cow::Owned(_)) {
+-                            input[source.clone()] != view.text[span.clone()]
++            let mut record =
++                |pattern: usize,
++                 span: Range<usize>,
++                 mut watch: Option<&mut super::frontier::Watch<'_>>| {
++                    if RETIRE && scratch.patterns.contains(pattern) {
++                        return ControlFlow::Continue(());
++                    }
++                    let source = view.original(span.clone());
++                    // Defer the last source scalar of each window until the
++                    // right neighbor is available. Count every expansion once.
++                    if source.end <= consumed || (prefix && source.end == input.len()) {
++                        return ControlFlow::Continue(());
++                    }
++                    // This fixed spelling cannot improve either endpoint on a later
++                    // visit. Other alternatives remain live. Every subscriber must
++                    // pass in its own scope before we can retire the spelling.
++                    let mut complete = RETIRE;
++                    for target in &*group.targets[pattern] {
++                        let (haystack, range) = if target.scope == Scope::Raw {
++                            // A matching raw spelling normalizes to the entire
++                            // key. A partial expansion would produce more bytes.
++                            let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
++                                input[source.clone()] != **raw
++                            } else if matches!(view.text, Cow::Owned(_)) {
++                                input[source.clone()] != view.text[span.clone()]
++                            } else {
++                                group.ascii_folded
++                                    && input.as_bytes()[source.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                            };
++                            if changed {
++                                complete = false;
++                                continue;
++                            }
++                            (input, &source)
+                         } else {
+-                            group.ascii_folded
+-                                && input.as_bytes()[source.clone()]
+-                                    .iter()
+-                                    .any(u8::is_ascii_uppercase)
++                            (&*view.text, &span)
+                         };
+-                        if changed {
++                        // A right boundary at the cut is not conclusive.
++                        if target.guard != UNCONDITIONAL
++                            && ((prefix && range.end == haystack.len())
++                                || target.guard & boundary::class(haystack, range) == 0)
++                        {
+                             complete = false;
+                             continue;
+                         }
+-                        (input, &source)
+-                    } else {
+-                        (&*view.text, &span)
+-                    };
+-                    // A right boundary at the cut is not conclusive.
+-                    if target.guard != UNCONDITIONAL
+-                        && ((prefix && range.end == haystack.len())
+-                            || target.guard & boundary::class(haystack, range) == 0)
+-                    {
+-                        complete = false;
+-                        continue;
++                        // For a counted condition, retire this spelling only
++                        // on the hit that records its required end. A different
++                        // alternative can still improve the first interval.
++                        if positions {
++                            let crossed = scratch.record_position(
++                                target,
++                                &(source.start + source_base..source.end + source_base),
++                            );
++                            if let Some(watch) = &mut watch {
++                                watch.observe(target.fact, source.start, crossed);
++                            }
++                            complete &= target.threshold == 1 || crossed;
++                        } else if target.threshold == 1
++                            || scratch.count(target.fact, target.threshold)
++                        {
++                            scratch.ids.joined(self, target.fact, goal, witness)?;
++                        } else {
++                            complete = false;
++                        }
+                     }
+-                    // For a counted condition, retire this spelling only
+-                    // on the hit that records its required end. A different
+-                    // alternative can still improve the first interval.
+-                    if positions {
+-                        let crossed = scratch.record_position(
+-                            target,
+-                            &(source.start + source_base..source.end + source_base),
+-                        );
+-                        complete &= target.threshold == 1 || crossed;
+-                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
+-                    {
+-                        scratch.ids.joined(self, target.fact, goal, witness)?;
+-                    } else {
+-                        complete = false;
++                    if complete {
++                        scratch.patterns.mark_growing(pattern);
+                     }
+-                }
+-                if complete {
+-                    scratch.patterns.mark_growing(pattern);
+-                }
++                    ControlFlow::Continue(())
++                };
++            let found = if matches!(goal, Goal::First)
++                && consumed == 0
++                && source_base == 0
++                && !self.facts.pending.is_empty()
++            {
++                super::frontier::watch_first(group, &view, &self.facts.pending, record);
+                 ControlFlow::Continue(())
++            } else {
++                group.independent_evidence(&view.text, witness, |p, span| record(p, span, None))
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+diff --git a/matcher_rs/tests/unit/query/frontier.rs b/matcher_rs/tests/unit/query/frontier.rs
+index 0e383b2d..35f4f691 100644
+--- a/matcher_rs/tests/unit/query/frontier.rs
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -257,3 +257,83 @@ fn only_non_erasing_normalization_can_supply_secondary_proofs() {
+     let text = format!("café{}cat", ".".repeat(1500));
+     assert_eq!(c.find(&text).unwrap().id, 1);
+ }
++
++#[test]
++fn a_late_spelling_can_change_the_earliest_proof() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let compiled = compile(&[
++        (raw, r"\bCat\b~z"),
++        (norm, r"\bb\b"),
++        (norm, "c{2,}"),
++        (raw, "d&e"),
++        (norm, "x|y&t&u~v"),
++        (raw, "ß~end"),
++        (norm, "s{2,}"),
++        (raw, "o{2}"),
++        (raw, "e&z"),
++        (norm, "ab|a&k"),
++    ]);
++    assert!(!compiled.facts.pending.is_empty());
++    let group = compiled.combined_index().unwrap();
++    assert!(group.normalized.is_none());
++    for n in [7, 64, 384, 900] {
++        let pad = ".".repeat(n);
++        for (head, tail, winner) in [
++            ("Cat b", "Z", 0),
++            ("Cat b", "z", 1),
++            ("CAT b", "", 1),
++            ("C b", "c", 2),
++            ("d b", "e", 3),
++            ("e b", "z", 8),
++            ("x b", "u T", 4),
++            ("y b", "t u V", 1),
++            ("ß b", "END", 5),
++            ("ß b", "end", 6),
++            ("oo b", "", 7),
++            ("oo b", "o", 1),
++            ("ab b", "k", 9),
++        ] {
++            let text = format!("{head}{pad}{tail}");
++            let mut all = Vec::new();
++            compiled.append_find_all(&text, &mut all);
++            let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
++            assert_eq!(expected.unwrap().id, winner, "{text}");
++            assert_eq!(compiled.find(&text), expected, "{text}");
++        }
++    }
++}
++
++#[test]
++fn spelling_collisions_and_shared_positive_facts_keep_all_late_conditions() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let mut words = vec![
++        (raw, r"\bstart\b~z"),
++        (raw, r"\bstart\b&last"),
++        (norm, r"\bb\b"),
++        (norm, "ee{2,}"),
++    ];
++    let filler: Vec<_> = (0..130).map(|i| format!("w{i:03}")).collect();
++    words.extend(filler.iter().map(|word| (norm, word.as_str())));
++    let compiled = compile(&words);
++    let group = compiled.joint_fold().unwrap();
++    assert!(!compiled.facts.pending.is_empty());
++    assert!(group.targets.len() > 2 * 63);
++    let pad = filler.join(" ");
++    for (head, tail, winner) in [
++        ("start b", "last z", 1),
++        ("start b", "z", 2),
++        ("start b", "", 0),
++        ("ee b", "ee", 3),
++        ("eee", "", 3),
++    ] {
++        let text = format!("{head} {pad} {tail}");
++        assert!(text.len() < super::MIN_INPUT);
++        let mut all = Vec::new();
++        compiled.append_find_all(&text, &mut all);
++        let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
++        assert_eq!(expected.unwrap().id, winner, "{head} / {tail}");
++        assert_eq!(compiled.find(&text), expected);
++    }
++}

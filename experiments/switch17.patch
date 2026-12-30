@@ -1,0 +1,51 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 610e4fb2..1393efed 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -386,6 +386,14 @@ impl Group {
+                 }
+             };
+             Self {
++                // Diagnostic worker only. Both sides still build the same tables.
++                probe_mode: match std::env::var("MATCHER_DIAG_MODE").as_deref() {
++                    Ok("0") => 0,
++                    Ok("1") => 1,
++                    Ok("2") => 2,
++                    Ok("3") => 3,
++                    _ => panic!("expected MATCHER_DIAG_MODE in 0..=3"),
++                },
+                 pipeline,
+                 has_companion,
+                 ascii_folded,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 3ebfbee0..97925bd7 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -87,6 +87,7 @@ impl RuleInput<'_> {
+ // borrow the same scanner and posting lists without duplicating the table.
+ #[derive(Clone)]
+ pub(crate) struct Group {
++    pub(crate) probe_mode: u8,
+     pub pipeline: Transform,
+     has_companion: bool,
+     pub(crate) ascii_folded: bool,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index acd663d5..6331f512 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -432,6 +432,7 @@ impl Compiled {
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+                 || group.index.dfa().is_none())
++            && (!RETIRE || REMAPPED || group.probe_mode & 1 != 0)
+         {
+             // A miss on the original starts rules out the stable terms
+             // only if normalization cannot create an occurrence either.
+@@ -471,6 +472,7 @@ impl Compiled {
+             } else if !REMAPPED
+                 && let crate::search::Index::Prefix(prefix) = &group.index
+                 && let Some(impact) = &prefix.impact
++                && group.probe_mode & 2 != 0
+                 && impact.clear(input)
+             {
+                 // No edited scalar can supply part of a key, and only

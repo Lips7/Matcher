@@ -1,0 +1,96 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..2a0f4573 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -467,20 +467,27 @@ impl PlainBlocks<'_> {
+         hits.counts.fill(0);
+         let bytes = &self.bytes[start..end];
+         let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
+-        scan_lanes::<LANES, _, _>(self.dfa, bytes, self.overlap, |states, step| {
+-            for (lane, state) in states.iter().copied().enumerate() {
+-                // Only lane zero owns its prefix. Exclude bytes from the
+-                // previous block as well, including when the stride is zero.
+-                if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
+-                    continue;
+-                }
+-                let pos = start + lane * stride + step + 1;
+-                if pos > begin && !hits.record(state, lane, pos - begin) {
+-                    return ControlFlow::Break(());
++        // Keep ownership checks and log updates out of the transition loop.
++        scan_lanes::<LANES, _, _>(
++            self.dfa,
++            bytes,
++            self.overlap,
++            #[inline(never)]
++            |states, step| {
++                for (lane, state) in states.iter().copied().enumerate() {
++                    // Only lane zero owns its prefix. Exclude bytes from the
++                    // previous block as well, including when the stride is zero.
++                    if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
++                        continue;
++                    }
++                    let pos = start + lane * stride + step + 1;
++                    if pos > begin && !hits.record(state, lane, pos - begin) {
++                        return ControlFlow::Break(());
++                    }
+                 }
+-            }
+-            ControlFlow::Continue(())
+-        })
++                ControlFlow::Continue(())
++            },
++        )
+         .is_continue()
+     }
+ }
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..6605b7b4 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -268,6 +268,46 @@ fn ordered_blocks_match_reference_and_fallback() {
+     assert!(long.plain_blocks(&"x".repeat(8192)).is_none());
+ }
+ 
++#[test]
++fn simultaneous_hits_fill_each_lane_before_overflow() {
++    use super::{CAPACITY, Dfa, LaneHits, PlainBlocks};
++
++    let dfa = Dfa::build(&["a", "aa", "aaa", "b"], false).unwrap();
++    let begin = dfa.max_pattern_len() - 1;
++    let stride = CAPACITY + 1;
++    let mut hits = LaneHits::empty();
++    // Every lane accepts its warm-up bytes and the final step. Leave one
++    // gap in all but one lane, then in all lanes to reuse the partial log.
++    for full in 0..=LANES {
++        let mut bytes = vec![b'a'; begin + LANES * stride];
++        for lane in 0..LANES {
++            if lane != full {
++                bytes[begin + lane * stride + stride / 2] = b'.';
++            }
++            bytes[begin + (lane + 1) * stride - 1] = b'b';
++        }
++        let blocks = PlainBlocks {
++            dfa: &dfa,
++            bytes: &bytes,
++            overlap: begin,
++            offset: 73,
++        };
++        assert_eq!(
++            blocks.scan_block(begin, bytes.len(), &mut hits),
++            full == LANES
++        );
++        if full == LANES {
++            assert_eq!(hits.counts, [CAPACITY; LANES]);
++            let mut cursor = dfa.cursor();
++            let expected = bytes.iter().enumerate().filter_map(|(i, &byte)| {
++                let state = cursor.advance(byte);
++                (i >= begin && dfa.is_match(state)).then(|| (state, (i + 1 - begin) as u32))
++            });
++            assert!(hits.iter().eq(expected));
++        }
++    }
++}
++
+ #[test]
+ fn wide_ids_and_last_byte_survive_lane_packing_and_replay() {
+     let mut words = vec!["a", "b", "c", "d"];

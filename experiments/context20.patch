@@ -1,0 +1,392 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 3731d0b2..9bb7bc91 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -237,6 +237,9 @@ impl Group {
+                 });
+             let mut raw_words = Box::default();
+             let mut normalized = None;
++            let mut contacts = None;
++            let can_skip =
++                joint && pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY;
+             let (index, ascii_folded) = if remap {
+                 // Keep every posting row under its original fact. Two raw
+                 // words with the same normalized key still need independent
+@@ -277,6 +280,9 @@ impl Group {
+                 if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+                     normalized = crate::search::Normalized::build(&keys);
+                 }
++                if folded && can_skip {
++                    contacts = crate::views::Contacts::build(&keys);
++                }
+                 raw_words = rows
+                     .into_iter()
+                     .map(|(key, raw, targets)| {
+@@ -310,14 +316,14 @@ impl Group {
+             // A stable raw key survives normalization unchanged. Only
+             // admit its exact source spelling during the direct scalar
+             // walk, projecting the tail at any relevant substitution.
+-            if joint
+-                && !remap
+-                && pipeline == Transform::NORMALIZE
+-                && crate::views::NORMALIZE_NONEMPTY
+-            {
++            if can_skip && !remap {
+                 normalized = crate::search::Normalized::stable(&index);
++                if ascii_folded {
++                    contacts = crate::views::Contacts::build(&literals);
++                }
+             }
+             let dictionary = Arc::new(Dictionary {
++                contacts,
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 3ebfbee0..adee87e9 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -113,6 +113,7 @@ pub(crate) struct Dictionary {
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
++    pub contacts: Option<Box<crate::views::Contacts>>,
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index f131d939..4a2e2d6a 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -147,7 +147,14 @@ impl Compiled {
+                 && (group.raw_words.is_empty() || text.len() <= WITNESS_PREFIX)
+             {
+                 self.source_witness(group, text, scratch)?;
+-                if crate::views::only_ascii_case_changes(text) {
++                let Some((_, suffix)) = crate::views::folded_parts(text) else {
++                    return ControlFlow::Continue(true);
++                };
++                if group
++                    .contacts
++                    .as_deref()
++                    .is_some_and(|table| table.clear(text, suffix))
++                {
+                     return ControlFlow::Continue(true);
+                 }
+                 // An edit may have supplied a missing term or a veto. Start
+@@ -447,7 +454,15 @@ impl Compiled {
+             // The folded DFA maps ASCII case in its byte classes. This
+             // preserves all boundaries and offsets when no other edit is needed.
+             let view = if group.ascii_folded {
+-                Projected::folded(input, &mut scratch.projection)
++                Projected::folded_for(
++                    input,
++                    &mut scratch.projection,
++                    if prefix {
++                        None
++                    } else {
++                        group.contacts.as_deref()
++                    },
++                )
+             } else if group.pipeline == Transform::NORMALIZE
+                 && input.len() >= 128
+                 && !input.is_ascii()
+diff --git a/matcher_rs/src/syntax/boundary.rs b/matcher_rs/src/syntax/boundary.rs
+index f5e4a672..7e281331 100644
+--- a/matcher_rs/src/syntax/boundary.rs
++++ b/matcher_rs/src/syntax/boundary.rs
+@@ -22,6 +22,10 @@ pub(super) fn parse(text: &str) -> (&str, Guard) {
+ // The source and the two normalized edges may have different word classes.
+ static EDGES: &[u8; 0x110000] = include_bytes!(concat!(env!("OUT_DIR"), "/word_edges.bin"));
+ 
++pub(crate) fn stable_edges(ch: char) -> bool {
++    matches!(EDGES[ch as usize] & 7, 0 | 7)
++}
++
+ fn word(ch: char) -> bool {
+     EDGES[ch as usize] & 1 != 0
+ }
+diff --git a/matcher_rs/src/views/contact.rs b/matcher_rs/src/views/contact.rs
+new file mode 100644
+index 00000000..86f15b13
+--- /dev/null
++++ b/matcher_rs/src/views/contact.rs
+@@ -0,0 +1,102 @@
++//! A replacement can contribute to a hit only if one of its scalars
++//! has both neighbors allowed by the dictionary. Key edges are wildcards.
++use super::{Transform, may_change, normalized_scalar};
++
++pub(crate) struct Contacts {
++    labels: Box<[u8]>,
++    rows: Box<[[u64; 64]]>,
++}
++
++impl Contacts {
++    pub(crate) fn build(keys: &[&str]) -> Option<Box<Self>> {
++        if keys
++            .iter()
++            .any(|key| may_change(key, Transform::NORMALIZE.bits()))
++        {
++            return None;
++        }
++        // An unknown character and the text boundary share zero. A large
++        // alphabet may collide, which only keeps additional replacements.
++        let mut labels = Vec::new();
++        let mut n = 0;
++        for c in keys.iter().flat_map(|key| key.chars()) {
++            let i = c as u16 as usize;
++            if i >= labels.len() {
++                labels.resize(i + 1, 0);
++            }
++            if labels[i] == 0 {
++                labels[i] = 1 + n % 63;
++                n = labels[i];
++            }
++        }
++        let mut table = Self {
++            labels: labels.into_boxed_slice(),
++            rows: vec![[0; 64]; 64].into_boxed_slice(),
++        };
++        for key in keys {
++            let mut left: Option<usize> = None;
++            let mut it = key.chars().peekable();
++            while let Some(c) = it.next() {
++                let center = table.label(c);
++                let mask = it.peek().map_or(u64::MAX, |&r| 1u64 << table.label(r));
++                if let Some(l) = left {
++                    table.rows[center][l] |= mask;
++                } else {
++                    for slot in &mut table.rows[center] {
++                        *slot |= mask;
++                    }
++                }
++                left = Some(center);
++            }
++        }
++        Some(Box::new(table))
++    }
++
++    fn label(&self, c: char) -> usize {
++        let i = c.to_ascii_lowercase() as u16 as usize;
++        usize::from(self.labels.get(i).copied().unwrap_or_default())
++    }
++
++    pub(crate) fn clear(&self, text: &str, suffix: &str) -> bool {
++        let offset = text.len() - suffix.len();
++        !super::mapping::folded_edits(suffix).any(|(start, end, value)| {
++            self.needs_edit(text, offset + start, offset + end, value.as_str())
++        })
++    }
++
++    // Test the real normalized neighbors even when adjacent edits expand.
++    // A skipped source scalar cannot appear in a stable key. Retaining
++    // changes to either outer word class also keeps all guard decisions.
++    pub(super) fn needs_edit(&self, text: &str, start: usize, end: usize, value: &str) -> bool {
++        if !crate::syntax::boundary::stable_edges(text[start..end].chars().next().unwrap()) {
++            return true;
++        }
++        let mut left = text[..start].chars().next_back().map_or(0, |c| {
++            self.label(
++                normalized_scalar(c)
++                    .and_then(|s| s.chars().next_back())
++                    .unwrap_or(c),
++            )
++        });
++        let mut chars = value.chars().peekable();
++        while let Some(c) = chars.next() {
++            let center = self.label(c);
++            let right = chars
++                .peek()
++                .copied()
++                .or_else(|| {
++                    text[end..].chars().next().map(|ch| {
++                        normalized_scalar(ch)
++                            .and_then(|s| s.chars().next())
++                            .unwrap_or(ch)
++                    })
++                })
++                .map_or(0, |r| self.label(r));
++            if self.rows[center][left] & (1u64 << right) != 0 {
++                return true;
++            }
++            left = center;
++        }
++        false
++    }
++}
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 237c4c70..1037b931 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -63,9 +63,11 @@ pub(crate) use mapping::{
+     romanization_preserves,
+ };
+ pub(crate) use mapping::{may_change, required::Required};
++mod contact;
+ mod pipeline;
+ mod prefix;
+ mod projection;
++pub(crate) use contact::Contacts;
+ 
+ pub(crate) use ascii::ascii_uppercase;
+ 
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+index fac1d0b1..e983972a 100644
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -132,10 +132,28 @@ impl<'a> Projected<'a> {
+     // forces a projection, its position also proves that simple ASCII
+     // lowercasing is sufficient for the entire preceding prefix.
+     pub(crate) fn folded(text: &'a str, buffer: &mut ProjectionBuffer) -> Self {
++        Self::folded_for(text, buffer, None)
++    }
++
++    pub(crate) fn folded_for(
++        text: &'a str,
++        buffer: &mut ProjectionBuffer,
++        contacts: Option<&super::Contacts>,
++    ) -> Self {
+         let Some((prefix, suffix)) = super::folded_parts(text) else {
+             return Self::new(text);
+         };
+         let offset = prefix.len();
++        // All keys are stable. Omitted edits are barriers in both views,
++        // including their outer word classes. Only retained edits need spans.
++        let mut edits = super::mapping::folded_edits(suffix).filter(|(start, end, value)| {
++            contacts.is_none_or(|table| {
++                table.needs_edit(text, offset + *start, offset + *end, value.as_str())
++            })
++        });
++        let Some(first) = edits.next() else {
++            return Self::new(text);
++        };
+         let (mut output, mut spans) = buffer.take(text.len(), &NORMALIZE);
+         output.push_str(prefix);
+         append_edits(
+@@ -144,7 +162,7 @@ impl<'a> Projected<'a> {
+             &mut output,
+             suffix,
+             offset,
+-            super::mapping::folded_edits(suffix),
++            std::iter::once(first).chain(edits),
+         );
+         output.make_ascii_lowercase();
+         Self {
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 01ee0e4e..ef05603d 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -258,6 +258,12 @@ fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
+                 ("moon exit", None),
+                 ("sun ＬＡＴＥ", None),
+                 ("SUN", Some(4)),
++                ("sun wＡw", Some(4)),
++                ("sun wＡw late", None),
++                ("ss wＡw", None),
++                ("sun wＡw lＡte", None),
++                ("sun wＡw ＬＡＴＥ", None),
++                ("ＤＯＧ", Some(2)),
+                 ("aaa red™", Some(5)),
+                 ("aa red™", None),
+                 ("ßß", Some(6)),
+@@ -276,3 +282,29 @@ fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
+         }
+     }
+ }
++
++#[test]
++fn contact_filter_preserves_mapped_raw_aliases_counts_and_guards() {
++    let c = Compiled::build(vec![
++        rule(1, Transform::NONE, r"\bCat\b"),
++        rule(2, Transform::NORMALIZE, r"\bdog\b"),
++        rule(3, Transform::NONE, "moon~exit"),
++        rule(4, Transform::NORMALIZE, "sun~late"),
++        rule(5, Transform::NONE, "aa{2,}&red"),
++        rule(6, Transform::NORMALIZE, "ss{2,}"),
++        rule(7, Transform::NORMALIZE, "café&blue"),
++        rule(8, Transform::NONE, "xß"),
++    ])
++    .unwrap();
++    assert!(c.combined_index().unwrap().contacts.is_some());
++    for n in [0, 127, 128, 511, 512, 2000] {
++        let pad = "wＡw ".repeat(n);
++        check_ids(&c, &format!("{pad}Cat xß ƒß DOG™{pad}"), &[1, 6, 8]);
++        check_ids(
++            &c,
++            &format!("{pad}Ｃat xss ⑴DOG⑴ CAFÉ ＢＬＵＥ {pad}"),
++            &[2, 7],
++        );
++        check_ids(&c, &format!("{pad}Moon ＳＵＮ lＡte ẞ {pad}"), &[]);
++    }
++}
+diff --git a/matcher_rs/tests/unit/views/projection.rs b/matcher_rs/tests/unit/views/projection.rs
+index 5223a0a8..a53accc9 100644
+--- a/matcher_rs/tests/unit/views/projection.rs
++++ b/matcher_rs/tests/unit/views/projection.rs
+@@ -507,3 +507,66 @@ fn aligned_projection_covers_normalization_keys_and_scalars_across_blocks() {
+         }
+     }
+ }
++
++#[test]
++fn omitted_edits_preserve_occurrences_source_offsets_and_edges() {
++    use crate::{syntax::boundary, views::Contacts};
++    let words = ["cat", "xy", "ss", "k", "ab", "é", "fi", "qtm", "o(", "blue"];
++    let table = Contacts::build(&words).unwrap();
++    let mut buffer = ProjectionBuffer::default();
++    let view = Projected::folded_for("wＡw", &mut buffer, Some(&table));
++    assert!(matches!(view.text, Cow::Borrowed(_)));
++    assert!(Contacts::build(&["K"]).is_none());
++    let atoms = [
++        "",
++        "wＡw",
++        "ＫK",
++        "ＣＡＴ",
++        "ﬃß",
++        "cＡT",
++        "ＡＢ",
++        "ＣａＴ",
++        "K",
++        "ß",
++        "sß",
++        "ﬃ",
++        "™",
++        "⑴",
++        "É",
++        "á",
++        "丽",
++        "＃",
++        "o",
++        "Blue",
++        "xy",
++    ];
++    for a in atoms {
++        for b in atoms {
++            for c in atoms {
++                let input = format!("{a}{b}{c}");
++                let reference = Transform::NORMALIZE.projected(&input);
++                let actual = Projected::folded_for(&input, &mut buffer, Some(&table));
++                let folded = actual.text.to_ascii_lowercase();
++                for key in words {
++                    let collect = |view: &Projected<'_>, data: &str| {
++                        data.char_indices()
++                            .filter_map(|(i, _)| {
++                                if !data[i..].starts_with(key) {
++                                    return None;
++                                }
++                                let span = i..i + key.len();
++                                Some((view.original(span.clone()), boundary::class(data, &span)))
++                            })
++                            .collect::<Vec<_>>()
++                    };
++                    assert_eq!(
++                        collect(&reference, &reference.text),
++                        collect(&actual, &folded),
++                        "{input:?} {key}"
++                    );
++                }
++                actual.recycle(&mut buffer);
++            }
++        }
++    }
++}

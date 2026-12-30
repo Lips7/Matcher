@@ -1,0 +1,125 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..6f9efd91 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -113,6 +113,13 @@ impl Compiled {
+         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
+     ) {
+         let (group, batch) = plan;
++        // Only joined ID rows use the compiled rule blocks. Shared raw
++        // spellings keep the presence collector and its nominations.
++        let masks = self
++            .facts
++            .masks
++            .as_deref()
++            .filter(|_| !POS && group.limits.is_empty());
+         let eligible = |text: &str| {
+             text.len() < MIN_EVIDENCE_BYTES
+                 && !(group.requires_non_ascii && text.is_ascii())
+@@ -127,6 +134,8 @@ impl Compiled {
+             super::SCRATCH.with_borrow_mut(|scratch| {
+                 if POS {
+                     scratch.ranges.clear();
++                } else if let Some(masks) = masks {
++                    scratch.ids.begin_masks(masks.initial.len());
+                 } else {
+                     scratch.ids.clear();
+                 }
+@@ -159,7 +168,11 @@ impl Compiled {
+                             } else if target.threshold == 1
+                                 || scratch.count(target.fact, target.threshold)
+                             {
+-                                scratch.ids.notify(self, target.fact, false)?;
++                                if masks.is_some() {
++                                    scratch.ids.mask_fact(self, target.fact);
++                                } else {
++                                    scratch.ids.notify(self, target.fact, false)?;
++                                }
+                             }
+                             std::ops::ControlFlow::Continue(())
+                         })
+@@ -170,8 +183,11 @@ impl Compiled {
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+                 } else {
+                     let rules = self.general_rules();
+-                    for j in scratch.ids.matching_indices(self) {
+-                        emit(slot, rules[j].id(), 0, 0);
++                    let emit_id = |j: usize| emit(slot, rules[j].id(), 0, 0);
++                    if let Some(masks) = masks {
++                        scratch.ids.masked_indices(&masks.initial).for_each(emit_id);
++                    } else {
++                        scratch.ids.matching_indices(self).for_each(emit_id);
+                     }
+                 }
+             });
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 9320b3f6..473e47c9 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -396,6 +396,66 @@ fn batch_proofs_respect_document_local_counts_guards_and_vetoes() {
+     }
+ }
+ 
++#[test]
++fn joined_id_rows_reset_shared_rule_blocks_after_fallbacks_and_misses() {
++    // A shared guard, count and veto each feed several blocks. Case
++    // aliases still need independent approval in the two scopes.
++    let mut builder = Matcher::builder();
++    for i in 0..33 {
++        let (view, prefix) = if i % 2 == 0 {
++            (Transform::NONE, r"\bCat\b")
++        } else {
++            (Transform::NORMALIZE, "dog{2,}")
++        };
++        builder = builder.add_expression(7 * i, view, format!(r"{prefix}&n{i:02}~\bstop\b"));
++    }
++    let mut matcher = builder.build().unwrap();
++    let dense = format!("{}n01 n17 stop", "dog ".repeat(26));
++    let long = format!("{}Cat n32", ".".repeat(crate::search::MIN_EVIDENCE_BYTES));
++    let cases = [
++        "Cat n00 n16 n32",
++        "CAT n00",
++        "DOG dog n01 n17",
++        "",
++        &dense,
++        "dog n01",
++        "dog DOG n01 n17 STOP",
++        "Cat n32 STOP",
++        &long,
++        "dogdog n17",
++        "dogdog n17 ＳＴＯＰ",
++        "miss",
++    ];
++    let texts: Vec<_> = cases.into_iter().cycle().take(131).collect();
++    let (group, _) = matcher.compiled.proof_rows(&texts).unwrap();
++    assert!(group.ascii_folded && group.limits.is_empty());
++    let masks = matcher.compiled.facts.masks.as_ref().unwrap();
++    assert!(masks.hits.iter().any(|hit| hit.next != usize::MAX));
++    let mut rows = matcher.batch_match_ids(&texts);
++    assert_eq!(rows, matcher.batch_match_ids(&texts));
++    for i in [0, 1, 65, 7, 8, 131] {
++        matcher.batch_match_ids_into(&texts[..i], &mut rows);
++        assert_eq!(rows, matcher.batch_match_ids(&texts[..i]));
++    }
++    // The nomination path is an independent reducer with unspecified
++    // ID order within each document.
++    std::sync::Arc::get_mut(&mut matcher.compiled)
++        .unwrap()
++        .facts
++        .masks = None;
++    let expected = matcher.batch_match_ids(&texts);
++    for (row, mut reference) in rows.iter_mut().zip(expected) {
++        row.sort_unstable();
++        reference.sort_unstable();
++        assert_eq!(*row, reference);
++    }
++    assert_eq!(rows[0], [0, 112, 224]);
++    assert_eq!(rows[2], [7, 119]);
++    assert!(rows[4].is_empty());
++    assert!(rows[5].is_empty());
++    assert_eq!(rows[7], [224]);
++}
++
+ #[test]
+ fn batch_proofs_preserve_early_direct_hits() {
+     let m = ["abc", "x", "y", "z", "q", "r", "abc{2,}"]

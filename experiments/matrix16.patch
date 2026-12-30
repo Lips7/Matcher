@@ -1,0 +1,425 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..6fcc07bd 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -32,6 +32,9 @@ impl Group {
+         if let Some(plan) = self.independent_starts(text) {
+             return plan.visit(&self.index, text, early, &mut deliver);
+         }
++        if let Some(matrix) = self.matrix.as_deref() {
++            return matrix.visit(&self.index, text, early, &mut deliver);
++        }
+         self.index.evidence(text, early, deliver)
+     }
+ 
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..813bb390 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -237,6 +237,7 @@ impl Group {
+                 });
+             let mut raw_words = Box::default();
+             let mut normalized = None;
++            let mut matrix = None;
+             let (index, ascii_folded) = if remap {
+                 // Keep every posting row under its original fact. Two raw
+                 // words with the same normalized key still need independent
+@@ -277,6 +278,7 @@ impl Group {
+                 if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+                     normalized = crate::search::Normalized::build(&keys);
+                 }
++                matrix = crate::search::EndMatrix::build(&index, &keys, folded);
+                 raw_words = rows
+                     .into_iter()
+                     .map(|(key, raw, targets)| {
+@@ -317,7 +319,11 @@ impl Group {
+             {
+                 normalized = crate::search::Normalized::stable(&index);
+             }
++            if joint && !remap {
++                matrix = crate::search::EndMatrix::build(&index, &literals, ascii_folded);
++            }
+             let dictionary = Arc::new(Dictionary {
++                matrix,
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..ef2194f3 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -109,6 +109,7 @@ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
++    pub(crate) matrix: Option<Box<crate::search::EndMatrix>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..72ae7951 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -442,7 +442,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ 
+     #[inline]
+     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
+-        let mut id = self.heads[self.state_index(state)].id;
++        self.chain(self.heads[self.state_index(state)].id)
++    }
++
++    #[inline]
++    pub(super) fn chain(&self, mut id: u32) -> impl Iterator<Item = usize> + '_ {
+         std::iter::from_fn(move || {
+             if id == NONE {
+                 return None;
+@@ -705,6 +709,14 @@ impl<const GENERAL: bool> Table<GENERAL> {
+     }
+ }
+ 
++impl Dfa {
++    // Reverse extension rows use the same exact alphabet as this flat DFA.
++    #[inline]
++    pub(super) fn class(&self, byte: u8) -> usize {
++        self.classes[byte as usize] as usize / size_of::<u32>()
++    }
++}
++
+ #[cfg(test)]
+ #[path = "../../tests/unit/search/dense.rs"]
+ mod tests;
+diff --git a/matcher_rs/src/search/matrix.rs b/matcher_rs/src/search/matrix.rs
+new file mode 100644
+index 00000000..0a0936c3
+--- /dev/null
++++ b/matcher_rs/src/search/matrix.rs
+@@ -0,0 +1,222 @@
++//! Independent, end-ordered probes for dictionaries containing short keys.
++use std::ops::{ControlFlow, Range};
++
++use super::{Dfa, Index, MAX_OVERLAP_PATTERN, plan::AUX_DFA_TRANSITION_BYTES};
++
++const SIZE: usize = 1 << 16;
++const EXTEND: u16 = 1 << 15;
++// Not a byte of any UTF-8 spelling. Also denotes the missing predecessor
++// of a one-byte class and the padding before the beginning of the input.
++const PAD: u8 = 0xff;
++
++pub(crate) struct EndMatrix {
++    // A pair can be the left or right half of overlapping four-byte windows.
++    labels: Box<[[u8; 2]; SIZE]>,
++    heads: Box<[u16; SIZE]>,
++    // A head either gives the longest spelling plus one, or names a row
++    // for an additional byte to the left. Zero is a miss.
++    extra: Box<[u16]>,
++    width: usize,
++}
++
++fn slot(pair: [u8; 2]) -> usize {
++    u16::from_ne_bytes(pair) as usize
++}
++
++fn cell(left: u8, right: u8) -> usize {
++    u16::from_be_bytes([left, right]) as usize
++}
++
++fn register(label: &mut u8, classes: &mut Vec<[u8; 2]>, pair: [u8; 2]) -> Option<()> {
++    if *label == 0 {
++        *label = u8::try_from(classes.len()).ok()?;
++        classes.push(pair);
++    }
++    Some(())
++}
++
++impl EndMatrix {
++    pub(crate) fn build(index: &Index, words: &[&str], folded: bool) -> Option<Box<Self>> {
++        let (dfa, _) = index.unfiltered_dfa()?;
++        // Leave four-byte prefixes to Quads. Bound both the lookbehind
++        // and the identifier space shared by terminals and reverse rows.
++        if !(16..EXTEND as usize).contains(&words.len())
++            || dfa.min_pattern_len() >= 4
++            || dfa.max_pattern_len() > MAX_OVERLAP_PATTERN
++        {
++            return None;
++        }
++        let mut labels = vec![[0u8; 2]; SIZE];
++        let mut left = vec![[PAD; 2]];
++        let mut right = vec![[PAD; 2]];
++        for word in words {
++            let mut bytes = word.bytes().rev();
++            let last = bytes.next()?;
++            let pair = [bytes.next().unwrap_or(PAD), last];
++            register(&mut labels[slot(pair)][1], &mut right, pair)?;
++            if let Some(b) = bytes.next() {
++                let pair = [bytes.next().unwrap_or(PAD), b];
++                register(&mut labels[slot(pair)][0], &mut left, pair)?;
++            }
++        }
++
++        // Exact pairs take precedence. When no two-byte class exists,
++        // only the last byte can affect a one- or three-byte match.
++        for i in 0..SIZE {
++            let mut pair = (i as u16).to_ne_bytes();
++            if folded {
++                pair = pair.map(|b| b.to_ascii_lowercase());
++            }
++            let exact = labels[slot(pair)];
++            let last = labels[slot([PAD, pair[1]])];
++            labels[i] = std::array::from_fn(|j| if exact[j] != 0 { exact[j] } else { last[j] });
++        }
++
++        let width = (0..=u8::MAX).map(|b| dfa.class(b)).max()? + 1;
++        let mut program = vec![0u16; SIZE];
++        let mut order: Vec<_> = (0..words.len()).collect();
++        // A longer spelling overrides the shorter match already in a
++        // cell. At equal keys the DFA reports the smallest index first.
++        order.sort_unstable_by_key(|&i| (words[i].len(), std::cmp::Reverse(i)));
++        for id in order {
++            let code = id as u16 + 1;
++            match *words[id].as_bytes() {
++                [d] => {
++                    for (j, &[_, last]) in right.iter().enumerate() {
++                        if last == d {
++                            for i in 0..left.len() {
++                                program[cell(i as u8, j as u8)] = code;
++                            }
++                        }
++                    }
++                }
++                [c, d] => {
++                    let col = labels[slot([c, d])][1];
++                    for i in 0..left.len() {
++                        program[cell(i as u8, col)] = code;
++                    }
++                }
++                [b, c, d] => {
++                    let col = labels[slot([c, d])][1];
++                    for (i, &[_, last]) in left.iter().enumerate() {
++                        if b == last {
++                            program[cell(i as u8, col)] = code;
++                        }
++                    }
++                }
++                [ref prefix @ .., a, b, c, d] => {
++                    let mut at = cell(labels[slot([a, b])][0], labels[slot([c, d])][1]);
++                    for &byte in prefix.iter().rev() {
++                        if program[at] < EXTEND {
++                            let row = (program.len() - SIZE) / width;
++                            let size = program.len() + width;
++                            if row >= EXTEND as usize
++                                || size + SIZE > AUX_DFA_TRANSITION_BYTES / size_of::<u16>()
++                            {
++                                return None;
++                            }
++                            // Every unrecognized next byte retains the
++                            // longest terminal already reached, including
++                            // at the beginning of the input.
++                            program.resize(size, program[at]);
++                            program[at] = EXTEND | row as u16;
++                        }
++                        at = SIZE + usize::from(program[at] - EXTEND) * width + dfa.class(byte);
++                    }
++                    program[at] = code;
++                }
++                [] => return None,
++            }
++        }
++        let extra = program.split_off(SIZE).into_boxed_slice();
++        Some(Box::new(Self {
++            labels: labels.into_boxed_slice().try_into().ok()?,
++            heads: program.into_boxed_slice().try_into().ok()?,
++            extra,
++            width,
++        }))
++    }
++
++    #[inline]
++    fn extend(&self, dfa: &Dfa, before: &[u8], mut code: u16, work: &mut usize) -> u16 {
++        let mut prior = before.iter().rev();
++        while code >= EXTEND {
++            let byte = prior.next().copied().unwrap_or(PAD);
++            let row = usize::from(code - EXTEND);
++            code = self.extra[row * self.width + dfa.class(byte)];
++            *work += 1;
++        }
++        code
++    }
++
++    #[inline(never)]
++    pub(crate) fn visit<B>(
++        &self,
++        index: &Index,
++        text: &str,
++        early: bool,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let (dfa, start) = index.unfiltered_dfa().unwrap();
++        let Some(begin) = start.offset(text) else {
++            return ControlFlow::Continue(());
++        };
++        let bytes = text.as_bytes();
++        let mut pos = begin;
++        let (chunks, tail) = bytes[pos..].as_chunks::<4>();
++        let mut last = [PAD; 4];
++        last[..tail.len()].copy_from_slice(tail);
++        let mut work = 0;
++        let mut prev = PAD;
++        let mut history = [0u8; 2];
++        for &[a, b, c, d] in chunks.iter().chain((!tail.is_empty()).then_some(&last)) {
++            let [x, y, z, w] = [[prev, a], [a, b], [b, c], [c, d]].map(|p| self.labels[slot(p)]);
++            let heads = [
++                self.heads[cell(history[0], x[1])],
++                self.heads[cell(history[1], y[1])],
++                self.heads[cell(x[0], z[1])],
++                self.heads[cell(y[0], w[1])],
++            ];
++            history = [z[0], w[0]];
++            prev = d;
++            // A padded end always selects column zero, which has no
++            // match and no reverse extensions.
++            if heads.into_iter().any(|code| code != 0) {
++                for (i, mut code) in heads.into_iter().enumerate() {
++                    if code == 0 {
++                        continue;
++                    }
++                    let end = pos + i + 1;
++                    if code >= EXTEND {
++                        code = self.extend(dfa, &bytes[begin..end - 4], code, &mut work);
++                        if code == 0 {
++                            continue;
++                        }
++                    }
++                    for id in dfa.chain(u32::from(code - 1)) {
++                        hit(id, end - dfa.pattern_len(id)..end)?;
++                    }
++                }
++                // Bound work on long repeated suffixes. The DFA takes
++                // ownership strictly after the last completed end.
++                let done = pos + 4;
++                if work > MAX_OVERLAP_PATTERN + (done - begin) / 4 && done < bytes.len() {
++                    let base =
++                        text.floor_char_boundary(done.saturating_sub(dfa.max_pattern_len() - 1));
++                    return index.evidence(&text[base..], early, |id, span| {
++                        if base + span.end <= done {
++                            return ControlFlow::Continue(());
++                        }
++                        hit(id, base + span.start..base + span.end)
++                    });
++                }
++            }
++            pos += 4;
++        }
++        ControlFlow::Continue(())
++    }
++}
++
++#[cfg(test)]
++#[path = "../../tests/unit/search/matrix.rs"]
++mod tests;
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..77d813c4 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -12,6 +12,7 @@ mod filter;
+ mod first;
+ mod lanes;
+ mod literal;
++mod matrix;
+ mod pair;
+ mod plan;
+ mod prefix;
+@@ -30,6 +31,7 @@ pub(crate) use first::Hit;
+ pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES};
+ pub(crate) use literal::NormalizeScan;
+ use literal::failure_links;
++pub(crate) use matrix::EndMatrix;
+ pub(crate) use prefix::{Patterns, PrefixIndex};
+ pub(crate) use quads::Quads;
+ pub(crate) use split::{SplitIndex, alphabet_boundary};
+diff --git a/matcher_rs/tests/unit/search/matrix.rs b/matcher_rs/tests/unit/search/matrix.rs
+new file mode 100644
+index 00000000..28391292
+--- /dev/null
++++ b/matcher_rs/tests/unit/search/matrix.rs
+@@ -0,0 +1,81 @@
++use super::*;
++use crate::search::Backend;
++
++fn index(words: &[&str], folded: bool) -> Index {
++    let dfa = Dfa::build(words, folded).unwrap();
++    Index::automaton(words, Backend::Dfa(Box::new(dfa)))
++}
++
++fn compare(index: &Index, matrix: &EndMatrix, words: &[&str], text: &str, folded: bool) {
++    let mut expected = Vec::new();
++    for (id, word) in words.iter().enumerate() {
++        for (start, piece) in text.as_bytes().windows(word.len()).enumerate() {
++            if (folded && piece.eq_ignore_ascii_case(word.as_bytes())) || piece == word.as_bytes() {
++                expected.push((start + word.len(), start, id));
++            }
++        }
++    }
++    expected.sort_unstable();
++    for stop in [Some(1), Some(expected.len() / 2 + 1), None] {
++        let mut actual = Vec::new();
++        let outcome = matrix.visit(index, text, stop.is_some(), &mut |id, span| {
++            actual.push((span.end, span.start, id));
++            if stop == Some(actual.len()) {
++                ControlFlow::Break(actual.len())
++            } else {
++                ControlFlow::Continue(())
++            }
++        });
++        assert_eq!(outcome.break_value(), stop.filter(|&n| n <= expected.len()));
++        let take = stop.map_or(expected.len(), |n| n.min(expected.len()));
++        assert_eq!(actual, &expected[..take]);
++    }
++}
++
++#[test]
++fn overlapping_ends_preserve_short_suffixes_aliases_and_early_stops() {
++    let words = [
++        "a", "b", "c", "d", "e", "ab", "xab", "wxab", "abcwxab", "abcwxab", "bcwxab", "xxbcwxab",
++        "aabcwxab", "a🙂", "🙂", "猫", "y猫", "xy猫", "zxy猫", "ab", "\0a", "xyz", "qxyz", "1qxyz",
++        "a[", "a{", "éa", "Éa",
++    ];
++    for folded in [false, true] {
++        let index = index(&words, folded);
++        let matrix = EndMatrix::build(&index, &words, folded).unwrap();
++        let sample = "aabcwxabxxbcwxabAxABCwXAb,bcwxab\0aa🙂🙂xyzY猫zxy猫éaÉA[a{!1qxyz";
++        for (at, _) in sample.char_indices() {
++            let suffix = &sample[at..];
++            for trim in 0..=4 {
++                let end = suffix.floor_char_boundary(suffix.len().saturating_sub(trim));
++                compare(&index, &matrix, &words, &suffix[..end], folded);
++            }
++        }
++    }
++}
++
++#[test]
++fn dense_reverse_extensions_resume_at_the_next_end() {
++    let words = [
++        "a", "b", "c", "d", "e", "aa", "aaa", "aaaa", "aaaaa", "aaaaaa", "aaaaaaa", "aaaaaaa",
++        "baaaaaaa", "a猫", "abc", "cdef",
++    ];
++    let index = index(&words, true);
++    let matrix = EndMatrix::build(&index, &words, true).unwrap();
++    for n in 0..4 {
++        let text = format!("{}{}a猫abc cdef", "b".repeat(n), "Aa".repeat(512));
++        compare(&index, &matrix, &words, &text, true);
++    }
++}
++
++#[test]
++fn pair_classes_reserve_zero_and_reject_overflow() {
++    let strings: Vec<_> = (0..16u8)
++        .flat_map(|a| (0..16u8).map(move |b| String::from_utf8(vec![a, b]).unwrap()))
++        .collect();
++    let words: Vec<_> = strings.iter().map(String::as_str).collect();
++    let subset = &words[..255];
++    let ok = index(subset, false);
++    let matrix = EndMatrix::build(&ok, subset, false).unwrap();
++    compare(&ok, &matrix, subset, &words.join(""), false);
++    assert!(EndMatrix::build(&index(&words, false), &words, false).is_none());
++}

@@ -1,0 +1,233 @@
+diff --git a/matcher_rs/src/search/xor.rs b/matcher_rs/src/search/xor.rs
+index cbf20e2e..ac0e00e6 100644
+--- a/matcher_rs/src/search/xor.rs
++++ b/matcher_rs/src/search/xor.rs
+@@ -35,23 +35,28 @@ pub(crate) struct Trie<const SCALAR: bool> {
+     patterns: Vec<Pattern>,
+ }
+ 
+-// Non-accepting transitions carry the next row offset directly. An
+-// accepting transition carries a complemented index into the reports.
+-// Only an inherited output may still have an earlier start in flight.
++// Non-accepting transitions carry the next row offset directly. A set
++// top bit adds an output ordinal above the row bits. The all-ones
++// ordinal instead addresses a separate report by complemented index.
++const ACCEPT: u32 = 1 << 31;
++
+ struct Rows {
+     cells: Vec<u32>,
+     reports: Vec<Report>,
++    row_mask: u32,
++    row_bits: u32,
+ }
+ 
+ #[derive(Clone, Copy)]
+ enum Prefix {
+-    // The output starts at the earliest live prefix. Store its byte length.
+-    Terminal(u32),
++    // The output starts at the earliest live prefix.
++    Terminal,
+     // More input can still improve this match. Retain the trie state.
+     Live(u32),
+     Project,
+ }
+ 
++#[derive(Clone, Copy)]
+ struct Report {
+     prefix: Prefix,
+     output: u32,
+@@ -84,6 +89,13 @@ impl Rows {
+         if size > super::plan::AUX_DFA_TRANSITION_BYTES / size_of::<u32>() {
+             return None;
+         }
++        // The reserved ordinal has room for at least one report per
++        // transition, even when no output fits inline. The table budget
++        // limits the row offset to 19 bits.
++        let row_width = (size as u32).next_power_of_two();
++        let row_mask = row_width - 1;
++        let row_bits = row_width.trailing_zeros();
++        let limit = (ACCEPT >> row_bits) - 1;
+         let mut live: Vec<_> = nodes
+             .iter()
+             .enumerate()
+@@ -117,18 +129,26 @@ impl Rows {
+                 // Zero therefore remains available for missing edges.
+                 row
+             } else {
+-                let index = reports.len() as u32;
+-                let len = trie.patterns[node.output as usize].len;
+-                reports.push(Report {
+-                    prefix: if trie.depths[i] == len {
+-                        Prefix::Terminal(len)
++                let output = node.output;
++                // An inherited output needs the original live prefix
++                // for a leftmost search. Keep it in a separate report.
++                let terminal = trie.depths[i] == trie.patterns[output as usize].len;
++                if terminal && output < limit {
++                    ACCEPT | (output << row_bits) | row
++                } else {
++                    let index = reports.len() as u32;
++                    let prefix = if terminal {
++                        Prefix::Terminal
+                     } else {
+                         Prefix::Live(i as u32)
+-                    },
+-                    output: node.output,
+-                    row,
+-                });
+-                !index
++                    };
++                    reports.push(Report {
++                        prefix,
++                        output,
++                        row,
++                    });
++                    !index
++                }
+             };
+         }
+         // The root already has zeros at missing edges. Complete every
+@@ -145,15 +165,20 @@ impl Rows {
+                 }
+             }
+         }
+-        Some(Box::new(Self { cells, reports }))
++        Some(Box::new(Self {
++            cells,
++            reports,
++            row_mask,
++            row_bits,
++        }))
+     }
+ 
+     #[inline(never)]
+-    fn walk<'r, const ALIAS: bool, B>(
+-        &'r self,
++    fn walk<const ALIAS: bool, B>(
++        &self,
+         labels: &[u16],
+         text: &str,
+-        mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
++        mut visit: impl FnMut(Option<Report>, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut state = 0;
+         // A report needs the byte just past the match. A projection
+@@ -172,7 +197,15 @@ impl Rows {
+             }
+             state = self.cells[(state + label as u32) as usize];
+             if (state as i32) < 0 {
+-                let report = &self.reports[!state as usize];
++                let report = if state < !self.row_mask {
++                    Report {
++                        prefix: Prefix::Terminal,
++                        output: (state ^ ACCEPT) >> self.row_bits,
++                        row: state & self.row_mask,
++                    }
++                } else {
++                    self.reports[!state as usize]
++                };
+                 visit(Some(report), text.len() - chars.as_str().len())?;
+                 state = report.row;
+             }
+@@ -183,7 +216,7 @@ impl Rows {
+     // One accepting report supplies both a witness and the first
+     // candidate for a leftmost search. Neither needs suffix delivery.
+     #[inline]
+-    fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(&Report, usize)> {
++    fn first<const S: bool>(&self, trie: &Trie<S>, text: &str) -> Option<(Report, usize)> {
+         self.walk::<false, _>(&trie.labels, text, |report, end| {
+             ControlFlow::Break((report.expect("ordinary input never projects"), end))
+         })
+@@ -479,11 +512,6 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             self.walk(text, |s, out, end| ControlFlow::Break((s, out, end)))
+                 .break_value()?
+         };
+-        let mut state = match prefix {
+-            Prefix::Terminal(len) => return Some(Hit::new(end - len as usize, end, out as usize)),
+-            Prefix::Live(state) => state,
+-            Prefix::Project => unreachable!("only normalized scans can require projection"),
+-        };
+         let hit = |id: u32, end| {
+             Hit::new(
+                 end - self.patterns[id as usize].len as usize,
+@@ -492,6 +520,11 @@ impl<const SCALAR: bool> Trie<SCALAR> {
+             )
+         };
+         let mut best = hit(out, end);
++        let mut state = match prefix {
++            Prefix::Terminal => return Some(best),
++            Prefix::Live(state) => state,
++            Prefix::Project => unreachable!("only normalized scans can require projection"),
++        };
+         // Only a still-live prefix that began earlier can beat this hit.
+         while end < text.len() && end - best.start < (self.depths[state as usize] as usize) {
+             let (c, next) = Self::symbol(text, end);
+diff --git a/matcher_rs/tests/unit/search/xor.rs b/matcher_rs/tests/unit/search/xor.rs
+index 546cd9d2..ad727417 100644
+--- a/matcher_rs/tests/unit/search/xor.rs
++++ b/matcher_rs/tests/unit/search/xor.rs
+@@ -133,7 +133,7 @@ fn only_a_direct_scalar_output_settles_the_leftmost_start() {
+         .unwrap()
+     };
+     // Same first output. Its longest live prefix differs by two bytes.
+-    assert!(matches!(first("猫犬"), Prefix::Terminal(3)));
++    assert!(matches!(first("猫犬"), Prefix::Terminal));
+     assert!(matches!(first("é猫x"), Prefix::Live(_)));
+     assert_eq!(trie.earliest("猫犬"), Some(Hit::new(0, 3, 0)));
+     assert_eq!(trie.earliest("é猫xy"), Some(Hit::new(0, 6, 1)));
+@@ -283,3 +283,55 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
+     assert!(trie.dense.take().is_some());
+     check(&index);
+ }
++
++#[test]
++fn scalar_inline_and_indirect_reports_keep_their_own_successors() {
++    let words = ["b", "bc", "甲bcd", "乙bce", "b", "d", "cd", "甲"];
++    let mut trie = Trie::<true>::build(&words).unwrap();
++    let rows = trie.dense.as_ref().unwrap();
++    assert!(
++        rows.reports
++            .iter()
++            .any(|r| matches!(r.prefix, Prefix::Live(_)))
++    );
++    assert!(
++        rows.cells
++            .iter()
++            .any(|&c| c >= ACCEPT && c < !rows.row_mask && c & rows.row_mask == 0)
++    );
++    let hits = |t: &Trie<true>, text: &str| {
++        let mut out = Vec::new();
++        let _: ControlFlow<()> = t.occurrences(text, |id, span| {
++            out.push((id, span));
++            ControlFlow::Continue(())
++        });
++        (out, t.earliest(text), t.first(text))
++    };
++    let text = "乙bce甲bcd d bc乙bc甲bcd";
++    let dense = hits(&trie, text);
++    trie.dense = None;
++    assert_eq!(dense, hits(&trie, text));
++}
++
++#[test]
++fn scalar_ordinals_cross_the_reserved_code_without_losing_dense_rows() {
++    // 512 internal prefixes including the root and 512 labels including
++    // column zero use exactly 18 row bits. Code 8191 is reserved.
++    let mut words = Vec::new();
++    for a in 0..511 {
++        for b in 0..17 {
++            let x = char::from_u32(0x4e00 + a).unwrap();
++            let y = char::from_u32(0x4e00 + b).unwrap();
++            words.push(format!("{x}{y}"));
++        }
++    }
++    let refs: Vec<_> = words.iter().map(String::as_str).collect();
++    let trie = Trie::<true>::build(&refs).unwrap();
++    let rows = trie.dense.as_ref().unwrap();
++    assert_eq!(rows.row_bits, 18);
++    assert_eq!(rows.reports.len(), words.len() - 8191);
++    for id in [8190, 8191, 8192, words.len() - 1] {
++        assert_eq!(trie.first(&words[id]), Some(id));
++        assert_eq!(trie.earliest(&words[id]), Some(Hit::new(0, 6, id)));
++    }
++}

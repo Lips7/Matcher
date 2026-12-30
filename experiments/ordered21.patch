@@ -1,0 +1,501 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..bab86747 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -196,6 +196,8 @@ impl Group {
+             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
+         let uncounted = !literal_exists && segments.iter().all(|s| s.threshold == 1);
+         let presence_only = unguarded && uncounted;
++        // Include overflow vetoes generated from upper bounds.
++        let bounded_positions = !literal_exists && segments.iter().all(|s| s.threshold <= 2);
+         // Only a transformed guard can observe a changed neighbor.
+         // A joint scan checks raw guards against the original source.
+         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
+@@ -331,6 +333,7 @@ impl Group {
+                 distinct_conditions,
+                 presence_only,
+                 uncounted,
++                bounded_positions,
+                 literal_count: literals.len(),
+                 posting_count,
+                 index,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..302ebe7d 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -115,6 +115,7 @@ pub(crate) struct Dictionary {
+     pub distinct_conditions: usize,
+     pub presence_only: bool,
+     pub uncounted: bool,
++    pub bounded_positions: bool,
+     // A complete rule can settle early only when no veto can invalidate it.
+     pub early_witness: bool,
+     literal_count: usize,
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..9f6fec08 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,8 +428,27 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
+-                if RETIRE && scratch.patterns.contains(pattern) {
++            // Keep witnesses, scalar handoffs and independent starts on
++            // their original paths. Positions need the two smallest ends
++            // at most, including all subscribers of an overflow veto.
++            let full_ids = matches!(goal, Goal::MaskedIds)
++                || (matches!(goal, Goal::Ids) && group.early_witness);
++            let full_positions = matches!(goal, Goal::Positions) && group.bounded_positions;
++            let direct = if (full_ids || full_positions)
++                && consumed == 0
++                && source_base == 0
++                && group.independent_starts(&view.text).is_none()
++            {
++                group.index.direct_blocks(&view.text)
++            } else {
++                None
++            };
++            let mut record = |pattern: usize, span: Range<usize>, lane: Option<usize>| {
++                if RETIRE
++                    && scratch
++                        .patterns
++                        .contains(lane.map_or(pattern, |i| 8 * pattern + i))
++                {
+                     return ControlFlow::Continue(());
+                 }
+                 let source = view.original(span.clone());
+@@ -438,9 +457,8 @@ impl Compiled {
+                 if source.end <= consumed || (prefix && source.end == input.len()) {
+                     return ControlFlow::Continue(());
+                 }
+-                // This fixed spelling cannot improve either endpoint on a later
+-                // visit. Other alternatives remain live. Every subscriber must
+-                // pass in its own scope before we can retire the spelling.
++                // Every subscriber must pass before retiring this spelling.
++                // Aliases and suffixes have independent proofs.
+                 let mut complete = RETIRE;
+                 for target in &*group.targets[pattern] {
+                     let (haystack, range) = if target.scope == Scope::Raw {
+@@ -472,10 +490,12 @@ impl Compiled {
+                         complete = false;
+                         continue;
+                     }
+-                    // For a counted condition, retire this spelling only
+-                    // on the hit that records its required end. A different
+-                    // alternative can still improve the first interval.
+-                    if positions {
++                    if lane.is_some() && target.threshold == 2 {
++                        complete &= scratch
++                            .positions
++                            .entry_or_default(target.fact)
++                            .record_pair((source.start, source.end));
++                    } else if positions {
+                         let crossed = scratch.record_position(
+                             target,
+                             &(source.start + source_base..source.end + source_base),
+@@ -489,11 +509,21 @@ impl Compiled {
+                     }
+                 }
+                 if complete {
+-                    scratch.patterns.mark_growing(pattern);
++                    if let Some(lane) = lane {
++                        scratch.patterns.retire_lanes(pattern, lane);
++                    } else {
++                        scratch.patterns.mark_growing(pattern);
++                    }
+                 }
+                 ControlFlow::Continue(())
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
++            let found = if let Some(blocks) = direct {
++                blocks.visit_unordered(|pattern, span, lane| {
++                    record(pattern, span, positions.then_some(lane))
++                })
++            } else {
++                group.independent_evidence(&view.text, witness, |p, span| record(p, span, None))
++            };
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+@@ -1125,34 +1155,54 @@ impl Bounds {
+     }
+ }
+ 
+-// Each counted condition receives nondecreasing view ends. Projection
+-// preserves that order even when it maps several ends to one scalar.
+-// Keep the earliest interval independently of the threshold witness.
+-#[derive(Default)]
++// The first source interval is independent of the threshold end.
++// Each table starts empty and uses one recording mode until drained.
+ pub(super) struct SegmentPosition {
+     pub(super) first: (usize, usize),
+-    count: u32,
+-    threshold: u32,
++    count_or_min: usize,
+     end: usize,
+ }
+ 
++impl Default for SegmentPosition {
++    fn default() -> Self {
++        Self {
++            first: (usize::MAX, usize::MAX),
++            count_or_min: 0,
++            end: usize::MAX,
++        }
++    }
++}
++
+ impl SegmentPosition {
+     pub(super) fn record(&mut self, interval: (usize, usize), threshold: u32) -> bool {
+-        self.threshold = threshold;
+-        if self.count == 0 || interval < self.first {
+-            self.first = interval;
+-        }
+-        if self.count < threshold {
+-            self.count += 1;
+-            self.end = interval.1;
+-            if self.count == threshold {
++        self.first = self.first.min(interval);
++        if self.end == usize::MAX {
++            self.count_or_min += 1;
++            if self.count_or_min == threshold as usize {
++                self.end = interval.1;
+                 return true;
+             }
+         }
+         false
+     }
+ 
++    // Keep two smallest ends with multiplicity. Even a later end can
++    // have an earlier start when a different spelling supplied the hit.
++    // Subsequent ends in this lane are redundant only if this end already
++    // covers the second smallest. An earlier lane remains free to improve it.
++    fn record_pair(&mut self, interval: (usize, usize)) -> bool {
++        self.first = self.first.min(interval);
++        let previous = self.count_or_min;
++        if previous == 0 {
++            self.count_or_min = interval.1;
++            return false;
++        }
++        self.count_or_min = previous.min(interval.1);
++        self.end = self.end.min(previous.max(interval.1));
++        self.end <= interval.1
++    }
++
+     pub(super) fn required_end(&self) -> Option<usize> {
+-        (self.count != 0 && self.count == self.threshold).then_some(self.end)
++        (self.end != usize::MAX).then_some(self.end)
+     }
+ }
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..0dae0fd3 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -410,6 +410,21 @@ impl Bitmap {
+         self.mark(id)
+     }
+ 
++    // Four spellings per word. A proof in one lane only dominates
++    // subsequent visits from this lane or a lane to its right.
++    #[inline]
++    pub(super) fn retire_lanes(&mut self, pattern: usize, lane: usize) {
++        debug_assert!(lane < 8);
++        let word = pattern / 4;
++        if word >= self.words.len() {
++            self.words.resize(word + 1, (0, 0));
++        }
++        let slot = &mut self.words[word];
++        let old = if slot.0 == self.generation { slot.1 } else { 0 };
++        let mask = u32::from(u8::MAX << lane) << (8 * (pattern % 4));
++        *slot = (self.generation, old | mask);
++    }
++
+     #[inline]
+     fn mark(&mut self, id: usize) -> bool {
+         let slot = &mut self.words[id / 32];
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..2989958b 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -248,7 +248,12 @@ impl Index {
+         self.evidence(text, false, hit)
+     }
+ 
+-    // Each counter needs end order. For independent prefix probes the
++    // Only for complete consumers that can combine out-of-order spans.
++    pub(crate) fn direct_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
++        self.blocks(text, true)
++    }
++
++    // Ordered counters need end order. For independent prefix probes the
+     // compiler proved this separately for each spelling. A witness may
+     // retire after its first hit, before a whole block has been read.
+     pub(crate) fn evidence<B>(
+@@ -334,6 +339,31 @@ impl Index {
+ }
+ 
+ impl PlainBlocks<'_> {
++    // There is no log to flush or replay. Keep the six cursors for the
++    // whole suffix, including inputs larger than one buffered block.
++    // The lane number orders disjoint ranges of owned ends. Within
++    // each lane callbacks follow end order, including all suffixes.
++    pub(crate) fn visit_unordered<B>(
++        &self,
++        mut hit: impl FnMut(usize, Range<usize>, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let (stride, width) = layout::<LANES>(self.bytes.len(), self.overlap);
++        scan_lanes::<LANES, _, _>(self.dfa, self.bytes, self.overlap, |states, step| {
++            for (lane, &state) in states.iter().enumerate() {
++                // Lane zero owns its entire slice. Every later lane owns
++                // its final stride bytes, possibly none on a tiny suffix.
++                if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
++                    continue;
++                }
++                let end = self.offset + lane * stride + step + 1;
++                for id in self.dfa.outputs(state) {
++                    hit(id, end - self.dfa.pattern_len(id)..end, lane)?;
++                }
++            }
++            ControlFlow::Continue(())
++        })
++    }
++
+     pub(crate) fn visit<B>(
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index 35fdc83e..24ef0c6f 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1882,3 +1882,146 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
+         }
+     }
+ }
++
++#[test]
++fn complete_ids_can_visit_late_vetoes_before_earlier_counts() {
++    for masked in [true, false] {
++        let mut builder = Matcher::builder()
++            .add_expression(1, P::NONE, "aa{2,}&end~late")
++            .add_expression(2, P::NORMALIZE, "aa{2,}&end~late")
++            .add_expression(3, P::NONE, r"\bcat\b{2,}")
++            .add_expression(4, P::NORMALIZE, r"\bcat\b{2,}")
++            .add_expression(5, P::NORMALIZE, "s|ss{3}")
++            .add_expression(6, P::NONE, "dog~end")
++            .add_expression(7, P::NORMALIZE, "dog~end");
++        if !masked {
++            builder = builder.add_expression(8, P::NONE, "dog&cat&end&aa");
++        }
++        let matcher = builder.build().unwrap();
++        let group = matcher.compiled.joint_fold().unwrap();
++        assert!(group.early_witness && group.index.dfa().is_some() && group.quads.is_none());
++        assert_eq!(matcher.compiled.facts.masks.is_some(), masked);
++        let mut ids = Vec::new();
++        for length in [383, 384, 4095, 4096, 8193, 16813] {
++            for (head, tail, mut expected) in [
++                ("dog aa cat", " CAT aaa end ß", vec![1, 2, 4, 5]),
++                ("cat aaa end", " LATE cat ßs", vec![1, 3, 4]),
++                ("scat cat dog", " cat end late", vec![3, 4]),
++                ("Dog", " ß", vec![5, 7]),
++                ("", "", vec![]),
++            ] {
++                // The later spelling is near the start of lane five.
++                let left = length / 8;
++                let right = length / 6 - 24;
++                let gap = length - left - right - head.len() - tail.len();
++                let text = format!(
++                    "{}{head}{}{tail}{}",
++                    " ".repeat(left),
++                    " ".repeat(gap),
++                    " ".repeat(right)
++                );
++                matcher.match_ids_into(&text, &mut ids);
++                ids.sort_unstable();
++                if !masked && head == "dog aa cat" {
++                    expected.push(8);
++                }
++                assert_eq!(ids, expected, "{length} {head} {tail}");
++            }
++        }
++    }
++}
++
++#[test]
++fn interleaved_positions_preserve_source_order_statistics_and_vetoes() {
++    let build = |raw: bool, folded: bool, higher: bool| {
++        let mut b = Matcher::builder();
++        if raw {
++            b = b
++                .add_expression(1, P::NONE, "aa{2,}")
++                .add_expression(2, P::NONE, r"\bcat\b{2,}")
++                .add_expression(3, P::NONE, "aa~end")
++                .add_expression(4, P::NONE, "aa{1}")
++                .add_expression(5, P::NONE, "ss&aa");
++        }
++        if folded {
++            b = b
++                .add_expression(6, P::NORMALIZE, "aa|baa{2,}")
++                .add_expression(7, P::NORMALIZE, "ss|s{2,}")
++                .add_expression(8, P::NORMALIZE, "s{2,}")
++                .add_expression(9, P::NORMALIZE, "ffix|i")
++                .add_expression(10, P::NORMALIZE, r"\bcat\b{2,}")
++                .add_expression(11, P::NORMALIZE, "aa&cat~end")
++                .add_expression(12, P::NORMALIZE, "cat{1}")
++                .add_expression(13, P::NORMALIZE, "end&aa");
++            if higher {
++                // The positive needs two hits but its overflow veto needs three.
++                b = b.add_expression(14, P::NORMALIZE, "aa{2}");
++            }
++        }
++        b.build().unwrap()
++    };
++    let raw = build(true, false, false);
++    for higher in [false, true] {
++        let both = build(true, true, higher);
++        let folded = build(false, true, higher);
++        let group = both.compiled.joint_fold().unwrap();
++        assert_eq!(group.bounded_positions, !higher);
++        assert!(group.ascii_folded && group.quads.is_none());
++        let mut rows = Vec::new();
++        for len in [383, 384, 4095, 4096, 8193, 16813] {
++            let stride = (len - (group.index.max_pattern_len() - 1)) / 6;
++            let width = len - 5 * stride;
++            for (head, tail) in [
++                ("aa aa cat cat", "aa cat"),
++                ("baa", "aa"),
++                ("aaa CAT", "AA cat end"),
++                ("ß ﬃx aa", "ss aa"),
++                ("aa scat", "CAT cat end"),
++                ("cat aa", "cat"),
++                ("cat", "aa"),
++                ("", ""),
++            ] {
++                // Lane five delivers its tail before the head from lane zero.
++                let left = width - 22;
++                let right = len - stride + 3;
++                let text = format!(
++                    "{}{head}{}{tail}{}",
++                    " ".repeat(left),
++                    " ".repeat(right - left - head.len()),
++                    " ".repeat(len - right - tail.len()),
++                );
++                assert!(group.index.direct_blocks(&text).is_some());
++                let mut expected = raw.find_all(&text);
++                expected.extend(folded.find_all(&text));
++                expected.sort_by_key(|hit| hit.id);
++                assert_eq!(
++                    checked_positions(&both, &text),
++                    expected,
++                    "{len} {head} {tail}"
++                );
++                if head == "aa aa cat cat" {
++                    let hit = expected.iter().find(|h| h.id == 1).unwrap();
++                    assert_eq!((hit.start, hit.end), (left, left + 5));
++                }
++                if head == "baa" {
++                    // 'baa' and its suffix have equal ends and different starts.
++                    let hit = expected.iter().find(|h| h.id == 6).unwrap();
++                    assert_eq!((hit.start, hit.end), (left, left + 3));
++                }
++                if head.starts_with('ß') {
++                    let hit = expected.iter().find(|h| h.id == 8).unwrap();
++                    assert_eq!((hit.start, hit.end), (left, left + 2));
++                    let hit = expected.iter().find(|h| h.id == 9).unwrap();
++                    assert_eq!((hit.start, hit.end), (left + 3, left + 6));
++                }
++                rows.push((text, expected));
++            }
++        }
++        let texts: Vec<_> = rows.iter().map(|(text, _)| text.as_str()).collect();
++        for (mut actual, (_, expected)) in both.batch_find_all(&texts).into_iter().zip(rows.iter())
++        {
++            actual.sort_by_key(|hit| hit.id);
++            assert_eq!(&actual, expected);
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 855b2d17..088fb6e9 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -356,3 +356,23 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+     }
+ }
++
++#[test]
++fn retirement_covers_only_the_remaining_lanes_of_one_spelling() {
++    let mut bits = Bitmap::default();
++    for lane in 0..6 {
++        for pattern in [0, 1, 3, 4, 5, 1027] {
++            bits.begin(0);
++            bits.retire_lanes(pattern, lane);
++            for p in pattern.saturating_sub(1)..=pattern + 1 {
++                for l in 0..6 {
++                    assert_eq!(bits.contains(8 * p + l), p == pattern && l >= lane);
++                }
++            }
++            bits.retire_lanes(pattern, 5);
++            assert!(bits.contains(8 * pattern + lane));
++            bits.begin(0);
++            assert!(!bits.contains(8 * pattern + lane));
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..1281d936 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,51 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn unordered_spans_preserve_multiplicity_and_absolute_offsets() {
++    use super::{Dfa, PlainBlocks};
++    use std::ops::ControlFlow;
++
++    let long = "z".repeat(64);
++    let keys = ["a", "aa", "aa", "aaa", "中", "a中", "🙂", &long];
++    let dfa = Dfa::build(&keys, true).unwrap();
++    let check = |text: &str| {
++        let scan = PlainBlocks {
++            dfa: &dfa,
++            bytes: text.as_bytes(),
++            offset: 73,
++            overlap: dfa.max_pattern_len() - 1,
++        };
++        let mut expected = Vec::new();
++        for (id, key) in keys.iter().enumerate() {
++            for (i, word) in text.as_bytes().windows(key.len()).enumerate() {
++                if word.eq_ignore_ascii_case(key.as_bytes()) {
++                    let start = scan.offset + i;
++                    expected.push((id, start, start + key.len()));
++                }
++            }
++        }
++        let mut actual = Vec::new();
++        let mut last = [0; LANES];
++        let (stride, width) = super::layout::<LANES>(text.len(), scan.overlap);
++        let _: ControlFlow<()> = scan.visit_unordered(|id, span, lane| {
++            let end = span.end - scan.offset;
++            assert!(end >= last[lane]);
++            assert!(end <= width + lane * stride);
++            assert!(lane == 0 || end > width + (lane - 1) * stride);
++            last[lane] = end;
++            actual.push((id, span.start, span.end));
++            ControlFlow::Continue(())
++        });
++        actual.sort_unstable();
++        assert_eq!(actual, expected);
++    };
++    for len in [0, 1, 63, 64, 65, 127, 128, 383, 384, 4095, 4096, 8193] {
++        check(&"A".repeat(len));
++    }
++    for tail in 0..LANES {
++        check(&format!("{}{}", "aaA中🙂z".repeat(900), "a".repeat(tail)));
++        check(&"Z".repeat(BLOCK + tail));
++    }
++}

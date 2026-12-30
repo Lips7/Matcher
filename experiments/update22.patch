@@ -1,0 +1,189 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..c518d8cf 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -5,7 +5,7 @@ use std::{
+     ops::{ControlFlow, Range},
+ };
+ 
+-use super::{Scratch, stream::Goal};
++use super::{Scratch, scratch::Slots, stream::Goal};
+ use crate::{
+     Match,
+     compiler::{Compiled, Evidence, Group, Scope},
+@@ -244,8 +244,7 @@ impl Compiled {
+                 if positions {
+                     scratch
+                         .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
++                        .record(target.fact, (span.start, span.end), span.end);
+                 } else {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
+                 }
+@@ -683,8 +682,7 @@ impl Compiled {
+             for target in targets {
+                 scratch
+                     .ranges
+-                    .entry_or_default(target.fact)
+-                    .add((source.start, source.end), source.end);
++                    .record(target.fact, (source.start, source.end), source.end);
+                 if let Some(id) = winner {
+                     return ControlFlow::Break(id.0);
+                 }
+@@ -872,10 +870,11 @@ impl Compiled {
+                             end: span.end,
+                         });
+                     } else {
+-                        scratch
+-                            .ranges
+-                            .entry_or_default(self.facts.literal(rules, id.0))
+-                            .add((span.start, span.end), span.end);
++                        scratch.ranges.record(
++                            self.facts.literal(rules, id.0),
++                            (span.start, span.end),
++                            span.end,
++                        );
+                     }
+                 }
+             };
+@@ -1080,10 +1079,8 @@ impl Scratch {
+         // At threshold one each occurrence is a complete
+         // interval. Counts above one cannot span views.
+         if segment.threshold == 1 {
+-            let bound = self.ranges.entry_or_default(segment.fact);
+-            let first = bound.end == usize::MAX;
+-            bound.add((source.start, source.end), source.end);
+-            first
++            self.ranges
++                .record(segment.fact, (source.start, source.end), source.end)
+         } else {
+             self.positions
+                 .entry_or_default(segment.fact)
+@@ -1097,7 +1094,7 @@ impl Scratch {
+                 continue;
+             };
+             let anchor = (proof.first.0, proof.first.1.max(end));
+-            self.ranges.entry_or_default(fact).add(anchor, end);
++            self.ranges.record(fact, anchor, end);
+         }
+     }
+ }
+@@ -1109,19 +1106,17 @@ pub(super) struct Bounds {
+     end: usize,
+ }
+ 
+-impl Default for Bounds {
+-    fn default() -> Self {
+-        Self {
+-            anchor: (usize::MAX, usize::MAX),
+-            end: usize::MAX,
++impl Slots<Bounds> {
++    // The first proof initializes both minima. Later proofs can improve
++    // them independently, including proofs arriving from different views.
++    #[inline]
++    fn record(&mut self, fact: usize, anchor: (usize, usize), end: usize) -> bool {
++        let (bounds, first) = self.get_or_insert(fact, Bounds { anchor, end });
++        if !first {
++            bounds.anchor = bounds.anchor.min(anchor);
++            bounds.end = bounds.end.min(end);
+         }
+-    }
+-}
+-
+-impl Bounds {
+-    fn add(&mut self, anchor: (usize, usize), end: usize) {
+-        self.anchor = self.anchor.min(anchor);
+-        self.end = self.end.min(end);
++        first
+     }
+ }
+ 
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..2199463a 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -422,13 +422,21 @@ impl Bitmap {
+ 
+ // A sparse set. Only the active entries own values. Clearing the entries
+ // invalidates every old index because lookup also checks the stored ID.
+-#[derive(Default)]
+ pub(super) struct Slots<T> {
+     index: Vec<usize>,
+     entries: Vec<(usize, T)>,
+ }
+ 
+-impl<T: Default> Slots<T> {
++impl<T> Default for Slots<T> {
++    fn default() -> Self {
++        Self {
++            index: Vec::new(),
++            entries: Vec::new(),
++        }
++    }
++}
++
++impl<T> Slots<T> {
+     pub(super) fn clear(&mut self) {
+         self.entries.clear();
+     }
+@@ -447,17 +455,26 @@ impl<T: Default> Slots<T> {
+         self.slot(id).map(|at| &self.entries[at].1)
+     }
+ 
+-    pub(super) fn entry_or_default(&mut self, id: usize) -> &mut T {
+-        let at = self.slot(id).unwrap_or_else(|| {
+-            if id >= self.index.len() {
+-                self.index.resize(id + 1, usize::MAX);
+-            }
+-            let at = self.entries.len();
+-            self.index[id] = at;
+-            self.entries.push((id, T::default()));
+-            at
+-        });
+-        &mut self.entries[at].1
++    // True on insertion. Membership is independent of the stored value.
++    #[inline]
++    pub(super) fn get_or_insert(&mut self, id: usize, value: T) -> (&mut T, bool) {
++        if let Some(at) = self.slot(id) {
++            return (&mut self.entries[at].1, false);
++        }
++        if id >= self.index.len() {
++            self.index.resize(id + 1, usize::MAX);
++        }
++        let at = self.entries.len();
++        self.index[id] = at;
++        self.entries.push((id, value));
++        (&mut self.entries[at].1, true)
++    }
++
++    pub(super) fn entry_or_default(&mut self, id: usize) -> &mut T
++    where
++        T: Default,
++    {
++        self.get_or_insert(id, T::default()).0
+     }
+ 
+     pub(super) fn drain(&mut self) -> impl Iterator<Item = (usize, T)> + '_ {
+diff --git a/matcher_rs/tests/unit/query/slots.rs b/matcher_rs/tests/unit/query/slots.rs
+index 2a319eb7..e76d71c1 100644
+--- a/matcher_rs/tests/unit/query/slots.rs
++++ b/matcher_rs/tests/unit/query/slots.rs
+@@ -21,3 +21,17 @@ fn transitions_reset_only_touched_values() {
+     slots.clear();
+     assert!(slots.is_empty());
+ }
++
++#[test]
++fn first_insert_ignores_reused_indices_and_preserves_existing_values() {
++    #[derive(Debug, PartialEq)]
++    struct Value(u32);
++    let mut slots = Slots::default();
++    assert_eq!(slots.get_or_insert(12, Value(17)), (&mut Value(17), true));
++    assert_eq!(slots.get_or_insert(12, Value(21)), (&mut Value(17), false));
++    slots.clear();
++    slots.get_or_insert(7, Value(3));
++    assert_eq!(slots.get_or_insert(12, Value(0)), (&mut Value(0), true));
++    assert_eq!(slots.drain().next(), Some((7, Value(3))));
++    assert_eq!(slots.get_or_insert(7, Value(5)), (&mut Value(5), true));
++}

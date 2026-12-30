@@ -1,0 +1,530 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..85ecc5c1 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -178,6 +178,124 @@ impl Compiled {
+         });
+     }
+ 
++    // One joined dictionary and unchanged offsets are required. Keep the
++    // first-result, local ID mask and ordinary raw group routes untouched.
++    fn prefix_rows<const POS: bool>(&self) -> Option<&Group> {
++        let group = self.joint_fold().or_else(|| self.combined_index())?;
++        (group.quads.is_some()
++            && group.ascii_folded
++            && group.raw_words.is_empty()
++            && !group.requires_non_ascii
++            && self.direct_majority().is_none()
++            && (POS || group.local_masks().is_none()))
++        .then_some(group)
++    }
++
++    #[inline(never)]
++    fn collect_prefixes<'a, T, const POS: bool>(
++        &self,
++        texts: &[&'a str],
++        group: &Group,
++        output: &mut [Vec<T>],
++        fallback: impl Fn(&'a str, &mut Vec<T>),
++        result: impl Fn(RuleId, usize, usize) -> T,
++    ) {
++        use std::ops::ControlFlow;
++        let probes = group.quads.as_deref().unwrap();
++        let width = probes.row_width();
++        let masks = self.facts.masks.as_deref();
++        let rules = self.general_rules();
++        let finish = |i: usize, bits: u128, slot: &mut Vec<T>| {
++            slot.clear();
++            if bits == 0 {
++                return;
++            }
++            let text = texts[i];
++            super::SCRATCH.with_borrow_mut(|scratch| {
++                scratch.begin_terms(0);
++                if POS {
++                    scratch.ranges.clear();
++                    scratch.positions.clear();
++                } else if let Some(masks) = masks {
++                    scratch.ids.begin_masks(masks.initial.len());
++                } else {
++                    scratch.ids.clear();
++                }
++                let _: ControlFlow<usize> =
++                    probes.visit_bits(&group.index, text, bits, &mut |pattern, span| {
++                        let mut raw = None;
++                        group.dispatch(text, pattern, &span, |target| {
++                            if target.scope == Scope::Raw
++                                && !*raw.get_or_insert_with(|| {
++                                    !text.as_bytes()[span.clone()]
++                                        .iter()
++                                        .any(u8::is_ascii_uppercase)
++                                })
++                            {
++                                return ControlFlow::Continue(());
++                            }
++                            if POS {
++                                scratch.record_position(target, &span);
++                            } else if target.threshold == 1
++                                || scratch.count(target.fact, target.threshold)
++                            {
++                                if masks.is_some() {
++                                    scratch.ids.mask_fact(self, target.fact);
++                                } else {
++                                    scratch.ids.notify(self, target.fact, false)?;
++                                }
++                            }
++                            ControlFlow::Continue(())
++                        })
++                    });
++                if POS {
++                    scratch.finish_positions();
++                    self.emit_positions(scratch, |h| slot.push(result(h.id, h.start, h.end)));
++                } else if let Some(masks) = masks {
++                    for j in scratch.ids.masked_indices(&masks.initial) {
++                        slot.push(result(rules[j].id(), 0, 0));
++                    }
++                } else {
++                    for j in scratch.ids.matching_indices(self) {
++                        slot.push(result(rules[j].id(), 0, 0));
++                    }
++                }
++            });
++        };
++        // No eligibility count or preliminary text pass. Keep only the
++        // previous row index and residue, never a borrowed scratch buffer.
++        let single = |i: usize, slot: &mut Vec<T>| {
++            finish(i, probes.row_bits(texts[i].as_bytes(), None).0, slot)
++        };
++        let mut pending: Option<(usize, usize)> = None;
++        for (i, &text) in texts.iter().enumerate() {
++            if !(4..=2 * width + 3).contains(&text.len())
++                || !crate::views::only_ascii_case_changes(text)
++            {
++                fallback(text, &mut output[i]);
++                continue;
++            }
++            let residue = (text.len() - 3) % width;
++            if residue == 0 || residue + 4 > width {
++                single(i, &mut output[i]);
++                continue;
++            }
++            if let Some((j, previous)) = pending.take() {
++                if previous + 3 + residue <= width {
++                    let (left, right) = probes.row_bits(texts[j].as_bytes(), Some(text.as_bytes()));
++                    finish(j, left, &mut output[j]);
++                    finish(i, right, &mut output[i]);
++                    continue;
++                }
++                single(j, &mut output[j]);
++            }
++            pending = Some((i, residue));
++        }
++        if let Some((i, _)) = pending {
++            single(i, &mut output[i]);
++        }
++    }
++
+     // A raw dictionary with shared spellings can reuse the exact
+     // single-view consumers, including the positional proof horizon.
+     #[inline(never)]
+@@ -307,6 +425,11 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+                 |row, id, start, end| row.push(result(id, start, end)),
+             );
+         }
++        if texts.len() >= MIN_BATCH
++            && let Some(group) = compiled.prefix_rows::<POS>()
++        {
++            return compiled.collect_prefixes::<_, POS>(texts, group, output, fallback, result);
++        }
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/src/search/quads.rs b/matcher_rs/src/search/quads.rs
+index 9496bb60..52a7853e 100644
+--- a/matcher_rs/src/search/quads.rs
++++ b/matcher_rs/src/search/quads.rs
+@@ -292,6 +292,112 @@ impl Quads {
+         self.entries.len() <= self.backend.rows() * 2
+     }
+ 
++    pub(crate) fn row_width(&self) -> usize {
++        self.backend.lanes()
++    }
++
++    // Exactly the same prefix filter as the ordinary scan. Only starts
++    // are retained. Verify the full spelling against its own row later.
++    #[inline]
++    fn start_bits(&self, bytes: &[u8]) -> u128 {
++        debug_assert!((4..=2 * self.row_width() + 3).contains(&bytes.len()));
++        let mut bits = 0u128;
++        let mut padded = [0u8; 67];
++        let data = if !self.backend.masked_loads() && bytes.len() < self.row_width() + 3 {
++            padded[..bytes.len()].copy_from_slice(bytes);
++            &padded[..self.row_width() + 3]
++        } else {
++            bytes
++        };
++        let done = self.backend.scan(&self.filter, data, |at, _| {
++            bits |= 1u128 << at;
++            ControlFlow::<()>::Continue(())
++        });
++        debug_assert_eq!(done, ControlFlow::Continue(data.len() - 3));
++        if data.len() != bytes.len() {
++            bits &= (1u128 << (bytes.len() - 3)) - 1;
++        }
++        bits
++    }
++
++    // Put the partial vector first. Two residual prefixes can share a
++    // single probe with three excluded starts at the seam. Any full
++    // vector after a prefix is read directly from the original document.
++    pub(crate) fn row_bits(&self, a: &[u8], b: Option<&[u8]>) -> (u128, u128) {
++        let Some(b) = b else {
++            return (self.start_bits(a), 0);
++        };
++        let width = self.row_width();
++        let left = (a.len() - 3) % width;
++        let right = (b.len() - 3) % width;
++        debug_assert!(left != 0 && right != 0 && left + 3 + right <= width);
++        let mut prefixes = [0u8; 67];
++        prefixes[..left + 3].copy_from_slice(&a[..left + 3]);
++        prefixes[left + 3..left + right + 6].copy_from_slice(&b[..right + 3]);
++        let both = self.start_bits(&prefixes[..width + 3]);
++        let restore = |row: &[u8], n: usize, bits: u128| {
++            let prefix = bits & ((1u128 << n) - 1);
++            if row.len() > n + 3 {
++                prefix | (self.start_bits(&row[n..]) << n)
++            } else {
++                prefix
++            }
++        };
++        (
++            restore(a, left, both),
++            restore(b, right, both >> (left + 3)),
++        )
++    }
++
++    #[inline(always)]
++    fn check<B>(
++        &self,
++        bytes: &[u8],
++        at: usize,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let rest = &bytes[at..];
++        let head = u32::from_le_bytes(*rest.first_chunk().unwrap());
++        let mut n = self.heads[hash(head)];
++        while n != 0 {
++            let id = usize::from(n - 1);
++            let entry = &self.entries[id];
++            if entry.matches(head, rest, &self.middle, self.folded) {
++                hit(id, at..at + usize::from(entry.len))?;
++            }
++            n = entry.next;
++        }
++        ControlFlow::Continue(())
++    }
++
++    pub(crate) fn visit_bits<B>(
++        &self,
++        index: &Index,
++        text: &str,
++        mut bits: u128,
++        hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        // Retain each document's own density budget. Never transfer an
++        // earlier row's excess work or unchecked suffix to another row.
++        // The ordinary scan checks all starts directly when a short
++        // vector cannot use masked loads. Its scalar tail has no cutoff.
++        let budgeted = self.backend.masked_loads() || text.len() >= self.row_width() + 3;
++        let mut work = 0;
++        while bits != 0 {
++            let at = bits.trailing_zeros() as usize;
++            if budgeted && work > 6 + at / 12 {
++                let base = text.ceil_char_boundary(at);
++                return index.evidence(&text[base..], false, |id, r| {
++                    hit(id, base + r.start..base + r.end)
++                });
++            }
++            work += 1;
++            self.check(text.as_bytes(), at, hit)?;
++            bits &= bits - 1;
++        }
++        ControlFlow::Continue(())
++    }
++
+     #[inline(never)]
+     pub(crate) fn visit<B>(
+         &self,
+@@ -301,20 +407,6 @@ impl Quads {
+         hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let bytes = text.as_bytes();
+-        let check = |at: usize, hit: &mut dyn FnMut(usize, Range<usize>) -> ControlFlow<B>| {
+-            let rest = &bytes[at..];
+-            let head = u32::from_le_bytes(*rest.first_chunk().unwrap());
+-            let mut n = self.heads[hash(head)];
+-            while n != 0 {
+-                let id = usize::from(n - 1);
+-                let entry = &self.entries[id];
+-                if entry.matches(head, rest, &self.middle, self.folded) {
+-                    hit(id, at..at + usize::from(entry.len))?;
+-                }
+-                n = entry.next;
+-            }
+-            ControlFlow::Continue(())
+-        };
+         // Stop at the first unvisited start if candidates are too dense.
+         // Counts retain earlier hits. The ordinary scanner resumes on a
+         // scalar boundary and offsets all reports back to this view.
+@@ -324,7 +416,7 @@ impl Quads {
+                 return ControlFlow::Break(Err(i));
+             }
+             work += 1;
+-            check(i, hit).map_break(Ok)
++            self.check(bytes, i, hit).map_break(Ok)
+         });
+         match result {
+             ControlFlow::Break(Ok(value)) => return ControlFlow::Break(value),
+@@ -336,7 +428,7 @@ impl Quads {
+             }
+             ControlFlow::Continue(start) => {
+                 for i in start..bytes.len().saturating_sub(3) {
+-                    check(i, hit)?;
++                    self.check(bytes, i, hit)?;
+                 }
+             }
+         }
+diff --git a/matcher_rs/src/search/simd/mod.rs b/matcher_rs/src/search/simd/mod.rs
+index 905ac256..b741a37d 100644
+--- a/matcher_rs/src/search/simd/mod.rs
++++ b/matcher_rs/src/search/simd/mod.rs
+@@ -61,6 +61,10 @@ mod fixed {
+             (Bytes::LANES > 1).then_some(Self(()))
+         }
+ 
++        pub(in crate::search) fn lanes(self) -> usize {
++            Bytes::LANES
++        }
++
+         pub(in crate::search) fn masked_loads(self) -> bool {
+             false
+         }
+diff --git a/matcher_rs/src/search/simd/x86.rs b/matcher_rs/src/search/simd/x86.rs
+index ce5a5ecd..7696bb97 100644
+--- a/matcher_rs/src/search/simd/x86.rs
++++ b/matcher_rs/src/search/simd/x86.rs
+@@ -42,6 +42,14 @@ impl Backend {
+         matches!(self.0, Width::Avx2).then_some(Self(Width::Avx2Slim))
+     }
+ 
++    pub(in crate::search) fn lanes(self) -> usize {
++        match self.0 {
++            Width::Vbmi => 64,
++            Width::Avx2 | Width::Avx2Slim => 32,
++            Width::Ssse3 => 16,
++        }
++    }
++
+     #[inline]
+     pub(in crate::search) fn masked_loads(self) -> bool {
+         matches!(self.0, Width::Vbmi)
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 9320b3f6..628f4ca1 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -597,3 +597,110 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
+     }
+     check_batch_proofs(&m, &rows);
+ }
++
++#[test]
++fn prefix_rows_preserve_their_guards_counts_and_reused_slots() {
++    let terms = [
++        r"\bword\b",
++        r"\btest\b",
++        "word&test",
++        "word~stop",
++        "aaaa{2,3}",
++        "aaaaa~beta",
++        "alpha&beta",
++        "xxxx|xxxxword",
++        "café|room",
++        "cafe|links",
++        "door~hall",
++        "fire|water",
++        "ball&game",
++        "news|wind",
++        "bern|ssaa",
++    ];
++    let dense = "a".repeat(97);
++    let fit = format!("{}word", ".".repeat(127));
++    let long = format!("{fit}!");
++    let cases = [
++        "wo",
++        "",
++        "rd",
++        "test",
++        "word",
++        "stop",
++        "TEST",
++        "word test",
++        "WORD",
++        "word",
++        "aaaa",
++        "a",
++        "aaaaa",
++        "aaaaaa",
++        "aaaaaaa",
++        &dense,
++        "xxxx",
++        "word",
++        "alpha",
++        "",
++        "beta",
++        "WOＲD",
++        "ßaa",
++        "café",
++        "ca",
++        "fé",
++        "aaaa stop",
++        "room",
++        &fit,
++        &long,
++        "wo",
++        &long,
++        "rd",
++        "xxx",
++        "xword",
++    ];
++    let mut docs: Vec<_> = cases.into_iter().cycle().take(69).collect();
++    for fold in [Transform::NONE, Transform::NORMALIZE] {
++        let m = terms
++            .into_iter()
++            .enumerate()
++            .fold(Matcher::builder(), |b, (i, term)| {
++                b.add_expression(
++                    900 - 13 * i as u32,
++                    if i % 2 == 0 { Transform::NONE } else { fold },
++                    term,
++                )
++            })
++            .build()
++            .unwrap();
++        // Conjunctions and vetoes keep the ordinary first-hit shortcut
++        // from bypassing the packed scanner on the raw dictionary.
++        assert!(m.compiled.direct_majority().is_none());
++        if let Some(group) = m.compiled.joint_fold()
++            && group.quads.is_some()
++            && group.ascii_folded
++        {
++            assert!(m.compiled.prefix_rows::<true>().is_some());
++            assert!(m.compiled.prefix_rows::<false>().is_some());
++        }
++        let mut hits = m.batch_find_all(&docs);
++        let mut ids = m.batch_match_ids(&docs);
++        for shift in 0..16 {
++            docs.rotate_left(1);
++            for n in [7, 8, 15, 16, 17, 32, 69] {
++                let rows = &docs[..n];
++                m.batch_find_all_into(rows, &mut hits);
++                m.batch_match_ids_into(rows, &mut ids);
++                let first = m.batch_find(rows);
++                assert_eq!((hits.len(), ids.len(), first.len()), (n, n, n));
++                for (i, &text) in rows.iter().enumerate() {
++                    let mut expected = m.find_all(text);
++                    expected.sort_unstable_by_key(|hit| hit.id);
++                    hits[i].sort_unstable_by_key(|hit| hit.id);
++                    ids[i].sort_unstable();
++                    assert_eq!(hits[i], expected, "{shift} {n} {i} {text:?}");
++                    assert!(ids[i].iter().copied().eq(expected.iter().map(|hit| hit.id)));
++                    assert_eq!(first[i], m.find(text));
++                }
++            }
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/quads.rs b/matcher_rs/tests/unit/search/quads.rs
+index ed1dd57a..347e7487 100644
+--- a/matcher_rs/tests/unit/search/quads.rs
++++ b/matcher_rs/tests/unit/search/quads.rs
+@@ -244,3 +244,79 @@ fn packed_ends_cover_short_words_and_middle_bytes() {
+         }
+     }
+ }
++
++#[test]
++fn paired_prefix_bits_keep_each_rows_budget_and_original_offsets() {
++    let mut words = [
++        "aaaa",
++        "aaaaa",
++        "aaab",
++        "abcd",
++        "abcdef",
++        "abc猫犬xyz",
++        "beta",
++        "café",
++        "dcat",
++        "door",
++        "ffi4",
++        "four",
++        "jazz",
++        "links",
++        "news",
++        "ocean",
++        "quiet",
++        "room",
++        "seal",
++        "words",
++        "zinc",
++    ];
++    words.sort_unstable();
++    let index = Index::build_ascii_folded(&words).unwrap().unwrap();
++    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++    let backends = simd::Backend::supported();
++    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++    let backends = simd::Backend::detect().into_iter();
++    for backend in backends {
++        let q = Quads::with_backend(&words, true, backend).unwrap();
++        let width = q.row_width();
++        let check = |text: &str, bits: u128| {
++            let mut expected = Vec::new();
++            let mut actual = Vec::new();
++            let _: ControlFlow<()> = q.visit(&index, text, false, &mut |id, r| {
++                expected.push((id, r));
++                ControlFlow::Continue(())
++            });
++            let _: ControlFlow<()> = q.visit_bits(&index, text, bits, &mut |id, r| {
++                actual.push((id, r));
++                ControlFlow::Continue(())
++            });
++            assert_eq!(actual, expected, "{text:?}");
++        };
++        for n in 1..=2 * width {
++            let a = "a".repeat(n + 3);
++            let (single, _) = q.row_bits(a.as_bytes(), None);
++            check(&a, single);
++            let residue = n % width;
++            if residue == 0 || residue + 4 > width {
++                continue;
++            }
++            for extra in [0, width] {
++                let b = format!("{}BETA", "x".repeat(width - residue - 4 + extra));
++                let (left, right) = q.row_bits(a.as_bytes(), Some(b.as_bytes()));
++                assert_eq!(left, single);
++                assert_eq!(right, q.row_bits(b.as_bytes(), None).0);
++                check(&b, right);
++            }
++        }
++        // A full match crossing the residual boundary still belongs to
++        // its first start, even if the boundary splits a UTF-8 scalar.
++        let first = format!("abc猫犬xyz{}", "x".repeat(width - 5));
++        let next = "abcd";
++        let (a, b) = q.row_bits(first.as_bytes(), Some(next.as_bytes()));
++        check(&first, a);
++        check(next, b);
++        let (a, b) = q.row_bits(b"xxab", Some(b"cdxx"));
++        check("xxab", a);
++        check("cdxx", b);
++    }
++}

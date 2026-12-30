@@ -1,0 +1,238 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index c65f0c2b..21a799cb 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -54,8 +54,8 @@ impl RowEvidence<'_> {
+         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut record = |state, end: usize| {
+-            for pattern in self.dfa.outputs(state) {
+-                hit(pattern, end - self.dfa.pattern_len(pattern)..end)?;
++            for (pattern, len) in self.dfa.reports(state) {
++                hit(pattern, end - len..end)?;
+             }
+             ControlFlow::Continue(())
+         };
+@@ -235,8 +235,8 @@ impl BatchDfa<'_> {
+         mut emit: impl FnMut(usize, usize, usize, usize, usize) -> BatchAction,
+     ) {
+         self.scan::<true, FULL>(texts, |lane, id, dfa, state, end| {
+-            for pattern in dfa.outputs(state) {
+-                match emit(lane, id, pattern, end - dfa.pattern_len(pattern), end) {
++            for (pattern, len) in dfa.reports(state) {
++                match emit(lane, id, pattern, end - len, end) {
+                     BatchAction::Continue => {}
+                     // A pattern's suffix chain is fixed. Its first delivery
+                     // in this document already covered every shorter suffix.
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..9bb25adb 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -83,11 +83,15 @@ fn head_index(size: usize, row: usize, scale: u32) -> usize {
+ 
+ struct Head {
+     id: u32,
++    // Deliver the first width and suffix without a dependent pattern
++    // lookup. Inherited heads use the suffix's width, not the trie depth.
++    first: Pattern,
+     // Nonzero only if the trie prefix itself matches, rather than a
+     // proper suffix inherited from its failure state.
+     terminal_len: u32,
+ }
+ 
++#[derive(Clone, Copy)]
+ struct Pattern {
+     len: u32,
+     suffix: u32,
+@@ -344,6 +348,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+                         }
+                         heads.push(Head {
+                             id: output,
++                            first: patterns[output as usize],
+                             terminal_len: if a < start { (depth + 1) as u32 } else { 0 },
+                         });
+                         hi
+@@ -442,15 +447,24 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ 
+     #[inline]
+     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
+-        let mut id = self.heads[self.state_index(state)].id;
+-        std::iter::from_fn(move || {
+-            if id == NONE {
+-                return None;
+-            }
+-            let current = id as usize;
+-            id = self.patterns[id as usize].suffix;
+-            Some(current)
+-        })
++        self.reports(state).map(|(id, _)| id)
++    }
++
++    #[inline]
++    pub(super) fn reports(&self, state: State) -> impl Iterator<Item = (usize, usize)> + '_ {
++        let head = &self.heads[self.state_index(state)];
++        let mut suffix = head.first.suffix;
++        std::iter::once((head.id as usize, head.first.len as usize)).chain(std::iter::from_fn(
++            move || {
++                if suffix == NONE {
++                    return None;
++                }
++                let id = suffix as usize;
++                let row = self.patterns[id];
++                suffix = row.suffix;
++                Some((id, row.len as usize))
++            },
++        ))
+     }
+ 
+     pub(super) fn state_index(&self, state: State) -> usize {
+@@ -694,11 +708,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         mut visit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         self.scan_ordered::<false, _>(bytes, start, |s, end| {
+-            for id in self.outputs(s) {
++            for (id, len) in self.reports(s) {
+                 if !fresh(id) {
+                     break;
+                 }
+-                visit(id, end - self.pattern_len(id)..end + self.tail.len())?;
++                visit(id, end - len..end + self.tail.len())?;
+             }
+             ControlFlow::Continue(())
+         })
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..958b3081 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -171,9 +171,8 @@ impl Index {
+         if text.len() >= 2 * MIN_LANE_BYTES
+             && let Some(blocks) = self.blocks(text, false)
+         {
+-            return blocks.visit_ends::<true, B>(false, fresh, |id, end| {
+-                hit(id, end - blocks.dfa.pattern_len(id)..end)
+-            });
++            return blocks
++                .visit_ends::<true, B>(false, fresh, |id, len, end| hit(id, end - len..end));
+         }
+         if let Self::Automaton { index, start, .. } = self {
+             let Some(start) = start.offset(text) else {
+@@ -338,11 +337,7 @@ impl PlainBlocks<'_> {
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(
+-            false,
+-            |_| true,
+-            |id, end| on_hit(id, end - self.dfa.pattern_len(id)..end),
+-        )
++        self.visit_ends::<false, B>(false, |_| true, |id, len, end| on_hit(id, end - len..end))
+     }
+ 
+     // Rule groups counting occurrences need no ranges for ID queries.
+@@ -351,7 +346,7 @@ impl PlainBlocks<'_> {
+         early: bool,
+         mut on_hit: impl FnMut(usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+-        self.visit_ends::<false, B>(early, |_| true, |id, _| on_hit(id))
++        self.visit_ends::<false, B>(early, |_| true, |id, _, _| on_hit(id))
+     }
+ 
+     // Packed literals need the first end per ID. Duplicates between
+@@ -362,7 +357,7 @@ impl PlainBlocks<'_> {
+         &self,
+         early: bool,
+         mut fresh: impl FnMut(usize) -> bool,
+-        mut on_hit: impl FnMut(usize, usize) -> ControlFlow<B>,
++        mut on_hit: impl FnMut(usize, usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut hits = LaneHits::empty();
+         // Flush a small prefix once for possible conjunctions. After a miss
+@@ -385,18 +380,18 @@ impl PlainBlocks<'_> {
+                     }
+                     previous = state;
+                     let end = self.offset + begin + offset as usize;
+-                    for id in self.dfa.outputs(state) {
++                    for (id, len) in self.dfa.reports(state) {
+                         if !fresh(id) {
+                             break;
+                         }
+-                        on_hit(id, end)?;
++                        on_hit(id, len, end)?;
+                     }
+                 }
+             } else {
+                 if LITERALS && end - begin >= MIN_LANE_BYTES {
+-                    return self.replay_literals(begin, |id, end| {
++                    return self.replay_literals(begin, |id, len, end| {
+                         if fresh(id) {
+-                            on_hit(id, end)?;
++                            on_hit(id, len, end)?;
+                         }
+                         ControlFlow::Continue(())
+                     });
+@@ -410,7 +405,7 @@ impl PlainBlocks<'_> {
+                     |_| true,
+                     |id, span| {
+                         if from + span.end > begin && fresh(id) {
+-                            on_hit(id, base + span.end)?;
++                            on_hit(id, span.len(), base + span.end)?;
+                         }
+                         ControlFlow::Continue(())
+                     },
+@@ -429,7 +424,7 @@ impl PlainBlocks<'_> {
+     fn replay_literals<B>(
+         &self,
+         begin: usize,
+-        mut hit: impl FnMut(usize, usize) -> ControlFlow<B>,
++        mut hit: impl FnMut(usize, usize, usize) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
+         let mut seen = vec![0u64; self.dfa.patterns_len().div_ceil(64)];
+         let mut state = 0;
+@@ -441,7 +436,7 @@ impl PlainBlocks<'_> {
+             state = self.dfa.next_state(state, byte);
+             if self.dfa.is_match(state) && state != previous {
+                 previous = state;
+-                for id in self.dfa.outputs(state) {
++                for (id, len) in self.dfa.reports(state) {
+                     let bit = 1u64 << (id % 64);
+                     let word = &mut seen[id / 64];
+                     // The suffix chain after this ID is fixed. An earlier
+@@ -450,7 +445,7 @@ impl PlainBlocks<'_> {
+                         break;
+                     }
+                     *word |= bit;
+-                    hit(id, self.offset + begin + i + 1)?;
++                    hit(id, len, self.offset + begin + i + 1)?;
+                 }
+             }
+         }
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+index ff15f35f..6d32d5ee 100644
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -401,3 +401,25 @@ fn frequent_candidates_keep_order_and_crossing_matches() {
+         }
+     }
+ }
++
++#[test]
++fn first_report_includes_inherited_width_and_aliases() {
++    let words = ["abcd", "bc", "bc", "c", "bcx", "mno", "n", "bc"];
++    for folded in [false, true] {
++        let dfa = Dfa::build(&words, folded).unwrap();
++        let mut inherited = false;
++        for h in &dfa.heads {
++            let pattern = &dfa.patterns[h.id as usize];
++            assert_eq!(h.first.len, pattern.len);
++            assert_eq!(h.first.suffix, pattern.suffix);
++            inherited |= h.terminal_len == 0;
++        }
++        assert!(inherited);
++        let mut state = 0;
++        for byte in if folded { b"ABC" } else { b"abc" } {
++            state = dfa.next_state(state, *byte);
++        }
++        let expected = vec![(1, 2), (2, 2), (7, 2), (3, 1)];
++        assert_eq!(dfa.reports(state).collect::<Vec<_>>(), expected);
++    }
++}

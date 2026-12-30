@@ -1,0 +1,465 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..6cc89ce4 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -32,6 +32,12 @@ impl Group {
+         if let Some(plan) = self.independent_starts(text) {
+             return plan.visit(&self.index, text, early, &mut deliver);
+         }
++        if !early
++            && text.len() < crate::search::MIN_BLOCK_BYTES
++            && let Some(duo) = self.duo.as_deref()
++        {
++            return duo.visit(&self.index, text, &mut deliver);
++        }
+         self.index.evidence(text, early, deliver)
+     }
+ 
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 80388557..3bfbef52 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -237,6 +237,7 @@ impl Group {
+                 });
+             let mut raw_words = Box::default();
+             let mut normalized = None;
++            let mut duo = None;
+             let (index, ascii_folded) = if remap {
+                 // Keep every posting row under its original fact. Two raw
+                 // words with the same normalized key still need independent
+@@ -277,6 +278,7 @@ impl Group {
+                 if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+                     normalized = crate::search::Normalized::build(&keys);
+                 }
++                duo = crate::search::Duo::build(&index, &keys);
+                 raw_words = rows
+                     .into_iter()
+                     .map(|(key, raw, targets)| {
+@@ -317,7 +319,11 @@ impl Group {
+             {
+                 normalized = crate::search::Normalized::stable(&index);
+             }
++            if joint && !remap {
++                duo = crate::search::Duo::build(&index, &literals);
++            }
+             let dictionary = Arc::new(Dictionary {
++                duo,
+                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
+                 rules: rules.into_iter().map(super::RuleIndex).collect(),
+                 targets: evidence,
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index a7325f0c..072d4c84 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -109,6 +109,7 @@ pub(crate) struct Dictionary {
+     pub rules: Vec<RuleIndex>,
+     pub index: Index,
+     pub(crate) quads: Option<Box<crate::search::Quads>>,
++    pub(crate) duo: Option<Box<crate::search::Duo>>,
+     pub targets: Vec<Items<Evidence>>,
+     pub raw_words: Box<[Option<Box<str>>]>,
+     pub normalized: Option<Box<crate::search::Normalized>>,
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..e1b3bf2c 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -1,6 +1,9 @@
+ use std::ops::{ControlFlow, Range};
+ 
++mod duo;
++
+ use super::Hit;
++pub(crate) use duo::Duo;
+ 
+ pub(crate) type State = u32;
+ 
+@@ -442,7 +445,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
+ 
+     #[inline]
+     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
+-        let mut id = self.heads[self.state_index(state)].id;
++        self.chain(self.heads[self.state_index(state)].id)
++    }
++
++    #[inline]
++    fn chain(&self, mut id: u32) -> impl Iterator<Item = usize> + '_ {
+         std::iter::from_fn(move || {
+             if id == NONE {
+                 return None;
+diff --git a/matcher_rs/src/search/dense/duo.rs b/matcher_rs/src/search/dense/duo.rs
+new file mode 100644
+index 00000000..320aae8e
+--- /dev/null
++++ b/matcher_rs/src/search/dense/duo.rs
+@@ -0,0 +1,237 @@
++//! A two-byte transition with both accepting ends, for complete group scans.
++use std::mem::MaybeUninit;
++use std::ops::{ControlFlow, Range};
++
++use super::{Dfa, head_index};
++use crate::search::{Index, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES};
++
++// Up to 8 MiB of transitions. The high bits hold the first pattern ID plus
++// one at the intermediate end. The final end retains a full DFA row.
++const SHIFT: u32 = 21;
++const MASK: u32 = (1 << SHIFT) - 1;
++const LANES: usize = 4;
++const PAIRS: usize = 1 << 16;
++// Outside the byte alphabet of any UTF-8 spelling, including one with NUL.
++const PAD: u8 = 0xff;
++// floor((n - overlap) / LANES) is the lane stride. The width is
++// stride + overlap + remainder. Round up for a possible final odd byte.
++const COLUMNS: usize = (MIN_BLOCK_BYTES / LANES + MAX_OVERLAP_PATTERN + LANES).div_ceil(2);
++
++pub(crate) struct Duo {
++    labels: Box<[u16; PAIRS]>,
++    rows: Box<[u32]>,
++    first: u32,
++    scale: u32,
++}
++
++struct Column {
++    states: [u32; LANES],
++    offset: u16,
++}
++
++fn slot(pair: [u8; 2]) -> usize {
++    u16::from_ne_bytes(pair) as usize
++}
++
++impl Duo {
++    pub(crate) fn build(index: &Index, words: &[&str]) -> Option<Box<Self>> {
++        let (dfa, _) = index.unfiltered_dfa()?;
++        if !(16..=(u32::MAX >> SHIFT) as usize).contains(&words.len())
++            || dfa.max_pattern_len() > MAX_OVERLAP_PATTERN
++            || dfa.min_pattern_len() >= 4
++        {
++            return None;
++        }
++        let mut starts = [false; 256];
++        let mut ends = [false; 256];
++        let mut freq = vec![0u32; PAIRS];
++        for word in words {
++            let bytes = word.as_bytes();
++            starts[*bytes.first()? as usize] = true;
++            ends[*bytes.last()? as usize] = true;
++            for pair in bytes.windows(2) {
++                freq[slot([pair[0], pair[1]])] += 1;
++            }
++        }
++        // Absent bigrams cannot end in a trie state of depth >= 2.
++        // The second row then depends only on a possible start byte, and
++        // the first report depends only on a possible terminal byte.
++        let canonical = |i: usize| {
++            let mut pair = (i as u16).to_ne_bytes();
++            if dfa.folded {
++                pair = pair.map(|b| b.to_ascii_lowercase());
++            }
++            if freq[slot(pair)] == 0 {
++                if !ends[pair[0] as usize] {
++                    pair[0] = PAD;
++                }
++                if !starts[pair[1] as usize] {
++                    pair[1] = PAD;
++                }
++            }
++            slot(pair)
++        };
++        let mut symbols: Vec<_> = (0..PAIRS).filter(|&i| canonical(i) == i).collect();
++        symbols.sort_unstable_by_key(|&i| (std::cmp::Reverse(freq[i]), i));
++        let width = symbols.len();
++        let stride = dfa.rows.len() - dfa.last_row as usize;
++        let count = dfa.rows.len() / stride;
++        let size = count.checked_mul(width)?;
++        if size > 1 << SHIFT {
++            return None;
++        }
++        let mut labels = vec![0u16; PAIRS];
++        for (col, &i) in symbols.iter().enumerate() {
++            labels[i] = col as u16;
++        }
++        for i in 0..PAIRS {
++            labels[i] = labels[canonical(i)];
++        }
++        let mut rows = Vec::new();
++        rows.try_reserve_exact(size).ok()?;
++        for source in (0..dfa.rows.len()).step_by(stride) {
++            for &symbol in &symbols {
++                let [x, y] = (symbol as u16).to_ne_bytes();
++                let mid = dfa.next_state(source as u32, x);
++                let end = dfa.next_state(mid, y);
++                let id = if dfa.is_match(mid) {
++                    dfa.longest(mid) as u32 + 1
++                } else {
++                    0
++                };
++                rows.push((id << SHIFT) | (end as usize / stride * width) as u32);
++            }
++        }
++        Some(Box::new(Self {
++            labels: labels.into_boxed_slice().try_into().ok()?,
++            rows: rows.into_boxed_slice(),
++            first: (dfa.first_match as usize / stride * width) as u32,
++            scale: u32::MAX / width as u32,
++        }))
++    }
++
++    #[inline]
++    fn step(&self, previous: u32, pair: [u8; 2]) -> u32 {
++        let col = self.labels[slot(pair)] as usize;
++        self.rows[(previous & MASK) as usize + col]
++    }
++
++    #[inline]
++    fn emit<B>(
++        &self,
++        dfa: &Dfa,
++        value: u32,
++        offset: usize,
++        owned: usize,
++        hit: &mut impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let mut publish = |head, end| {
++            for id in dfa.chain(head) {
++                hit(id, end - dfa.pattern_len(id)..end)?;
++            }
++            ControlFlow::Continue(())
++        };
++        let id = value >> SHIFT;
++        if id != 0 && offset + 1 > owned {
++            publish(id - 1, offset + 1)?;
++        }
++        let row = value & MASK;
++        if row >= self.first && offset + 2 > owned {
++            let idx = head_index(self.rows.len(), row as usize, self.scale);
++            publish(dfa.heads[idx].id, offset + 2)?;
++        }
++        ControlFlow::Continue(())
++    }
++
++    pub(crate) fn visit<B>(
++        &self,
++        index: &Index,
++        text: &str,
++        hit: &mut impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        let (dfa, start) = index.unfiltered_dfa().expect("paired group DFA");
++        let Some(base) = start.offset(text) else {
++            return ControlFlow::Continue(());
++        };
++        let bytes = &text.as_bytes()[base..];
++        if dfa.can_split(bytes.len()) {
++            return self.parallel(dfa, bytes, base, hit);
++        }
++        let (pairs, tail) = bytes.as_chunks::<2>();
++        let mut state = 0;
++        for (i, &pair) in pairs.iter().enumerate() {
++            state = self.step(state, pair);
++            if state >= self.first {
++                self.emit(dfa, state, base + 2 * i, base, hit)?;
++            }
++        }
++        if let [last] = tail {
++            let state = self.step(state, [*last, PAD]);
++            self.emit(dfa, state, base + 2 * pairs.len(), base, hit)?;
++        }
++        ControlFlow::Continue(())
++    }
++
++    #[inline(never)]
++    fn parallel<B>(
++        &self,
++        dfa: &Dfa,
++        bytes: &[u8],
++        base: usize,
++        hit: &mut impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        debug_assert!(bytes.len() < MIN_BLOCK_BYTES);
++        let stride = (bytes.len() - (dfa.max_pattern_len() - 1)) / LANES;
++        let width = bytes.len() - (LANES - 1) * stride;
++        let chunks: [_; LANES] =
++            std::array::from_fn(|lane| bytes[lane * stride..][..width].as_chunks::<2>());
++        let mut columns = [const { MaybeUninit::<Column>::uninit() }; COLUMNS];
++        let mut len = 0;
++        let mut states = [0u32; LANES];
++        for i in 0..width / 2 {
++            for (state, (pairs, _)) in states.iter_mut().zip(&chunks) {
++                *state = self.step(*state, pairs[i]);
++            }
++            if states.iter().any(|&s| s >= self.first) {
++                columns[len].write(Column {
++                    states,
++                    offset: (2 * i) as u16,
++                });
++                len += 1;
++            }
++        }
++        if !width.is_multiple_of(2) {
++            for (state, (_, tail)) in states.iter_mut().zip(&chunks) {
++                *state = self.step(*state, [tail[0], PAD]);
++            }
++            columns[len].write(Column {
++                states,
++                offset: (width - 1) as u16,
++            });
++            len += 1;
++        }
++        // The aligned pair can straddle the ownership boundary. Suppress
++        // each end separately, and deliver both complete chains in order.
++        for lane in 0..LANES {
++            let start = base + lane * stride;
++            let owned = if lane == 0 {
++                base
++            } else {
++                start + width - stride
++            };
++            for slot in &columns[..len] {
++                // SAFETY: each increment follows initialization of that slot.
++                let column = unsafe { slot.assume_init_ref() };
++                let state = column.states[lane];
++                if state >= self.first {
++                    self.emit(dfa, state, start + column.offset as usize, owned, hit)?;
++                }
++            }
++        }
++        ControlFlow::Continue(())
++    }
++}
++
++#[cfg(test)]
++#[path = "../../../tests/unit/search/duo.rs"]
++mod tests;
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..e5673f1f 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -23,7 +23,7 @@ mod window;
+ mod xor;
+ use backend::Backend;
+ pub(crate) use batch::{BatchAction, BatchDfa, RowEvidence};
+-pub(crate) use dense::Dfa;
++pub(crate) use dense::{Dfa, Duo};
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+ pub(crate) use first::Hit;
+diff --git a/matcher_rs/tests/unit/search/duo.rs b/matcher_rs/tests/unit/search/duo.rs
+new file mode 100644
+index 00000000..46fb935d
+--- /dev/null
++++ b/matcher_rs/tests/unit/search/duo.rs
+@@ -0,0 +1,115 @@
++use std::ops::ControlFlow;
++
++use super::{Dfa, Duo, Index, MIN_BLOCK_BYTES};
++use crate::search::Backend;
++
++fn index(words: &[&str], folded: bool) -> Index {
++    let dfa = Dfa::build(words, folded).unwrap();
++    Index::automaton(words, Backend::Dfa(Box::new(dfa)))
++}
++
++fn check(words: &[&str], folded: bool, duo: &Duo, index: &Index, text: &str) {
++    let mut expected = Vec::new();
++    for (id, word) in words.iter().enumerate() {
++        for (i, part) in text.as_bytes().windows(word.len()).enumerate() {
++            if if folded {
++                part.eq_ignore_ascii_case(word.as_bytes())
++            } else {
++                part == word.as_bytes()
++            } {
++                expected.push((i + word.len(), i, id));
++            }
++        }
++    }
++    expected.sort_unstable();
++    let mut got = Vec::new();
++    let result: ControlFlow<()> = duo.visit(index, text, &mut |id, r| {
++        got.push((r.end, r.start, id));
++        ControlFlow::Continue(())
++    });
++    assert!(result.is_continue());
++    assert_eq!(got, expected);
++    for n in 1..=expected.len().min(5) {
++        got.clear();
++        let stopped = duo.visit(index, text, &mut |id, r| {
++            got.push((r.end, r.start, id));
++            if got.len() == n {
++                ControlFlow::Break(n)
++            } else {
++                ControlFlow::Continue(())
++            }
++        });
++        assert_eq!(stopped, ControlFlow::Break(n));
++        assert_eq!(got, expected[..n]);
++    }
++}
++
++#[test]
++fn paired_ends_cover_aliases_shared_suffixes_and_partial_pairs() {
++    let words = [
++        "a", "a", "ab", "aba", "abb", "b", "ba", "bb", "c", "ca", "cab", "d", "de", "ef", "g",
++        "\0", "中", "中a", "🙂a",
++    ];
++    for folded in [false, true] {
++        let index = index(&words, folded);
++        let duo = Duo::build(&index, &words).unwrap();
++        for text in [
++            "",
++            "a",
++            "Ab",
++            "aba",
++            "cAbBA\0a!",
++            "a🙂a中A",
++            "zzzz",
++            "ba!ab!cde",
++        ] {
++            check(&words, folded, &duo, &index, text);
++        }
++        let text = "baBBa中Aあa\0🙂Ac!".repeat(25);
++        for end in 58..=160 {
++            if text.is_char_boundary(end) {
++                check(&words, folded, &duo, &index, &text[..end]);
++            }
++        }
++    }
++}
++
++#[test]
++fn paired_ends_keep_both_sides_of_the_lane_cut_and_full_columns() {
++    let wide = "a".repeat(64);
++    let words = [
++        "a", "aa", "aaa", "aaaa", &wide, "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l",
++    ];
++    let index = index(&words, false);
++    let duo = Duo::build(&index, &words).unwrap();
++    for n in [
++        63,
++        64,
++        254,
++        255,
++        256,
++        257,
++        258,
++        259,
++        260,
++        261,
++        MIN_BLOCK_BYTES - 2,
++        MIN_BLOCK_BYTES - 1,
++    ] {
++        check(&words, false, &duo, &index, &"a".repeat(n));
++    }
++}
++
++#[test]
++fn paired_ends_resume_after_ascii_prefix_and_reject_excess_ids() {
++    let words = [
++        "中", "中a", "あ", "い", "雨", "茶", "🙂", "🙂中", "λ", "Λ", "ж", "字", "球", "界", "文",
++        "語",
++    ];
++    let dfa = index(&words, false);
++    let duo = Duo::build(&dfa, &words).unwrap();
++    let text = format!("{}{}", ".".repeat(193), "中a🙂中あλ".repeat(18));
++    check(&words, false, &duo, &dfa, &text);
++    let many: Vec<&str> = words.into_iter().cycle().take(2048).collect();
++    assert!(Duo::build(&index(&many, false), &many).is_none());
++}
