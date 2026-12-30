@@ -404,6 +404,34 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                 row.clear();
             }
             return aligned_tiles(group, texts, output, fallback, |active, slots| {
+                if let Some((masks, full)) = group.literal_masks() {
+                    // A lane can refill while other rows still have pending
+                    // suffixes. Each row owns its proof for the whole tile.
+                    let mut proved = [0_u64; TILE];
+                    batch.visit(active, |_, row, pattern, start, end| {
+                        let mask = masks[pattern];
+                        let new = mask & !proved[row];
+                        proved[row] |= mask;
+                        if POS {
+                            for id in super::evaluate::mask_rules(group, new) {
+                                slots[row].push(result(rules[id].id(), start, end));
+                            }
+                        }
+                        if proved[row] == full {
+                            BatchAction::Retire
+                        } else {
+                            BatchAction::Continue
+                        }
+                    });
+                    if !POS {
+                        for (slot, mask) in slots.iter_mut().zip(proved) {
+                            for id in super::evaluate::mask_rules(group, mask) {
+                                slot.push(result(rules[id].id(), 0, 0));
+                            }
+                        }
+                    }
+                    return;
+                }
                 if !group.single_posting_literals() {
                     return LITERAL_BITS.with_borrow_mut(|bits| {
                         let patterns = group.literal_count();

@@ -117,6 +117,15 @@ impl FoldedLiterals {
     }
 }
 
+// A view binds the selected dictionary to the scanner that can
+// interpret its pattern keys on this row.
+#[derive(Clone, Copy)]
+struct ShortView<'a> {
+    group: &'a Group,
+    index: Option<&'a crate::search::Normalized>,
+    text: &'a str,
+}
+
 impl Compiled {
     #[inline]
     pub(super) fn try_short_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
@@ -131,20 +140,29 @@ impl Compiled {
 
     #[inline(never)]
     fn short_alternative_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
-        super::LITERAL_BITS.with_borrow_mut(|bits| {
-            let [patterns, ids, ..] = &mut bits.rules;
-            // A reduced ASCII view has fewer possible witnesses but
-            // its rule ordinals still index the entire dictionary.
-            let mut fresh = short_set(self.rule_count(), ids);
-            let start = out.len();
-            self.short_literals(text, false, patterns, |i, hit, count| {
-                if fresh(i) {
-                    out.push(hit.id);
-                    if out.len() - start == count {
-                        return ControlFlow::Break(());
+        self.with_short_view(text, |row| {
+            let group = row.group;
+            if let Some(masks) = group.literal_masks() {
+                let proved = self.short_mask(row, masks, false, |_, _, _| {});
+                let rules = self.general_rules();
+                out.extend(super::evaluate::mask_rules(group, proved).map(|i| rules[i].id()));
+                return;
+            }
+            super::LITERAL_BITS.with_borrow_mut(|bits| {
+                let [patterns, ids, ..] = &mut bits.rules;
+                // A reduced ASCII view has fewer possible witnesses but
+                // its rule ordinals still index the entire dictionary.
+                let mut fresh = short_set(self.rule_count(), ids);
+                let start = out.len();
+                self.short_postings(row, false, patterns, |i, hit, count| {
+                    if fresh(i) {
+                        out.push(hit.id);
+                        if out.len() - start == count {
+                            return ControlFlow::Break(());
+                        }
                     }
-                }
-                ControlFlow::Continue(())
+                    ControlFlow::Continue(())
+                })
             })
         })
     }
@@ -162,56 +180,76 @@ impl Compiled {
 
     #[inline(never)]
     fn short_alternative_positions(&self, text: &str, out: &mut Vec<Match>) -> bool {
-        super::LITERAL_BITS.with_borrow_mut(|bits| {
-            let offsets = &mut bits.rows;
-            let start = out.len();
-            self.short_literals(text, true, &mut bits.rules[0], |i, hit, count| {
-                if i >= offsets.len() {
-                    offsets.resize(i + 1, 0);
-                }
-                // Validate stale offsets against this row and public ID.
-                // Even after all IDs are known a later alternative can
-                // improve the source interval, including across a retry.
-                if let Some(old) = out[start..].get_mut(offsets[i] as usize)
-                    && old.id == hit.id
-                {
-                    if (hit.start, hit.end) < (old.start, old.end) {
-                        *old = hit;
+        self.with_short_view(text, |row| {
+            let group = row.group;
+            if self.first_alternative_positions()
+                && let Some(masks) = group.literal_masks()
+            {
+                let rules = self.general_rules();
+                self.short_mask(row, masks, true, |new, span, view| {
+                    if new == 0 {
+                        return;
                     }
-                } else {
-                    offsets[i] = (out.len() - start) as u32;
-                    out.push(hit);
-                    if out.len() - start == count && self.first_alternative_positions() {
-                        return ControlFlow::Break(());
+                    // Project only if this spelling proves at least one new rule.
+                    let span = match view {
+                        Some(view) => view.original(span),
+                        None => span,
+                    };
+                    for id in super::evaluate::mask_rules(group, new) {
+                        out.push(Match {
+                            id: rules[id].id(),
+                            start: span.start,
+                            end: span.end,
+                        });
                     }
-                }
-                ControlFlow::Continue(())
+                });
+                return;
+            }
+            super::LITERAL_BITS.with_borrow_mut(|bits| {
+                let offsets = &mut bits.rows;
+                let start = out.len();
+                self.short_postings(row, true, &mut bits.rules[0], |i, hit, count| {
+                    if i >= offsets.len() {
+                        offsets.resize(i + 1, 0);
+                    }
+                    // Validate stale offsets against this row and public ID.
+                    // Even after all IDs are known a later alternative can
+                    // improve the source interval, including across a retry.
+                    if let Some(old) = out[start..].get_mut(offsets[i] as usize)
+                        && old.id == hit.id
+                    {
+                        if (hit.start, hit.end) < (old.start, old.end) {
+                            *old = hit;
+                        }
+                    } else {
+                        offsets[i] = (out.len() - start) as u32;
+                        out.push(hit);
+                        if out.len() - start == count && self.first_alternative_positions() {
+                            return ControlFlow::Break(());
+                        }
+                    }
+                    ControlFlow::Continue(())
+                })
             })
         })
     }
 
     // Both single-posting contracts share one visitor. Alternatives
-    // specialize by contract so only ID queries initialize the rule set.
+    // can also use the local subscription masks.
     #[inline(never)]
     fn short_direct(&self, text: &str, positions: bool, emit: &mut dyn FnMut(Match)) -> bool {
-        super::LITERAL_BITS.with_borrow_mut(|bits| {
-            self.short_literals(text, positions, &mut bits.rules[0], |_, hit, _| {
-                emit(hit);
-                ControlFlow::Continue(())
+        self.with_short_view(text, |row| {
+            super::LITERAL_BITS.with_borrow_mut(|bits| {
+                self.short_postings(row, positions, &mut bits.rules[0], |_, hit, _| {
+                    emit(hit);
+                    ControlFlow::Continue(())
+                })
             })
         })
     }
 
-    // Fuse the scan with its caller's scratch borrow. Keep the larger
-    // visitors out of the ordinary query entry points.
     #[inline(always)]
-    fn short_literals(
-        &self,
-        text: &str,
-        positions: bool,
-        patterns: &mut super::Bitmap,
-        mut emit: impl FnMut(usize, Match, usize) -> ControlFlow<()>,
-    ) -> bool {
+    fn with_short_view(&self, text: &str, visit: impl FnOnce(ShortView<'_>)) -> bool {
         let original = &self.groups[0];
         let (group, index) = if original.pipeline == Transform::NONE {
             (original, None)
@@ -229,10 +267,47 @@ impl Compiled {
             };
             (original, Some(index))
         };
+        visit(ShortView { group, index, text });
+        true
+    }
+
+    // IDs only need the final union. Positions consume newly proved
+    // rules at the first hit, after the compiler has ruled out improvements.
+    #[inline(always)]
+    fn short_mask(
+        &self,
+        row: ShortView<'_>,
+        (masks, full): (&[u64], u64),
+        positions: bool,
+        mut notify: impl FnMut(u64, Range<usize>, Option<&Projected<'_>>),
+    ) -> u64 {
+        let mut proved = 0_u64;
+        self.short_scan(row, positions, |pattern, span, view| {
+            let mask = masks[pattern];
+            notify(mask & !proved, span, view);
+            proved |= mask;
+            if proved == full {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        });
+        proved
+    }
+
+    #[inline(always)]
+    fn short_postings(
+        &self,
+        row: ShortView<'_>,
+        positions: bool,
+        patterns: &mut super::Bitmap,
+        mut emit: impl FnMut(usize, Match, usize) -> ControlFlow<()>,
+    ) {
+        let group = row.group;
         let rules = self.general_rules();
         let mut remaining = group.literal_count();
         let mut fresh = short_set(remaining, patterns);
-        let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
+        let deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
             if fresh(pattern) {
                 let span = match view {
                     Some(view) => view.original(span),
@@ -256,6 +331,17 @@ impl Compiled {
             }
             ControlFlow::Continue(())
         };
+        self.short_scan(row, positions, deliver)
+    }
+
+    #[inline(always)]
+    fn short_scan(
+        &self,
+        row: ShortView<'_>,
+        positions: bool,
+        mut deliver: impl FnMut(usize, Range<usize>, Option<&Projected<'_>>) -> ControlFlow<()>,
+    ) {
+        let ShortView { group, index, text } = row;
         let mut hit = |pattern, span| deliver(pattern, span, None);
         let Some(index) = index else {
             // Reserve early delivery for at least two distinct spellings
@@ -263,7 +349,7 @@ impl Compiled {
             let early = group.rules.len() <= group.literal_count() / 2
                 && (!positions || self.first_alternative_positions());
             let _ = group.index.evidence(text, early, hit);
-            return true;
+            return;
         };
         // Keep the same collector across source and normalized scans.
         // Only IDs can accept exact hits before ruling out relevant edits.
@@ -276,10 +362,10 @@ impl Compiled {
             && (prefix.visit(text, &mut hit).is_break()
                 || deferred.is_none_or(|impact| impact.clear(text)))
         {
-            return true;
+            return;
         }
         if group.scan_aligned(index, text, &mut hit) {
-            return true;
+            return;
         }
         // Retry in the same spelling set. A crossing match can add
         // a spelling but cannot precede its own earlier occurrence.
@@ -296,7 +382,6 @@ impl Compiled {
                 let _ = group.index.group_hits(view, hit);
             });
         }
-        true
     }
 
     pub(crate) fn all_literals(

@@ -6,9 +6,7 @@ use crate::syntax::{Guard, UNCONDITIONAL, boundary};
 
 impl LiteralHit<'_> {
     pub(crate) fn rules(&self) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.subscribers
-            .iter()
-            .map(|posting| self.group.rules[posting.target])
+        self.subscribers.iter().copied()
     }
 }
 
@@ -43,7 +41,17 @@ impl Group {
         self.literal_count
     }
 
-    fn postings(&self, pattern: usize) -> &[super::Subscriber] {
+    // Bits address the selected view's dense local ordinals. Even a
+    // reduced ASCII view can contain high global rule indices.
+    #[inline]
+    pub(crate) fn literal_masks(&self) -> Option<(&[u64], u64)> {
+        (!self.literal_masks.is_empty()).then(|| {
+            let full = u64::MAX >> (64 - self.rules.len());
+            (&*self.literal_masks, full)
+        })
+    }
+
+    fn postings(&self, pattern: usize) -> &[RuleIndex] {
         if self.posting_offsets.is_empty() {
             std::slice::from_ref(&self.subscribers[pattern])
         } else {
@@ -52,7 +60,7 @@ impl Group {
     }
 
     pub(crate) fn pattern_rules(&self, pattern: usize) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.postings(pattern).iter().map(|s| self.rules[s.target])
+        self.postings(pattern).iter().copied()
     }
 
     #[inline]
@@ -84,7 +92,6 @@ impl Group {
     #[inline]
     pub(crate) fn literal_hit(&self, pattern: usize) -> LiteralHit<'_> {
         LiteralHit {
-            group: self,
             subscribers: self.postings(pattern),
             fact: self
                 .route_slots
@@ -96,7 +103,7 @@ impl Group {
     }
 
     pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {
-        self.rules[self.postings(pattern)[0].target]
+        self.postings(pattern)[0]
     }
 
     #[inline]

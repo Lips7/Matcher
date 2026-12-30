@@ -130,7 +130,8 @@ pub(crate) struct Dictionary {
     literal_count: usize,
     posting_count: usize,
     posting_offsets: Box<[usize]>,
-    subscribers: Vec<Subscriber>,
+    literal_masks: Box<[u64]>,
+    subscribers: Vec<RuleIndex>,
     pub route_slots: Vec<Option<NonZeroUsize>>,
     pub limits: Vec<u32>,
     guarded_rules: Option<Vec<Guard>>,
@@ -223,8 +224,7 @@ impl Subscriber {
 }
 
 pub(crate) struct LiteralHit<'a> {
-    group: &'a Group,
-    subscribers: &'a [Subscriber],
+    subscribers: &'a [RuleIndex],
     pub fact: Option<usize>,
 }
 

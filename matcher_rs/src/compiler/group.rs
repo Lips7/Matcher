@@ -120,6 +120,17 @@ impl Group {
         // sorted buckets directly, including duplicate subscriptions.
         let posting_count = by_literal.len();
         let mut subscribers = Vec::with_capacity(if literal_exists { posting_count } else { 0 });
+        // Keep one local rule word per spelling for short alternatives.
+        // Ordinary postings resolve global indices once at build time.
+        let masked_literals = literal_exists
+            && !has_companion
+            && source.rules.len() > 1
+            && rules.len() <= 64
+            && distinct <= super::input::MAX_TABLE_POSTINGS
+            && posting_count > rules.len()
+            && matches!(pipeline, Transform::NONE | Transform::NORMALIZE)
+            && matches!(source.plan, EvaluationPlan::Literals);
+        let mut literal_masks = Vec::with_capacity(if masked_literals { distinct } else { 0 });
         let mut posting_offsets = Vec::new();
         if literal_exists && distinct != posting_count {
             posting_offsets.reserve_exact(distinct + 1);
@@ -178,7 +189,18 @@ impl Group {
                     route_slots.resize(literals.len() - 1, None);
                     route_slots.push(NonZeroUsize::new(limits.len()));
                 }
-                subscribers.extend(chunk.iter().map(|&(_, subscriber)| subscriber));
+                if masked_literals {
+                    literal_masks.push(
+                        chunk
+                            .iter()
+                            .fold(0_u64, |mask, (_, sub)| mask | (1 << sub.target())),
+                    );
+                }
+                subscribers.extend(
+                    chunk
+                        .iter()
+                        .map(|&(_, sub)| super::RuleIndex(rules[sub.target()])),
+                );
             }
             if !posting_offsets.is_empty() {
                 posting_offsets.push(subscribers.len());
@@ -427,6 +449,7 @@ impl Group {
                 posting_count,
                 index,
                 posting_offsets: posting_offsets.into_boxed_slice(),
+                literal_masks: literal_masks.into_boxed_slice(),
                 subscribers,
                 route_slots,
                 limits,

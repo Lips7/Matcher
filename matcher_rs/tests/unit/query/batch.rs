@@ -1428,3 +1428,85 @@ fn raw_alternatives_preserve_later_improvements_after_all_ids() {
         );
     }
 }
+
+#[test]
+fn alternative_mask_rows_cover_all_bits_and_preserve_suffixes() {
+    for count in [63, 64, 65] {
+        let p = Transform::NORMALIZE;
+        let mut b = Matcher::builder()
+            .add_expression(0, p, "card|bank")
+            .add_expression(1, p, "ank|coin");
+        for i in 2..count {
+            b = b.add_expression(i, p, format!("card|word{i:03}|term{i:03}"));
+        }
+        let m = b.build().unwrap();
+        let long = format!("{}card bank", "coin ".repeat(90));
+        let rows = [
+            "card bank",
+            "word063",
+            "ＣＡＲＤ",
+            "",
+            "coin",
+            "bank",
+            &long,
+            "no hit",
+        ];
+        let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
+        if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
+            assert!(m.compiled.first_alternative_positions());
+            assert_eq!(group.literal_masks().is_some(), count <= 64);
+        }
+        check_batch_proofs(&m, &rows);
+        let mut ids = vec![u32::MAX];
+        m.compiled.append_match_ids("card bank", &mut ids);
+        assert_eq!(ids[0], u32::MAX);
+        ids[1..].sort_unstable();
+        assert!(ids[1..].iter().copied().eq(0..count));
+        let hits = m.find_all("card bank");
+        let suffix = hits.iter().find(|hit| hit.id == 1).unwrap();
+        assert_eq!((suffix.start, suffix.end), (6, 9));
+    }
+}
+
+#[test]
+fn alternative_mask_rows_map_local_bits_across_unicode_fallbacks() {
+    let p = Transform::NORMALIZE;
+    let mut b = Matcher::builder();
+    for i in 0..90 {
+        b = b.add_literal(i, p, format!("天气{i}"));
+    }
+    b = b.add_expression(100, p, "card|bank");
+    for i in 101..163 {
+        b = b.add_expression(i, p, format!("card|word{i:03}"));
+    }
+    let m = b.add_expression(u32::MAX, p, "ank|coin").build().unwrap();
+    let rows = [
+        "card bank",
+        "ＣＡＲＤ bank 天气0",
+        "",
+        "coin",
+        "card",
+        "word162",
+    ];
+    let rows: Vec<_> = rows.into_iter().cycle().take(133).collect();
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
+        assert_eq!(group.rules.len(), 64);
+        assert!(group.literal_masks().is_some());
+        assert!(m.compiled.first_alternative_positions());
+    }
+    check_batch_proofs(&m, &rows);
+    for (row, start) in [(0, 6), (1, 14)] {
+        let mut ids = m.match_ids(rows[row]);
+        ids.sort_unstable();
+        let mut expected: Vec<_> = (100..163).chain([u32::MAX]).collect();
+        if row == 1 {
+            expected.insert(0, 0);
+        }
+        assert_eq!(ids, expected);
+        let hits = m.find_all(rows[row]);
+        let hit = hits.iter().find(|h| h.id == u32::MAX).unwrap();
+        assert_eq!((hit.start, hit.end), (start, start + 3));
+    }
+}

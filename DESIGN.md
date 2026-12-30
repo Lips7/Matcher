@@ -237,7 +237,16 @@ need the transformed bytes. Positions map the first hit of each new
 spelling back to its source range. See
 [short normalized queries](scripts/perf/short-views.md).
 
-For [short row membership](scripts/perf/short-membership.md), keep
+For raw and normalized alternatives with at most 64 local rules,
+[compile a subscription mask](scripts/perf/literal-masks.md) per spelling
+within the table budget. Union the masks across hits and any projected
+retry. IDs only need one expansion of the final word through the selected
+view's rule map. Where first positions settle, expand only newly set bits
+and project the interval once for those subscribers. Else compare original
+intervals with the ordinary postings. These store global rule indices
+resolved at build time.
+
+For other [short row membership](scripts/perf/short-membership.md), keep
 the low 64 spelling ordinals in one word. Higher ordinals use the
 existing sparse set, so one isolated high hit does not grow a bitmap.
 Alternative ID queries use the same representation independently for
@@ -1006,8 +1015,11 @@ complete ID and position scans. Deduplicate by pattern in each lane,
 then emit every subscriber on the first occurrence. Reset the lane's
 set at the first hit of a new document.
 For alternatives, interleave IDs and any positions covered by the
-compiler proof. Each lane uses one bitmap with disjoint spelling and
-rule keys. A repeated spelling skips its entire suffix chain. A new
+compiler proof. Where subscription masks are available, keep one word
+per row across lane refills. Retire a row once its word is full.
+Otherwise each lane uses one bitmap with disjoint spelling and rule
+keys. Only the bitmap distinguishes a repeated spelling, which allows
+skipping its entire suffix chain. A new
 spelling whose subscribers are already known can still have a suffix
 that supplies another rule.
 
