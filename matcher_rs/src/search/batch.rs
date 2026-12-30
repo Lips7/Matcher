@@ -80,7 +80,21 @@ impl RowEvidence<'_> {
 }
 
 impl Index {
+    pub(crate) fn proof_row_limit(&self) -> usize {
+        if matches!(self, Index::Prefix(_)) {
+            MIN_VECTOR_ROW
+        } else {
+            super::MIN_EVIDENCE_BYTES
+        }
+    }
+
     pub(crate) fn batch_dfa(&self) -> Option<BatchDfa<'_>> {
+        if let Index::Prefix(prefix) = self {
+            return Some(BatchDfa {
+                dfa: prefix.batch.as_deref()?,
+                skip_ascii: true,
+            });
+        }
         let (dfa, start) = self.unfiltered_dfa()?;
         Some(BatchDfa {
             dfa,

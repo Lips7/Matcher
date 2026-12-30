@@ -1198,3 +1198,39 @@ fn folded_positions_agree_with_case_aligned_raw_input() {
         assert!(m.find_all("CAT ＣＡＴ ＤＥＮＹ").is_empty());
     }
 }
+
+#[test]
+fn short_proofs_interleave_without_sharing_counts_with_long_rows() {
+    let words = [
+        "丙丁", "上海", "冬雪", "北京", "夏日", "山川", "春天", "秋季",
+    ];
+    let mut builder = Matcher::builder();
+    for (i, a) in words.iter().enumerate() {
+        let b = words[(i + 1) % words.len()];
+        let c = words[(i + 2) % words.len()];
+        builder = builder.add_expression(i as u32, Transform::NONE, format!("{a}{{2,4}}&{b}~{c}"));
+    }
+    let m = builder.build().unwrap();
+    let at = |n: usize| format!("{}上海丙丁丙丁", ".".repeat(n - 18));
+    let (short, medium, long) = (at(127), at(128), at(512));
+    let rows: Vec<&str> = [
+        "丙丁上海",
+        "丙丁上海丙丁",
+        "丙丁上海丙丁冬雪",
+        "",
+        &short,
+        &medium,
+        &long,
+        "丙丁丙丁丙丁丙丁丙丁上海",
+    ]
+    .into_iter()
+    .cycle()
+    .take(137)
+    .collect();
+    let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+    if matches!(group.index, crate::search::Index::Prefix(_)) {
+        assert!(m.compiled.proof_rows(&[medium.as_str(); 32]).is_none());
+        assert!(m.compiled.proof_rows(&[short.as_str(); 32]).is_some());
+    }
+    check_batch_proofs(&m, &rows);
+}

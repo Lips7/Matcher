@@ -104,8 +104,14 @@ impl Probe for Continuations {
 impl Continuations {
     pub(super) fn build(words: &[&str]) -> Option<Box<Self>> {
         let backend = simd::Backend::detect()?;
-        // Narrow tables cannot distinguish all 64 continuation values.
-        if backend.rows() != 64 || words.len() > 8 * backend.rows() {
+        // Folding continuation values onto 32 rows raises the false positive
+        // rate quickly. Keep that backend for small dictionaries only.
+        let limit = match backend.rows() {
+            64 => 8 * 64,
+            32 => 2 * 32,
+            _ => return None,
+        };
+        if words.len() > limit {
             return None;
         }
         let tables = PairTables::build(

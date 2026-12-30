@@ -95,9 +95,10 @@ fn aligned_tiles<'t, T>(
     fallback: impl Fn(&'t str, &mut T),
     scan: impl Fn(&[&'t str], &mut [T]),
 ) {
+    let limit = group.index.proof_row_limit();
     for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
         let needs_row = |text: &str| {
-            text.len() >= MIN_EVIDENCE_BYTES
+            text.len() >= limit
                 || (group.ascii_folded && !crate::views::only_ascii_case_changes(text))
         };
         // Forward a whole tile when all rows already have source offsets.
@@ -188,9 +189,10 @@ impl Compiled {
             return None;
         }
         let batch = group.index.batch_dfa()?;
+        let limit = group.index.proof_row_limit();
         texts
             .iter()
-            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
+            .filter(|text| (1..limit).contains(&text.len()))
             .nth(MIN_BATCH - 1)?;
         Some((group, batch))
     }
@@ -215,8 +217,9 @@ impl Compiled {
             .and_then(|m| m.dense.as_deref())
             .filter(|_| !POS);
         let single = self.counted_index().filter(|_| !POS);
+        let limit = group.index.proof_row_limit();
         let eligible = |text: &str| {
-            text.len() < MIN_EVIDENCE_BYTES
+            text.len() < limit
                 && !(group.requires_non_ascii && text.is_ascii())
                 && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
         };

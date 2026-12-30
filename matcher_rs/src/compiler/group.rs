@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     MatcherError,
-    search::Index,
+    search::{Index, PrefixPlan},
     syntax::UNCONDITIONAL,
     views::{NORMALIZE_ASCII_FOLD_SAFE, Transform},
 };
@@ -332,8 +332,17 @@ impl Group {
             } else if independent
                 && let Some(index) = Index::independent_prefix(
                     &literals,
-                    joint,
-                    normalization_barriers && pipeline == Transform::NORMALIZE,
+                    if joint {
+                        PrefixPlan::Joint {
+                            stable: normalization_barriers && pipeline == Transform::NORMALIZE,
+                        }
+                    } else {
+                        PrefixPlan::Standalone {
+                            batch: pipeline == Transform::NONE
+                                && !direct_majority
+                                && rules.len() == source.rules.len(),
+                        }
+                    },
                 )
             {
                 (index, false)

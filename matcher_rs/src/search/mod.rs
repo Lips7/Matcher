@@ -55,7 +55,13 @@ pub(crate) enum Index {
     Bytewise(Bytewise),
 }
 
+pub(crate) enum PrefixPlan {
+    Joint { stable: bool },
+    Standalone { batch: bool },
+}
+
 pub(crate) struct InStartOrder {
+    batch: Option<Box<Dfa>>,
     pub(crate) impact: Option<Box<impact::Impact>>,
     index: Box<PrefixIndex>,
     skip: Option<Box<pair::PairFilter>>,
@@ -143,12 +149,8 @@ impl Index {
 
     // Prefix probes preserve end order for each individual spelling,
     // which suffices when different spellings cannot share a counter.
-    pub(crate) fn independent_prefix(
-        words: &[&str],
-        joint: bool,
-        stable_normalization: bool,
-    ) -> Option<Self> {
-        let index = if joint {
+    pub(crate) fn independent_prefix(words: &[&str], plan: PrefixPlan) -> Option<Self> {
+        let index = if matches!(plan, PrefixPlan::Joint { .. }) {
             PrefixIndex::build(words)?
         } else {
             PrefixIndex::filtered(words)?
@@ -164,12 +166,21 @@ impl Index {
                 text.len() as u32
             })
             .collect();
-        let impact = if joint && stable_normalization {
+        let impact = if matches!(plan, PrefixPlan::Joint { stable: true }) {
             impact::Impact::build(&text)
         } else {
             None
         };
+        // Only raw proof rows may use byte end offsets without projection.
+        let batch = if matches!(plan, PrefixPlan::Standalone { batch: true }) {
+            Dfa::with_budget(words, false, 1 << 20)
+                .filter(|dfa| !dfa.filtered())
+                .map(Box::new)
+        } else {
+            None
+        };
         Some(Self::Prefix(Box::new(InStartOrder {
+            batch,
             impact,
             skip: if index.filters_starts() {
                 None

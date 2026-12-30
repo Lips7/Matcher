@@ -398,15 +398,35 @@ fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
 #[test]
 fn standalone_prefix_requires_an_available_continuation_filter() {
     let mut words = [
-        "丙丁", "上海", "冬雪", "北京", "夏日", "山川", "春天", "秋季",
+        "一文", "上海", "冬雪", "北京", "夏日", "山川", "春天", "秋季",
     ];
     words.sort_unstable();
     assert!(PrefixIndex::filtered(&words[..7]).is_none());
     let index = PrefixIndex::filtered(&words);
-    let available = super::Continuations::build(&words).is_some();
+    let available = crate::search::simd::Backend::detect().is_some_and(|b| b.rows() >= 32);
     assert_eq!(index.is_some(), available);
     if let Some(index) = index {
         assert!(index.filters_starts());
         assert!(index.shared.is_none());
+        // Both continuation bytes collide in a 32-row table.
+        let mut sample = "䘠文".repeat(51);
+        let start = sample.len();
+        sample.push_str("一文");
+        let text = words.concat();
+        let ends: Vec<_> = (1..=8).map(|i| 6 * i).collect();
+        let mut spans = Vec::new();
+        let result = index.visit::<()>(
+            super::Patterns {
+                text: &text,
+                ends: &ends,
+            },
+            &sample,
+            |id, span| {
+                spans.push((words[id], span));
+                std::ops::ControlFlow::Continue(())
+            },
+        );
+        assert!(result.is_continue());
+        assert_eq!(spans, [("一文", start..sample.len())]);
     }
 }
