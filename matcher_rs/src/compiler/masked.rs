@@ -740,7 +740,11 @@ impl DenseBlocks {
                 ControlFlow::Continue(())
             });
         } else if let Some(plan) = &self.counts {
-            Self::scan_exact(group, text, self.counted_ids(plan, &mut proof))?;
+            Self::scan_exact(
+                group,
+                text,
+                self.counted_ids(plan, &mut proof, &mut [0; 64]),
+            )?;
         } else {
             Self::scan_exact(group, text, |p| {
                 self.deliver(&mut proof, p);
@@ -760,23 +764,32 @@ impl DenseBlocks {
         &self,
         plan: &Thresholds,
         proof: &mut Row,
+        counts: &mut [u32; 64],
     ) -> impl FnMut(usize) -> ControlFlow<()> {
-        let mut counts = [0; 64];
         let mut live = u64::MAX;
         move |p| {
             self.deliver(proof, p);
-            plan.advance(proof, &mut counts, &mut live, p, true);
+            plan.advance(proof, counts, &mut live, p, true);
             ControlFlow::Continue(())
         }
     }
 
     // The single input view already encodes the entire rule scope.
-    pub(crate) fn projected(&self, group: &super::Group, view: &str) -> Row {
+    pub(crate) fn projected(
+        &self,
+        group: &super::Group,
+        text: &str,
+        buffer: &mut crate::views::TextBuffer,
+    ) -> Row {
+        let view = group.search_pipeline(text).apply_with(text, buffer);
         let mut proof = self.initial;
         let plan = self.counts.as_deref().expect("counted input plan");
-        let _ = group
-            .index
-            .group_ids(view, false, self.counted_ids(plan, &mut proof));
+        let _ = group.index.group_ids(
+            &view,
+            false,
+            self.counted_ids(plan, &mut proof, &mut [0; 64]),
+        );
+        buffer.recycle(view);
         proof
     }
 

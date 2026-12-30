@@ -94,3 +94,42 @@ Boolean CPU changed by −1.8% and IDs by −1.4%. Short inputs rose by
 added 25–54 instructions per document, even though no single-view
 table was selected. Compare an inline gate and postponing the plan
 check until after the existing joined shortcuts.
+
+## Dispatch placement
+
+Hold the binaries and cases fixed within each comparison. For the
+control panel, the baseline has no independent packed table. First
+try an inline wrapper around the initial plan check. Disassembly on
+this build still showed a call before checking the input plan.
+Instead make the decision once in search, after other complete
+proofs have had a chance to return. This also lets IDs and existence
+use the same view preparation and dispatch.
+
+For the eight short holdout ID controls the delayed check brought
+simulated instructions back close to baseline. The shared counter
+visitor could still carry its entire counter array by value. Borrow
+the array from the caller to avoid copying 288-byte closures when
+entering the buffered block scanner. The scalar walk does not take this
+block path. Do not attribute a scalar timing change to the copy.
+
+| Holdout mixed-scope short | Initial table | Inline wrapper | Delayed | Delayed with borrowed counts |
+| --- | ---: | ---: | ---: | ---: |
+| Boolean CPU | +2.5% | +1.8% | −1.3% | −0.8% |
+| IDs CPU | +3.1% | +3.4% | −1.2% | −0.5% |
+
+On zh-medium one-triple and links, the reference used about 3842
+and 3505 instructions per ID query. The borrowed version used 3833
+and 3505. CPU changed by −0.8% and about +16% respectively. The
+initial table had raised one-triple by 20.7%. These timings moved
+substantially across builds despite nearly unchanged scalar work.
+Keep both fixtures as diagnostics.
+
+The delayed placement with borrowed counters retained reductions on
+the 96-cell independent holdout. Boolean CPU / elapsed cost changed
+by −26.3% / −28.0%, ID cost by −25.5% / −26.8%. Short inputs alone
+changed by −7.8% / −8.5% and −6.2% / −5.5% respectively. The separate
+48-cell dual-scope control showed −2.4% / +3.3% and −0.2% / +7.0%.
+The observed wall/CPU p90 exceeded 1.4 in both orders of that control.
+For the eight short ID controls, the mean instruction change per
+document was +33.7 with the original dispatch, +34.7 with the
+inline wrapper and −0.8 with either delayed variant.
