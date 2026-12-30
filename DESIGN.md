@@ -674,6 +674,10 @@ and retains the same transition table. A single general literal group
 can also use this scan with eight short rows when its dictionary accepts
 raw bytes or folds ASCII case. Rows needing further normalization and
 long rows use individual searches and keep their original output slots.
+Pass a full tile of aligned rows to the DFA directly. Only tiles with a
+fallback need a temporary slice of rows. For `batch_is_match` and
+`batch_find_any`, a lane can retire on its first accepting state. Any
+subscriber of that spelling supplies a valid witness.
 When every rule has one spelling, the same aligned rows can interleave
 complete ID and position scans. Deduplicate by pattern in each lane,
 then emit every subscriber on the first occurrence. Reset the lane's

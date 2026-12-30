@@ -13,7 +13,7 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
 
 impl Compiled {
     // General queries share one scratch borrow per batch.
-    fn batch_witness<T>(
+    fn batch_witness<T: Default + PartialEq>(
         &self,
         texts: &[&str],
         output: &mut [T],
@@ -21,6 +21,23 @@ impl Compiled {
         project: impl Fn(Option<RuleId>) -> T,
     ) {
         if self.literal_queries() {
+            if let Some((group, batch)) = self.aligned_literals(texts) {
+                let rules = self.general_rules();
+                return aligned_tiles(
+                    group,
+                    texts,
+                    output,
+                    |text, slot| *slot = literal(text),
+                    |active, slots| {
+                        batch.first(
+                            active,
+                            slots,
+                            |pattern| project(Some(rules[group.first_subscriber(pattern).0].id())),
+                            None::<fn(&str) -> Option<usize>>,
+                        );
+                    },
+                );
+            }
             return map(texts, output, literal);
         }
         super::SCRATCH.with_borrow_mut(|scratch| {
@@ -79,14 +96,23 @@ fn aligned_tiles<'t, T>(
 ) {
     const TILE: usize = 64;
     for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
+        let needs_row = |text: &str| {
+            text.len() >= MIN_EVIDENCE_BYTES
+                || (group.ascii_folded && !crate::views::only_ascii_case_changes(text))
+        };
+        // Forward a whole tile when all rows already have source offsets.
+        let Some(first) = rows.iter().position(|text| needs_row(text)) else {
+            scan(rows, slots);
+            continue;
+        };
         let mut active = [""; TILE];
-        for (i, &text) in rows.iter().enumerate() {
-            if text.len() < MIN_EVIDENCE_BYTES
-                && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
-            {
-                active[i] = text;
+        active[..first].copy_from_slice(&rows[..first]);
+        fallback(rows[first], &mut slots[first]);
+        for i in first + 1..rows.len() {
+            if needs_row(rows[i]) {
+                fallback(rows[i], &mut slots[i]);
             } else {
-                fallback(text, &mut slots[i]);
+                active[i] = rows[i];
             }
         }
         scan(&active[..rows.len()], slots);

@@ -684,8 +684,15 @@ fn aligned_batches_replace_rows_and_deliver_each_alias_once() {
             m.batch_find_all_into(rows, &mut hits);
             m.batch_match_ids_into(rows, &mut ids);
             assert_eq!((hits.len(), ids.len()), (rows.len(), rows.len()));
+            let present = m.batch_is_match(rows);
+            let witness = m.batch_find_any(rows);
             for (i, &doc) in rows.iter().enumerate() {
                 let mut expected = m.find_all(doc);
+                assert_eq!(present[i], !expected.is_empty());
+                assert_eq!(witness[i].is_some(), present[i]);
+                if let Some(id) = witness[i] {
+                    assert!(expected.iter().any(|hit| hit.id == id));
+                }
                 expected.sort_unstable_by_key(|h| h.id);
                 hits[i].sort_unstable_by_key(|h| h.id);
                 ids[i].sort_unstable();
