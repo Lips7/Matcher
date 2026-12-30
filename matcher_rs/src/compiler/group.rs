@@ -421,6 +421,10 @@ impl Group {
                         || literals
                             .iter()
                             .all(|word| !crate::views::may_change(word, pipeline.bits()))),
+                prefer_byte_scan: literal_exists
+                    && pipeline == Transform::NORMALIZE
+                    && dictionary.normalized.is_some()
+                    && dictionary.index.prefer_byte_scan(&literals),
                 requires_non_ascii: joint
                     && NORMALIZE_ASCII_FOLD_SAFE
                     && pipeline == Transform::NORMALIZE

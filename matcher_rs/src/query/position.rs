@@ -999,7 +999,7 @@ impl Compiled {
                 && let Some(index) = group.normalized_index(text)
             {
                 let mut positions = LiteralPositions::new(group, &mut scratch.patterns);
-                let scan = index.scan(&group.index, text, |pattern, span| {
+                let complete = group.scan_aligned(index, text, |pattern, span| {
                     if positions.seen.insert(pattern) {
                         record(group, pattern, span);
                         positions.remaining -= 1;
@@ -1009,7 +1009,7 @@ impl Compiled {
                     }
                     ControlFlow::Continue(())
                 });
-                if let ControlFlow::Continue(Some(_)) = scan {
+                if !complete {
                     // Keep the bitmap so a crossing match can be found without
                     // delivering any already-settled pattern a second time.
                     let view = group.pipeline.projected_with(text, &mut scratch.projection);

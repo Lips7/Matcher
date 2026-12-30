@@ -237,10 +237,18 @@ impl Index {
     // A compact two-byte alphabet has many active prefixes. A witness
     // can stop in the scalar trie. For longer complete scans a bounded
     // DFA can process several independent byte lanes instead.
+    fn two_byte_initials(words: &[&str]) -> bool {
+        words.iter().all(|w| w.as_bytes()[0] & 0xe0 == 0xc0)
+    }
+
+    pub(crate) fn prefer_byte_scan(&self, words: &[&str]) -> bool {
+        self.dfa().is_some()
+            && self.max_pattern_len() <= MAX_OVERLAP_PATTERN
+            && Self::two_byte_initials(words)
+    }
+
     pub(crate) fn full_table(&self, words: &[&str]) -> Option<Box<Self>> {
-        if !matches!(self, Self::Charwise(_))
-            || !words.iter().all(|w| w.as_bytes()[0] & 0xe0 == 0xc0)
-        {
+        if !matches!(self, Self::Charwise(_)) || !Self::two_byte_initials(words) {
             return None;
         }
         let dense = Dfa::with_budget(words, false, plan::AUX_DFA_TRANSITION_BYTES)?;

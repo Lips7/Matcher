@@ -2211,3 +2211,41 @@ fn normalized_projection_retries_preserve_seen_patterns_and_companion_ranges() {
         .unwrap();
     assert_eq!(spans(&m, "猫™犬猫犬"), [(1, 0, 9), (2, 3, 6)]);
 }
+
+#[test]
+fn complete_scans_keep_aliases_across_the_byte_lane_threshold() {
+    // Exercise both a broad alphabet and an index with a lead filter.
+    for keys in [
+        ["σφ", "аб", "גד", "اب", "թա", "čž", "שב", "کف"],
+        ["σφ", "αβ", "γη", "κλ", "μν", "οδ", "πρ", "τυ"],
+    ] {
+        let m = keys
+            .into_iter()
+            .enumerate()
+            .fold(Matcher::builder(), |b, (i, key)| {
+                b.add_literal(i as u32, P::NORMALIZE, key)
+            })
+            .build()
+            .unwrap();
+        let group = &m.compiled.groups[0];
+        assert!(group.prefer_byte_scan);
+        for len in [
+            crate::search::MIN_EVIDENCE_BYTES - 1,
+            crate::search::MIN_EVIDENCE_BYTES,
+            crate::search::MIN_EVIDENCE_BYTES + 1,
+            1024,
+        ] {
+            for pair in ["σφ", "ΣΦ"] {
+                let prefix = keys[2].to_owned() + &".".repeat(len - 8);
+                let text = prefix + pair;
+                let hits = checked_positions(&m, &text);
+                assert_eq!(
+                    hits.iter()
+                        .map(|h| (h.id, h.start, h.end))
+                        .collect::<Vec<_>>(),
+                    [(0, len - 4, len), (2, 0, 4)]
+                );
+            }
+        }
+    }
+}

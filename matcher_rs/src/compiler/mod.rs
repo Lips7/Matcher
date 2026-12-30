@@ -96,6 +96,7 @@ pub(crate) struct Group {
     pub(crate) stable_terms: bool,
     pub(crate) source_witness: bool,
     pub(crate) requires_non_ascii: bool,
+    pub(crate) prefer_byte_scan: bool,
     pub(crate) normalization_check: Option<u16>,
     plan: GroupPlan,
     dictionary: Arc<Dictionary>,

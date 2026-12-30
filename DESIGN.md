@@ -175,6 +175,15 @@ For all results, the first occurrence of a spelling has its earliest
 source range. Keep the bitmap of delivered spellings or rules across
 the retry so that matches crossing the edit can still contribute.
 
+A complete scan can benefit from independent byte lanes or a byte filter
+even when the scalar trie wins on early hits. For dictionaries whose
+initials all occupy two UTF-8 bytes, the compiler marks an existing
+byte DFA as eligible if its longest key fits the lane overlap. At the
+evidence block threshold, a dictionary-specific check can establish
+that normalization preserves every possible occurrence. In that case
+the query sends the original bytes directly to the DFA. Otherwise it
+continues with normalized scalar labels. No additional table is built.
+
 For a single transformed group of direct rules with multiple spellings,
 the compiler checks whether each rule needs a non-ASCII character.
 All supported transformations preserve the ASCII alphabet. If the

@@ -208,6 +208,28 @@ impl Group {
         Some(index)
     }
 
+    // Retain the byte filter or parallel lanes for a compact alphabet
+    // when normalization cannot introduce or remove a match.
+    // A scalar projection barrier asks the caller to retry with a view.
+    pub(in crate::query) fn scan_aligned(
+        &self,
+        index: &crate::search::Normalized,
+        text: &str,
+        visit: impl FnMut(usize, Range<usize>) -> ControlFlow<()>,
+    ) -> bool {
+        if text.len() >= crate::search::MIN_EVIDENCE_BYTES
+            && self.prefer_byte_scan
+            && self.search_pipeline(text) == Transform::NONE
+        {
+            let _ = self.index.group_hits(text, visit);
+            return true;
+        }
+        !matches!(
+            index.scan(&self.index, text, visit),
+            ControlFlow::Continue(Some(_))
+        )
+    }
+
     fn scan_literal_ids(
         &self,
         text: &str,
@@ -215,10 +237,7 @@ impl Group {
     ) {
         // The caller deduplicates rule IDs across views and retries.
         if let Some(index) = self.normalized_index(text)
-            && !matches!(
-                index.scan(&self.index, text, |id, _| visit(self.literal_hit(id))),
-                ControlFlow::Continue(Some(_))
-            )
+            && self.scan_aligned(index, text, |id, _| visit(self.literal_hit(id)))
         {
             return;
         }
