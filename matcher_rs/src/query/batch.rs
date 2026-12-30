@@ -99,6 +99,7 @@ fn aligned_tiles<'t, T>(
     for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
         let needs_row = |text: &str| {
             text.len() >= limit
+                || (group.ascii_subset() && !text.is_ascii())
                 || (group.ascii_folded && !crate::views::only_ascii_case_changes(text))
         };
         // Forward a whole tile when all rows already have source offsets.
@@ -107,6 +108,7 @@ fn aligned_tiles<'t, T>(
             continue;
         };
         let mut active = [""; TILE];
+        let mut end = first;
         active[..first].copy_from_slice(&rows[..first]);
         fallback(rows[first], &mut slots[first]);
         for i in first + 1..rows.len() {
@@ -114,9 +116,13 @@ fn aligned_tiles<'t, T>(
                 fallback(rows[i], &mut slots[i]);
             } else {
                 active[i] = rows[i];
+                end = i + 1;
             }
         }
-        scan(&active[..rows.len()], slots);
+        // An entire tile may need the original Unicode dictionary.
+        if end != 0 {
+            scan(&active[..end], &mut slots[..end]);
+        }
     }
 }
 
@@ -128,6 +134,8 @@ impl Compiled {
         let [group] = self.groups.as_slice() else {
             return None;
         };
+        // The original group remains available for every non-ASCII row.
+        let group = self.ascii_literals().unwrap_or(group);
         if group.pipeline != crate::Transform::NONE
             && !(group.pipeline == crate::Transform::NORMALIZE && group.ascii_folded)
         {
@@ -400,7 +408,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                     active,
                     &batch,
                     slots,
-                    rules.len(),
+                    group.rules.len(),
                     |row, pattern, start, end| {
                         for id in group.pattern_rules(pattern) {
                             row.push(result(rules[id.0].id(), start, end));

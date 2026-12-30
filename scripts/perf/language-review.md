@@ -438,3 +438,89 @@ all-ASCII spellings, so changing its priority cannot fix this dictionary.
 A next comparison should hold the scalar index fixed, include mixed
 documents and measure whether a second ASCII-only index can bypass
 view preparation without affecting scalar traversal.
+
+## A separate ASCII input plan
+
+The previous experiments changed the shared dictionary. Instead keep
+the original group and reuse reduced_groups to build an optional
+ASCII subset from compiled spellings. Only admit it if the existing
+case-folded index builder succeeds. The subset is a complete answer
+on ASCII, including any aliases and global rule IDs. The input group
+needs no further normalization. The extra index has a build and memory
+cost, even though the full Unicode dictionary remains unchanged.
+
+An initial whole-batch test lost interleaving as soon as one row
+contained a currency symbol. Sampling the first 64 rows recovered
+most of the English gains but made performance depend on ordering.
+On the same 512 messages per partition, English first saved 37.9%
+batch_find_all CPU, Chinese first only 13.4%. The final experiment
+checks each row independently, retaining its slot in the batch and
+skipping tiles with no eligible rows.
+
+### Reproduction
+
+Use the evidence driver from this revision for both builds. Keep
+the ordinary bilingual cases and include these synthetic selectors
+on both evidence and evidence-holdout. They combine corresponding
+Banking77 and MASSIVE rows within each partition and retain the exact
+same dictionary. They test routing and are not a production distribution.
+
+| Case suffix after bank-short- | Document layout |
+| --- | --- |
+| alternating | English then Chinese, one document per row |
+| en-first, zh-first | Same rows clustered in opposite orders |
+| mostly-ascii | Replace every eighth banking row with a Chinese command |
+| woven | Both messages in one row, swapping the leading source |
+| expanded | Same sources separated by ﬃ or ㍿ and full-width CARD |
+
+bank-medium-woven groups five woven rows per document. The two woven
+cases and expanded exercise fallback. A witness can finish before
+the expansion, so its presence does not imply a projection retry.
+
+Use a separate diagnostic build to isolate routing from code placement.
+In compiler/input.rs, inside the single transformed literal group
+branch, immediately after the NeedsNonAscii check, temporarily add
+
+```rust
+if std::env::var_os("MATCHER_DISABLE_SUBSET").is_some() {
+    return Self::Separate;
+}
+```
+
+Build the profile driver once. Compare it to a wrapper that sets
+MATCHER_DISABLE_SUBSET=1 and execs the same file with the original
+arguments. Leave the variable unset in the parent. Both processes
+build before timing. Run native_pair.py in both orders with three
+process pairs, four blocks and 4 ms per block. The wrapper hash
+identifies the control, not a second Rust binary. This diagnostic
+switch is absent from the shipped library.
+
+### Ordering check
+
+A separate run against 9471f158 used five milliseconds per block,
+both partitions, the original driver and the identical 512 rows in
+each order. CPU time changed as follows in percent. Negative means
+less time.
+
+| Input order | batch_is_match | batch_find | batch_match_ids | batch_find_all |
+| --- | ---: | ---: | ---: | ---: |
+| English first | -56.3 | -55.7 | -40.7 | -38.8 |
+| Chinese first | -55.3 | -55.6 | -38.7 | -40.6 |
+| Alternating | -55.4 | -56.1 | -39.1 | -38.6 |
+
+Each row still needs an ASCII check before admission. The scalar
+fallback may check it again. Skipping the interleaved scan of an
+empty tile does not eliminate that cost.
+
+For the bilingual holdout, Callgrind instruction changes against
+9471f158 were as follows. Subtract a one-pass run from a five-pass
+run and divide by four times the row count. All 20 signatures agreed.
+The simulated backend does not reproduce VBMI execution.
+
+| Source | is_match | find | match_ids_into | batch_find_all |
+| --- | ---: | ---: | ---: | ---: |
+| bank-short | -54.3% | -37.1% | -25.8% | -42.7% |
+| en-medium | -24.8% | -17.6% | -14.4% | -27.9% |
+| zh-short | +3.2% | +2.1% | +2.0% | +4.5% |
+| zh-medium | +2.1% | +1.5% | +0.5% | +1.4% |
+| zh-long | +0.04% | -0.02% | +0.01% | +0.01% |

@@ -1234,3 +1234,41 @@ fn short_proofs_interleave_without_sharing_counts_with_long_rows() {
     }
     check_batch_proofs(&m, &rows);
 }
+
+#[test]
+fn ascii_subset_never_hides_an_unmodified_unicode_row() {
+    let m = ["猫", "abc", "card", "bank", "fee", "money", "会社"]
+        .into_iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, w)| {
+            b.add_literal(i as u32, Transform::NORMALIZE, w)
+        })
+        .build()
+        .unwrap();
+    let mut docs = vec!["CARD bank"; 137];
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.aligned_literals(&docs).is_some());
+    }
+    check_batch_proofs(&m, &docs);
+    let saturated = format!("ABC CARD BANK FEE MONEY {}", "abc ".repeat(80));
+    // A full fallback tile must not disable later ASCII rows.
+    docs[..64].fill("猫");
+    docs[64] = &saturated;
+    docs[66] = "猫";
+    docs[136] = "㍿";
+    docs[1] = "";
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.aligned_literals(&docs).is_some());
+    }
+    check_batch_proofs(&m, &docs);
+    let witnesses = m.batch_find_any(&docs);
+    let matched = m.batch_is_match(&docs);
+    for (i, text) in docs.iter().enumerate() {
+        let ids = m.match_ids(text);
+        assert_eq!(matched[i], !ids.is_empty());
+        assert_eq!(witnesses[i].is_some(), matched[i]);
+        if let Some(id) = witnesses[i] {
+            assert!(ids.contains(&id));
+        }
+    }
+}

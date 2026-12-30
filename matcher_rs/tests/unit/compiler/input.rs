@@ -2701,3 +2701,61 @@ fn direct_position_masks_preserve_first_spans_at_capacity() {
         .unwrap();
     check_proofs(&m, &"abc".repeat(1300), &[(3, "ab"), (7, "abc")]);
 }
+
+#[test]
+fn ascii_subset_keeps_original_subscribers_and_unicode_expansions() {
+    let mut m = Matcher::builder()
+        .add_literal(8, P::NORMALIZE, "猫")
+        .add_literal(3, P::NORMALIZE, "ｃａｒｄ")
+        .add_literal(31, P::NORMALIZE, "card")
+        .add_literal(2, P::NORMALIZE, "bank")
+        .add_literal(27, P::NORMALIZE, "fee")
+        .add_literal(12, P::NORMALIZE, "money")
+        .add_literal(10, P::NORMALIZE, "会社")
+        .add_literal(7, P::NORMALIZE, "猫犬")
+        .build()
+        .unwrap();
+    let texts = [
+        "CARD",
+        "bank fee MONEY",
+        "x",
+        "猫犬",
+        "ＡＣＡＲＤ",
+        "猫BANK㍿",
+        "CARD 猫犬",
+        "",
+    ];
+    let snapshot = |m: &Matcher| texts.map(|s| checked_positions(m, s));
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.ascii_literals().is_some());
+        assert_eq!(
+            m.compiled.input_groups("card", None, true)[0].rules.len(),
+            5
+        );
+        assert_eq!(
+            m.compiled.input_groups("card猫", None, true)[0].rules.len(),
+            8
+        );
+    }
+    check_proofs(&m, "CARD", &[(3, "CARD"), (31, "CARD")]);
+    let actual = snapshot(&m);
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, snapshot(&m));
+}
+
+#[test]
+fn ascii_subset_counts_spellings_and_preserves_long_witnesses() {
+    let m = Matcher::builder()
+        .add_expression(7, P::NORMALIZE, "bank|cash|debit|fraud")
+        .add_literal(2, P::NORMALIZE, "猫")
+        .build()
+        .unwrap();
+    let long = format!("BANK{}", ".".repeat(crate::search::MIN_BLOCK_BYTES));
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.ascii_literals().is_some());
+        assert_eq!(m.compiled.input_groups(&long, None, true)[0].rules.len(), 2);
+    }
+    check_proofs(&m, &long, &[(7, "BANK")]);
+    check_proofs(&m, "CASH bank", &[(7, "CASH")]);
+    check_proofs(&m, "猫 FRAUD", &[(2, "猫"), (7, "FRAUD")]);
+}

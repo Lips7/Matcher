@@ -186,10 +186,15 @@ impl Group {
     }
 
     #[inline]
+    pub(crate) fn ascii_subset(&self) -> bool {
+        matches!(self.plan, GroupPlan::AsciiSubset)
+    }
+
     pub(crate) fn literal_only(&self) -> bool {
         matches!(
             self.plan,
-            GroupPlan::Literals(_)
+            GroupPlan::AsciiSubset
+                | GroupPlan::Literals(_)
                 | GroupPlan::SingleLiteral(_)
                 | GroupPlan::Shift(_)
                 | GroupPlan::Stream

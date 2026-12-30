@@ -156,6 +156,7 @@ pub(crate) struct Evidence {
 
 #[derive(Clone)]
 enum GroupPlan {
+    AsciiSubset,
     Stream,
     Shift(Box<crate::views::Shift>),
     Literals(Option<crate::views::RomanizedTokens>),

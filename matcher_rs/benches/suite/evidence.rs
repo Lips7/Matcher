@@ -96,6 +96,45 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
         .collect()
 }
 
+const MIXES: [&str; 6] = [
+    "woven",
+    "alternating",
+    "mostly-ascii",
+    "expanded",
+    "en-first",
+    "zh-first",
+];
+
+// Use the same partition and vocabulary for every layout. The two
+// clustered batches contain exactly the same rows as the alternating one.
+fn mix(shape: &str, en: &str, zh: &str, chunk: usize) -> Vec<String> {
+    assert_eq!(en.lines().count(), zh.lines().count());
+    let pairs = en.lines().zip(zh.lines());
+    let rows: Vec<_> = match shape {
+        "en-first" => en.lines().chain(zh.lines()).map(str::to_owned).collect(),
+        "zh-first" => zh.lines().chain(en.lines()).map(str::to_owned).collect(),
+        "alternating" => pairs
+            .flat_map(|(a, b)| [a.to_owned(), b.to_owned()])
+            .collect(),
+        _ => pairs
+            .enumerate()
+            .map(|(i, (a, b))| match shape {
+                "mostly-ascii" => if i % 8 == 7 { b } else { a }.to_owned(),
+                "expanded" if i % 2 == 0 => format!("{b} ﬃ {a}"),
+                "expanded" => format!("{a} ㍿ ＣＡＲＤ {b}"),
+                "woven" if i % 2 == 0 => format!("{b} {a}"),
+                "woven" => format!("{a} {b}"),
+                _ => unreachable!(),
+            })
+            .collect(),
+    };
+    if chunk == 1 {
+        rows
+    } else {
+        rows.chunks(chunk).map(|c| c.join(" ")).collect()
+    }
+}
+
 pub(super) fn run(runner: &Runner<'_>, suite: &str) {
     let data = corpus::Options::suite(suite == "evidence-holdout", false, Vec::new());
     // Keep every adjacent pair, including dictionaries with no hits.
@@ -210,6 +249,12 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                     )
                 }),
         )
+        .chain(
+            MIXES
+                .into_iter()
+                .filter(|shape| file == "bank" && (chunk == 1 || *shape == "woven"))
+                .map(|shape| (shape, format!("{name}-{shape}"), None)),
+        )
         .filter(|(_, case, _)| runner.selected(suite, case))
         .peekable();
         // A focused run may supply only the selected document source.
@@ -230,6 +275,16 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             grouped.iter().map(String::as_str).collect()
         };
         for (shape, case, pair) in cases {
+            let synthetic;
+            let refs;
+            let (shape, docs) = if MIXES.contains(&shape) {
+                let zh = data.read(&format!("{}/zh-short.txt", data.partition));
+                synthetic = mix(shape, &input, &zh, chunk);
+                refs = synthetic.iter().map(String::as_str).collect::<Vec<_>>();
+                ("bilingual", refs.as_slice())
+            } else {
+                (shape, docs.as_slice())
+            };
             let rules = if let Some(pair) = pair {
                 pair.iter()
                     .enumerate()
@@ -280,10 +335,10 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 kind: RuleKind::Expression,
                 rules: &rules,
             });
-            let proof = Runner::validate(&matcher, &docs, digest);
+            let proof = Runner::validate(&matcher, docs, digest);
             runner.build_row(suite, &case, ns, proof);
-            runner.serial(suite, &case, &matcher, &docs, proof);
-            runner.batch(suite, &case, &matcher, &docs, proof);
+            runner.serial(suite, &case, &matcher, docs, proof);
+            runner.batch(suite, &case, &matcher, docs, proof);
         }
     }
 }

@@ -262,6 +262,17 @@ check succeeds, ASCII input needs no scan of the dictionary. The
 proof uses the compiled alternatives, since a source spelling can
 normalize to an ASCII key.
 
+For a single normalized literal group, removing rules that require a
+non-ASCII character may leave a dictionary eligible for ASCII case
+folding. The compiler keeps that reduced index alongside the original
+one. It retains global rule numbers and resolves case in the scanner.
+No transformed view is needed once the input is known to be ASCII.
+Long witness queries keep the original group so an early answer never
+requires checking the whole document first. A batch checks each row
+before using the reduced index. Non-ASCII and long rows use the
+ordinary single-query path.
+See [mixed dictionary measurements](scripts/perf/language-review.md).
+
 The scalar walk can also finish a full query for stable spellings.
 On long scans its bitmap of completed spellings stays live across the
 switch to projection. Both scanners use the same pattern ordinals.

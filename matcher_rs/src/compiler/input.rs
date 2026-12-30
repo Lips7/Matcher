@@ -90,6 +90,7 @@ pub(super) enum InputPlan {
     Counted(Box<super::masked::DenseBlocks>),
     Filter(Box<Required>),
     NeedsNonAscii,
+    AsciiLiterals(Box<[Group]>),
 }
 
 pub(super) struct InputViews {
@@ -339,9 +340,26 @@ impl InputPlan {
             && matches!(source.plan, super::EvaluationPlan::Literals)
             && !group.single_literal_proof()
             && group.pipeline != Transform::NONE
-            && group.rules.iter().all(|id| source.requires_non_ascii(id.0))
         {
-            return Self::NeedsNonAscii;
+            if group.rules.iter().all(|id| source.requires_non_ascii(id.0)) {
+                return Self::NeedsNonAscii;
+            }
+            // Keep the original Unicode plan intact. On ASCII input a
+            // normalized spelling requiring a non-ASCII byte cannot occur.
+            if group.pipeline == Transform::NORMALIZE
+                && !group.ascii_folded
+                && group.posting_count <= MAX_TABLE_POSTINGS
+                && let Some(mut reduced) = reduced_groups(true, groups, &[], source, layout)
+                && let [ascii] = &mut *reduced.groups
+                && ascii.ascii_folded
+            {
+                // Dispatch has proved ASCII, and the index itself folds case.
+                // No view preparation or streaming normalization remains.
+                ascii.pipeline = Transform::NONE;
+                ascii.plan = GroupPlan::AsciiSubset;
+                ascii.ascii_folded = false;
+                return Self::AsciiLiterals(reduced.groups);
+            }
         }
         if groups.len() < 2 {
             return Self::Separate;
@@ -634,6 +652,14 @@ impl Compiled {
     }
 
     #[inline]
+    pub(crate) fn ascii_literals(&self) -> Option<&Group> {
+        match &self.input {
+            InputPlan::AsciiLiterals(groups) => groups.first(),
+            _ => None,
+        }
+    }
+
+    #[inline]
     pub(crate) fn input_groups(&self, text: &str, mask: Option<u16>, early: bool) -> &[Group] {
         match &self.input {
             // Witness queries can often finish before a whole-input check.
@@ -649,6 +675,12 @@ impl Compiled {
                 }
             }
             InputPlan::NeedsNonAscii if text.is_ascii() => &[],
+            // Preserve prefix early exits on long witness queries.
+            InputPlan::AsciiLiterals(groups)
+                if (!early || text.len() < crate::search::MIN_BLOCK_BYTES) && text.is_ascii() =>
+            {
+                groups
+            }
             InputPlan::Filter(filter) if !filter.possible(text) => &[],
             InputPlan::Identity(views) => {
                 // Shared views use all bits set when no source mask was computed.
