@@ -131,6 +131,11 @@ impl Compiled {
             return None;
         }
         if self.literal_queries() {
+            // The aligned plan owns every rule. Only packed dictionaries
+            // can have a competing matcher to check after a literal hit.
+            if let Some(answer) = self.short_first(text) {
+                return answer;
+            }
             let first = self.first_literal(text);
             let Some(extra) = self.competing() else {
                 return first;

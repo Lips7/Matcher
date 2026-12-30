@@ -250,7 +250,10 @@ impl Compiled {
     // A scalar requiring projection can collapse distinct spans onto
     // the same source range. Resolve those ties over the projected view.
     #[inline]
-    fn short_first(&self, text: &str) -> Option<Option<Match>> {
+    pub(in crate::query) fn short_first(&self, text: &str) -> Option<Option<Match>> {
+        if text.len() >= MIN_BLOCK_BYTES || !self.aligned_literal_plan() {
+            return None;
+        }
         self.short_answer(text, None, |row| {
             let group = row.group;
             let hit = match row.index {
@@ -299,12 +302,6 @@ impl Compiled {
                 start: hit.start,
                 end: hit.end,
             });
-        }
-        if text.len() < MIN_BLOCK_BYTES
-            && self.aligned_literal_plan()
-            && let Some(answer) = self.short_first(text)
-        {
-            return answer;
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()

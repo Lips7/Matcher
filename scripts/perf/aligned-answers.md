@@ -82,3 +82,24 @@ cost +12.0/+3.4 despite instructions falling from 1100 to 1009.
 Shared-256 cost +6.3/+6.3 and disjoint-1024 cost -7.8/-7.7.
 Test invoking the aligned plan before entering general leftmost
 evaluation, where the compiler otherwise reserves space for all views.
+
+## Dispatch leftmost queries before the general scan
+
+Only the packed matcher can have competing rules. The aligned plan
+can return directly from find, before entering first_literal. Compare
+to the same 6c76edcc baseline on the rows panel.
+
+| Input | find CPU / wall |
+| --- | ---: |
+| Chinese short | -17.1/-18.4 |
+| Banking short | -27.1/-27.6 |
+| Chinese medium | -16.1/-16.6 |
+| English medium | -26.7/-27.1 |
+| Combined | -22.4/-23.0 |
+
+Chinese medium normalized direct-256 now costs -9.9/-9.9 and shared-256
+-14.3/-20.2. Against 42abead9 all twelve holdout find checks kept their
+signatures and executed 3.0–7.0% fewer simulated instructions. Use the
+same three dictionaries on both partitions as controls for find_any,
+is_match, match_ids_into and find_all_into. English medium raw-only-or-25
+IDs cost 4.9% more CPU. The change does not modify the ID collector.
