@@ -92,3 +92,32 @@ All versions executed 3,524.1 simulated instructions per development
 document. The ID scanner had the same instruction sequence apart from
 relocations and different placement in the binaries. This does not
 establish the cause of the timing difference.
+
+### Final single and batch comparison
+
+Compare `b986e22d` and `d952d95d` with the same command, changing the
+two APIs to `{find_all_into,batch_find_all}`. Use 5 pairs of 4 blocks at
+8 ms on CPU 2 with the pinned documents, then 4 pairs of 4 blocks at
+6 ms on CPU 3 with the second mix. No builds ran during this check.
+Results are CPU cost changes for all positions. The two mixes use the
+same dictionaries, so the second banking row measures sparse English
+sentences against the banking vocabulary. Long documents dominate the
+all-length cost weighted result.
+
+| Documents | Pinned single | Pinned batch | Second single | Second batch |
+|---|---:|---:|---:|---:|
+| Banking short | −1.3% | −1.4% | −3.7% | −0.2% |
+| Banking paragraphs | −3.9% | −1.4% | −0.9% | −1.1% |
+| Chinese short | +0.5% | 0.0% | +0.7% | +2.4% |
+| Chinese paragraphs | −0.6% | −0.2% | −1.2% | −1.1% |
+| English paragraphs | −8.0% | −5.7% | −2.7% | −2.9% |
+| English long | −1.3% | −0.6% | −1.1% | +0.3% |
+| Paragraphs combined | −6.0% | −3.8% | −2.0% | −2.1% |
+| All lengths | −2.1% | −1.1% | −1.3% | −0.1% |
+
+The benefit concentrates in paragraph position queries. First-position
+queries and sparse short inputs remain less conclusive. Next measure
+work before the final candidate loop. In particular, count how often
+position scans update a fact after both its start and its end are final.
+Keep counted terms and cross-view proofs separate from threshold-one
+terms in a single ordered view.
