@@ -2930,3 +2930,43 @@ fn short_literal_retries_preserve_prior_output_and_every_alias() {
         }
     }
 }
+
+#[test]
+fn aligned_literal_rows_keep_late_unicode_and_ascii_subsets_separate() {
+    let mut builder = Matcher::builder();
+    for (i, word) in "card bank cash fee money 日历 天气 北京 商店 交易 货币 用户"
+        .split_whitespace()
+        .enumerate()
+    {
+        builder = builder.add_literal(i as u32, P::NORMALIZE, word);
+    }
+    let m = builder.build().unwrap();
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.ascii_literals().is_some());
+        assert!(m.compiled.aligned_literal_plan());
+    }
+    for len in [63, 64, 65, 103, 127, 252, 359, 384] {
+        let pad = " ".repeat(len);
+        check_proofs(&m, &format!("CARD{pad}bank"), &[(0, "CARD"), (1, "bank")]);
+        check_proofs(&m, &format!("CARD{pad}天气"), &[(0, "CARD"), (6, "天气")]);
+        check_proofs(&m, &format!("CARD{pad}㏠历"), &[(0, "CARD"), (5, "㏠历")]);
+        check_proofs(&m, &format!("{pad}ＢＡＮＫ"), &[(1, "ＢＡＮＫ")]);
+    }
+}
+
+#[test]
+fn aligned_literal_retry_spans_both_sides_of_one_expansion() {
+    let m = Matcher::builder()
+        .add_literal(0, P::NORMALIZE, "猫")
+        .add_literal(1, P::NORMALIZE, "猫")
+        .add_literal(2, P::NORMALIZE, "a1日")
+        .add_literal(3, P::NORMALIZE, "日历")
+        .build()
+        .unwrap();
+    assert!(m.compiled.aligned_literal_plan());
+    check_proofs(
+        &m,
+        "猫猫a㏠历",
+        &[(0, "猫"), (1, "猫"), (2, "a㏠"), (3, "㏠历")],
+    );
+}

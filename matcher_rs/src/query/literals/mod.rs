@@ -102,49 +102,53 @@ impl FoldedLiterals {
 
 impl Compiled {
     #[inline]
-    pub(super) fn append_short_literals<T>(
+    pub(super) fn try_short_literals(
         &self,
         text: &str,
-        output: &mut Vec<T>,
-        convert: impl Fn(Match) -> T,
+        positions: bool,
+        mut emit: impl FnMut(Match),
     ) -> bool {
-        if text.len() < crate::search::MIN_EVIDENCE_BYTES && self.aligned_literal_plan() {
-            let start = output.len();
-            if self.short_literals(text, &mut |hit| output.push(convert(hit))) {
-                return true;
-            }
-            // An expansion may require projection after earlier direct hits.
-            // Retry only this input and preserve any previously appended rows.
-            output.truncate(start);
-        }
-        false
+        text.len() < crate::search::MIN_EVIDENCE_BYTES
+            && self.aligned_literal_plan()
+            && self.short_literals(text, positions, &mut emit)
     }
 
     // With one posting per rule each spelling settles all its aliases.
     // Both contracts use the same source ranges and one set of spellings.
     #[inline(never)]
-    fn short_literals(&self, text: &str, emit: &mut dyn FnMut(Match)) -> bool {
-        // Retain the source probe where its preflight can pay for itself.
-        if text.len() >= crate::search::Impact::MIN_CHECK_BYTES
-            && self.groups[0].source_prefix().is_some()
-        {
-            return false;
-        }
-        let group = match self.input_groups(text, None, false) {
-            [] => return true,
-            [group] => group,
-            _ => return false,
+    fn short_literals(&self, text: &str, positions: bool, emit: &mut dyn FnMut(Match)) -> bool {
+        let (group, index) = if text.is_ascii() {
+            let Some(group) = self.ascii_literal_view() else {
+                return true;
+            };
+            if !group.ascii_folded && !group.ascii_subset() {
+                return false;
+            }
+            (group, None)
+        } else {
+            let group = &self.groups[0];
+            // Keep long Unicode rows on the source probe. ASCII rows
+            // may already have been ruled out without inspecting the index.
+            if text.len() >= crate::search::Impact::MIN_CHECK_BYTES
+                && group.source_prefix().is_some()
+            {
+                return false;
+            }
+            let Some(index) = group.normalized.as_deref() else {
+                return false;
+            };
+            (group, Some(index))
         };
-        let index = group.normalized_index(text);
-        if !(index.is_some() || group.ascii_subset() || (group.ascii_folded && text.is_ascii())) {
-            return false;
-        }
         let rules = self.general_rules();
         super::LITERAL_BITS.with_borrow_mut(|bits| {
             let mut remaining = group.literal_count();
             let mut seen = Seen::new(remaining, &mut bits.rules[0]);
-            let mut hit = |pattern, span: Range<usize>| {
+            let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
                 if seen.insert(pattern) {
+                    let span = match view {
+                        Some(view) => view.original(span),
+                        None => span,
+                    };
                     for id in group.pattern_rules(pattern) {
                         emit(Match {
                             id: rules[id.0].id(),
@@ -159,10 +163,29 @@ impl Compiled {
                 }
                 ControlFlow::Continue(())
             };
-            if let Some(index) = index {
-                return group.scan_aligned(index, text, hit);
+            let mut hit = |pattern, span| deliver(pattern, span, None);
+            let Some(index) = index else {
+                let _ = group.index.group_hits(text, hit);
+                return true;
+            };
+            if group.scan_aligned(index, text, &mut hit) {
+                return true;
             }
-            let _ = group.index.group_hits(text, &mut hit);
+            // Retry in the same spelling set. A crossing match can add
+            // a spelling but cannot precede its own earlier occurrence.
+            if positions {
+                super::SCRATCH.with_borrow_mut(|scratch| {
+                    let view = group.pipeline.projected_with(text, &mut scratch.projection);
+                    let _ = group.index.group_hits(&view.text, |pattern, span| {
+                        deliver(pattern, span, Some(&view))
+                    });
+                    view.recycle(&mut scratch.projection);
+                });
+            } else {
+                group.pipeline.with_literal_view(text, |view| {
+                    let _ = group.index.group_hits(view, hit);
+                });
+            }
             true
         })
     }

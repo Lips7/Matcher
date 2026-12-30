@@ -30,8 +30,9 @@ Using Seen avoids a width limit. Four distinct hits stay inline. In a
 separate experiment a generation bitmap grew to the highest spelling
 on the very first hit. That can reserve 32 KiB of thread-local capacity
 for one sparse hit in a 131072-term dictionary. Keep the sparse set.
-A projection barrier rolls the output back to the length on entry.
-It can occur even after promotion to the bitmap. In the regression
+The initial collector rolled output back to the length on entry
+at a projection barrier. A barrier can occur even after promotion
+to the bitmap. In the regression
 test, ㏠ emits 1日, completing both 词31 and 日历 across the edit.
 
 ## Reproduction
@@ -47,7 +48,7 @@ Use the instruction simulator on holdout with the default, four-term and
 control shapes, subtracting the one-pass count from five passes and
 checking the proof signatures. Concurrent builds can affect elapsed time.
 
-## Compiled selection
+## Compiled selection at 95cff184
 
 Use the input plan to eliminate impossible ASCII rows or select its
 folded subset. Stay below MIN_EVIDENCE_BYTES, the existing limit for
@@ -85,3 +86,74 @@ On zh-long, zh-sparse and en-long complete queries moved within 1.4%
 CPU. A find control on the two Chinese long inputs rose about 15%.
 This entry point never calls the short collector. Track the rebuild
 sensitivity alongside the earlier normalized-starts comparison.
+Simulation of the ten long Chinese find controls (two vocabularies
+on the same articles, five rule shapes) differed by at most 0.2%
+in instructions per document.
+
+## Classifying once and keeping previous proofs
+
+Classify the whole row before selecting a scanner. An all-ASCII row
+can resolve to no groups, an ASCII subset or a case-folded byte index.
+If those are inapplicable, retain the regular evaluator. A non-ASCII
+row can use aligned labels even if the first 64 bytes were ASCII.
+Respect the prefilter threshold for dictionaries with a source probe.
+
+An intermediate version kept the rollback. Relative to 14e77c31,
+woven messages saved 27.2% ID and 31.6% position CPU. Forcing an edit
+into every message instead cost 22.4% and 18.9% more. These diagnostics
+combine English and Chinese requests and optionally insert an expanding
+ligature or full-width text. There is no assumed frequency for edits.
+Rollback repeated both dispatch and the aligned scan.
+
+Only the first hit of a spelling is needed. A later crossing hit of
+that spelling has a later normalized end and the same normalized length.
+Its source start cannot be earlier. Keep emitted aliases and the same
+spelling set on retry. Scan the transformed bytes once to recover new
+and crossing matches. Map source ranges only when positions were asked
+for and only when accepting a new spelling.
+
+### Final classification and retry results
+
+Against 14e77c31, the 26-term holdout instruction counts for IDs and
+positions changed from 762/887 to 556/555 per Chinese message and from
+1491/1830 to 1236/1238 per English banking request. English paragraphs
+changed from 12787/11130 to 10922/10917. The Chinese paragraph control
+changed from 2764/2849 to 2807/2889. All proof signatures matched.
+
+For bilingual evidence use the same pair schedule with five milliseconds
+per block. Woven short ID/position CPU fell 22.1/28.0%, alternating
+21.8/31.3%, mostly-ASCII 17.1/29.6%. With forced expansions it changed
+-1.4/-1.7%, and the batch version changed +1.8/-2.5%. Five-row woven
+paragraphs changed -5.5/-3.0%. Replaying these paragraphs as individual
+bilingual rows on each side of the 384-byte threshold gave -5.0/-10.3%
+for the 34 eligible rows and -2.2/-3.5% for 70 longer rows.
+
+Long controls remain important. The 26-term complete Chinese article
+queries changed by at most 0.2% CPU, and English by at most 1.5%.
+Chinese find timings rose 6.6% on technical articles and 19.5% on
+sparse articles. Neither uses the new collector. Simulated find
+instructions per article changed from 1011 to 1013 and 12393 to
+12394, respectively. The timing shift is unresolved. Do not count
+the short-query result as a witness improvement.
+
+Final 160-cell panel against 14e77c31, both orders, weighted by
+baseline cost across six dictionary widths. Each entry is the percent
+change in CPU / elapsed time for one normalized-direct query.
+
+| Corpus | IDs | Positions |
+| --- | ---: | ---: |
+| zh-short | -33.6 / -33.6 | -42.8 / -43.0 |
+| bank-short | -17.5 / -17.5 | -27.1 / -27.2 |
+| zh-medium | -0.7 / -0.7 | -6.1 / -6.2 |
+| en-medium | -14.0 / -13.5 | -1.9 / -2.8 |
+
+The combined direct, compact-direct and normalized-or-2 short controls
+changed +1.1/+0.2% CPU for Chinese and -1.0/-0.6% for English (IDs
+and positions). In the separate 26-term batch panel Chinese messages
+changed -26.9/-36.8%, English banking requests -0.1/-0.1%.
+Chinese commands against English banking paragraphs changed -31.5/-38.1%
+for single rows and -26.5/-38.8% for batch after classification.
+
+Next test whether multiple postings and OR aliases can share a spelling
+proof while preserving earliest positions and avoiding per-row rule
+initialization. Keep single-posting and non-normalized controls.

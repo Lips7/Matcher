@@ -229,9 +229,12 @@ For complete ID and position results the compiler can prove that every
 rule has one spelling in one normalized view. Below the lane threshold,
 a single spelling set then suffices for both contracts. Emit all aliases
 on the first hit, using source offsets directly where the scan preserves
-alignment. If an expansion requires projection, discard only the output
-appended for this row and retry normally. Competing alternatives and
-multiple views keep their ordinary evaluation plans. See
+alignment. Classify the entire short row once so a late non-ASCII
+character cannot be hidden by an ASCII prefix. If an expansion requires
+a transformed view, reuse the spelling set across the retry. IDs only
+need the transformed bytes. Positions map the first hit of each new
+spelling back to its source range. Competing alternatives and multiple
+views keep their ordinary evaluation plans. See
 [short normalized queries](scripts/perf/short-views.md).
 
 When the initial filter does not fit, stable normalized literal groups

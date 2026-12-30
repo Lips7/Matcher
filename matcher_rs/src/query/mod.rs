@@ -110,7 +110,7 @@ impl Compiled {
         if text.is_empty() {
             return;
         }
-        if self.append_short_literals(text, output, |hit| hit.id) {
+        if self.try_short_literals(text, false, |hit| output.push(hit.id)) {
             return;
         }
         if self.literal_queries() {
@@ -156,7 +156,7 @@ impl Compiled {
         if text.is_empty() {
             return;
         }
-        if self.append_short_literals(text, output, std::convert::identity) {
+        if self.try_short_literals(text, true, |hit| output.push(hit)) {
             return;
         }
         // A single rule has at most one proof to return. Dispatch before

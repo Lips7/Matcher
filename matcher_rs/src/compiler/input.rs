@@ -651,6 +651,16 @@ impl Compiled {
         Some(&views.merged)
     }
 
+    // Only a single normalized group is eligible. The input has
+    // already been checked, so do not classify it again during selection.
+    #[inline]
+    pub(crate) fn ascii_literal_view(&self) -> Option<&Group> {
+        match &self.input {
+            InputPlan::NeedsNonAscii => None,
+            _ => self.ascii_literals().or_else(|| self.groups.first()),
+        }
+    }
+
     #[inline]
     pub(crate) fn ascii_literals(&self) -> Option<&Group> {
         match &self.input {
