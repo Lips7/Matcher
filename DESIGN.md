@@ -720,6 +720,12 @@ after delivering every required occurrence in both scopes. Counted
 vetoes, larger counts and multiple counted conditions in one rule
 can instead use the packed blocks below. See [the measurements](scripts/perf/counts.md).
 
+Stable unguarded spellings can sometimes use original offsets even
+when normalization changes byte lengths. If every edited non-ASCII
+scalar and its replacement both interrupt every spelling, retain the
+source bytes and fold ASCII case alone. See the [separator proof and
+controls](scripts/perf/separators.md).
+
 When a spelling has guarded subscribers, compile the contributions
 for all four combinations of left and right boundaries. An ASCII case
 change preserves both boundaries. With stable scalar labels, use the

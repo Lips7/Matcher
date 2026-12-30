@@ -126,14 +126,45 @@ class NativeWorkTests(unittest.TestCase):
 
 class NativeReportTests(unittest.TestCase):
     @staticmethod
-    def write_reference(path, a=8, b=12):
+    def write_reference(path, a=8, b=12, wall=(10000, 10000)):
         rows = ["cell cpu passes units_per_pass proof block slot side cpu_ns wall_ns pair"]
         for pair, order in enumerate(("0110", "1001")):
             for i, side in enumerate(order):
                 cost = (a, b)[int(side)] * (1 + pair)
                 rows.append(f"s/c/batch_find@rows,rows:8 2 {pair+1} 23 abc {pair} {i} "
-                            f"{side} {cost} 10000 {pair}")
+                            f"{side} {cost} {wall[int(side)]} {pair}")
         path.write_text("\n".join(rows).replace(" ", "\t") + "\n")
+
+    @staticmethod
+    def tag_binaries(path, base, candidate):
+        lines = path.read_text().splitlines()
+        path.write_text(lines[0] + "\tbase_sha256\tcandidate_sha256\n" +
+                        "".join(f"{r}\t{base}\t{candidate}\n" for r in lines[1:]))
+
+    def test_swapped_runs_orient_both_costs_and_weight_by_original_cpu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "ab", Path(tmp) / "ba"
+            self.write_reference(a, 8, 4)
+            self.write_reference(b, 20, 32, wall=(9, 4))
+            self.tag_binaries(a, "a", "b")
+            self.tag_binaries(b, "a", "b")
+            with self.assertRaisesRegex(ValueError, "opposite orders"):
+                native_report.swapped_runs(a, b)
+            b.write_text(b.read_text().replace("\ta\tb\n", "\tb\ta\n"))
+            samples, weights = native_report.swapped_runs(a, b)
+            self.assertEqual(next(iter(weights.values())), (23, (16, 16)))
+            cpu, wall, _, _ = native_report.cost_mix(samples, weights, replay=False)
+            self.assertAlmostEqual(cpu, math.sqrt(0.5 * 20 / 32) - 1)
+            self.assertAlmostEqual(wall, 0.5)
+
+    def test_swapped_runs_require_distinct_inputs_and_matching_contracts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "ab", Path(tmp) / "ba"
+            self.write_reference(a)
+            for old, new in (("abc", "abc"), ("abc", "xyz"), ("rows,rows", "batch,batch")):
+                b.write_text(a.read_text().replace(old, new))
+                with self.assertRaises(ValueError):
+                    native_report.swapped_runs(a, b)
 
     def test_chunk_contract_parses_only_the_api(self):
         self.assertEqual(native_report.query_contract("s/id@2/find"), ("s/id@2/find", ""))

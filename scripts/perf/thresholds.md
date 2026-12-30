@@ -230,3 +230,5 @@ to know whether it intersects an edited span. Verify nonempty
 replacements, expansions, ASCII folds, overlapping aliases and late
 vetoes. Use the mixed input above to check transfer. Keep coordinates
 for guards, remapped raw spellings and position contracts.
+
+See [the edit bitmap trial and separator proof](separators.md) for the follow-up.

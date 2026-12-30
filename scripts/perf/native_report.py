@@ -10,6 +10,7 @@ import csv
 import hashlib
 import math
 import statistics
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -29,11 +30,14 @@ def query_contract(cell, *, reference=False):
     return cell.rpartition("@")[0], size
 
 
-def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None):
+def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None,
+         baseline_side=0, binaries=None):
     blocks = defaultdict(list)
     proofs = {}
     with path.open() as f:
         for r in csv.DictReader(f, delimiter="\t"):
+            if binaries is not None:
+                binaries.add((r.get("base_sha256"), r.get("candidate_sha256")))
             cell = r["cell"]
             proof = (r["cpu"], r["units_per_pass"], r["proof"])
             if proofs.setdefault(cell, proof) != proof or int(r["units_per_pass"]) < 1:
@@ -72,7 +76,7 @@ def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None):
                 readings.append(totals)
             costs.append(math.log(totals[1] / totals[0]))
             if baselines is not None:
-                reference.append(totals[0] / (2 * int(rows[0]["passes"])))
+                reference.append(totals[baseline_side] / (2 * int(rows[0]["passes"])))
         if clocks is not None:
             # Use both visits to a side, even in a reversed block.
             a, b = (math.log(w / c) for c, w in zip(*readings))
@@ -96,7 +100,7 @@ def read(path, *, plan=None, baselines=None, clocks=None, cpu_weights=None):
         signatures = []
         for cell, signature in proofs.items():
             api, size = query_contract(cell)
-            signatures.append((api, size, signature))
+            signatures.append((cell if binaries is not None else api, size, signature))
         current = layout, sorted(signatures)
         if plan.setdefault("schedule", current) != current:
             raise ValueError("control and sample differ in CPU, schedule or workload")
@@ -223,6 +227,50 @@ def report_costs(samples, baselines):
                   f"{share:.2%}", name, sep="\t")
 
 
+def swapped_runs(forward, reverse):
+    """Compare B/A and A/B runs in the original candidate's cost direction."""
+    if forward.read_text() == reverse.read_text():
+        raise ValueError("expected distinct forward and reverse runs")
+    plan, left, right = {}, {}, {}
+    first, second = set(), set()
+    ab = read(forward, plan=plan, baselines=left, binaries=first)
+    ba = read(reverse, plan=plan, baselines=right, baseline_side=1, binaries=second)
+    if len(first) != 1 or second != {(b, a) for a, b in first}:
+        raise ValueError("expected one pair of binaries in opposite orders")
+    a, b = next(iter(first))
+    if a is None and b is None:
+        warnings.warn("legacy TSV lacks binary digests, verify swapped order manually")
+    elif not a or not b or a == b:
+        raise ValueError("expected two distinct binary digests")
+    samples, weights = {}, {}
+    for cell in ab:
+        query_contract(cell, reference=True)
+        # Reduce blocks within workers (read), then workers within each order.
+        # cost_mix averages the two central log ratios with equal order weight.
+        samples[cell] = [tuple(map(statistics.median, zip(*ab[cell]))),
+                         tuple(-statistics.median(x) for x in zip(*ba[cell]))]
+        units, (cpu, _) = left[cell]
+        weight = math.sqrt(cpu * right[cell][1][0])
+        weights[cell] = units, (weight, weight)
+    return samples, weights
+
+
+def report_swapped(forward, reverse):
+    samples, weights = swapped_runs(forward, reverse)
+    groups = defaultdict(dict)
+    print("cell", "CPU forward", "CPU reverse", "wall forward", "wall reverse", sep="\t")
+    for cell, (a, b) in sorted(samples.items()):
+        print(cell, *(f"{math.expm1(x):+.2%}" for x in (a[0], b[0], a[1], b[1])), sep="\t")
+        api = cell.rsplit("/", 1)[-1]
+        groups["(pooled)", api][cell] = samples[cell]
+        groups[cell.partition("/")[0], api][cell] = samples[cell]
+    print("suite", "API", "cells", "CPU cost/unit", "wall cost/unit", sep="\t")
+    for (suite, api), group in sorted(groups.items()):
+        cpu, wall, _, _ = cost_mix(group, weights, replay=False)
+        print(suite, api, len(group), f"{cpu:+.2%}", f"{wall:+.2%}", sep="\t")
+    report_costs(samples, weights)
+
+
 def references(control, pilot):
     """Choose which base path a fresh batch run should try to beat."""
     expected = {f"{query}@rows,rows:{size}" for query, size in map(query_contract, pilot)}
@@ -243,7 +291,11 @@ def references(control, pilot):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("samples", type=Path)
-    parser.add_argument("--control", type=Path, required=True)
+    comparison = parser.add_mutually_exclusive_group(required=True)
+    comparison.add_argument("--control", type=Path)
+    comparison.add_argument("--reverse", type=Path, metavar="BA_TSV",
+                            help="report costs using a second run with binaries swapped "
+                                 "(same modes, no A/A drift estimate)")
     parser.add_argument("--references", type=Path, metavar="NEW_DIR",
                         help="write control.txt and samples.txt for fresh measurements "
                              "against the preferred baseline path per cell")
@@ -255,6 +307,11 @@ def main():
     parser.add_argument("--clocks", action="store_true",
                         help="show wall/CPU ratios and paired clock disagreement")
     args = parser.parse_args()
+    if args.reverse:
+        if args.references or args.weights_from or args.clocks:
+            parser.error("--references, --weights-from and --clocks require --control")
+        report_swapped(args.samples, args.reverse)
+        return
     plan = {}
     aa, ab = ({}, {}) if args.clocks else (None, None)
     control = read(args.control, plan=plan, clocks=aa)

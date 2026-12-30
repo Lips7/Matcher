@@ -10,6 +10,7 @@ only. A query unit is a document. A build unit includes dropping the matcher.
 import argparse
 import csv
 import ctypes
+import hashlib
 import os
 import statistics
 import subprocess
@@ -132,6 +133,7 @@ def main():
         "cell\tCPU/unit\tCPU_MAD\tCPU_lower_blocks\twall_units/s\twall_higher_blocks"
         "\tbase_CPU_ns/unit\tcandidate_CPU_ns/unit\twall/CPU_p90"
     )
+    digests = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (args.base, args.candidate)]
     with args.out.open("x") as out:
         writer = csv.writer(out, delimiter="\t", lineterminator="\n")
         writer.writerow(
@@ -147,6 +149,8 @@ def main():
                 "cpu_ns",
                 "wall_ns",
                 "pair",
+                "base_sha256",
+                "candidate_sha256",
             ]
         )
         for cell in args.cells:
@@ -167,7 +171,7 @@ def main():
                     cpu, wall = sample[-2:]
                     work = passes * units
                     scales.append((*row[:3], cpu / work, wall / work))
-                    writer.writerow([cell, args.cpu, passes, units, proof, *row, pair])
+                    writer.writerow([cell, args.cpu, passes, units, proof, *row, pair, *digests])
             out.flush()
             costs = list(ratios(rows, 3))
             rates = [1 / ratio for ratio in ratios(rows, 4)]
