@@ -847,6 +847,8 @@ fn dense_scalar_blocks_retry_edits_and_do_not_keep_partial_results() {
     for pad in [0, 383, 4096] {
         let text = format!("{}一丁", " ".repeat(pad));
         assert_eq!(m.match_ids(&format!("{text}㍿")), [1]);
+        assert_eq!(m.find_any(&format!("{text}㍿")), Some(1));
+        assert!(!m.is_match(&format!("{text}会社㍿雪")));
         let mut ids = m.match_ids(&format!("{text}会社"));
         ids.sort_unstable();
         assert_eq!(ids, [0, 1]);
@@ -1063,6 +1065,12 @@ fn dense_counts_preserve_raw_scope_and_late_vetoes() {
         let mut ids = m.match_ids(doc);
         ids.sort_unstable();
         assert_eq!(&ids, expected, "{doc}");
+        assert_eq!(m.is_match(doc), !expected.is_empty());
+        if let Some(id) = m.find_any(doc) {
+            assert!(expected.contains(&id));
+        } else {
+            assert!(expected.is_empty());
+        }
     }
 }
 
@@ -1461,6 +1469,29 @@ fn separator_width_does_not_move_earlier_alternatives_or_repeat_prefix_counts() 
                 m.batch_find(&[text.as_str(); 8]),
                 vec![yes.then_some(hit); 8]
             );
+        }
+    }
+}
+
+#[test]
+fn dense_witness_uses_global_slots_and_discards_partial_proofs() {
+    let mut builder = Matcher::builder();
+    for i in 0..128u32 {
+        let transform = if i % 2 == 0 {
+            Transform::NONE
+        } else {
+            Transform::NORMALIZE
+        };
+        builder = builder.add_expression(700 + i, transform, format!("a{i:03}&b{i:03}~c{i:03}"));
+    }
+    let m = builder.build().unwrap();
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    for i in [0, 16, 64, 127] {
+        for pad in [0, 119, 120, 4096] {
+            let hit = format!("{}a{i:03} b{i:03}", " ".repeat(pad));
+            assert_eq!(m.find_any(&hit), Some(700 + i));
+            assert_eq!(m.find_any(&format!("{hit} c{i:03}")), None);
+            assert_eq!(m.is_match(&format!("{hit} ｃ{i:03}")), i % 2 == 0);
         }
     }
 }

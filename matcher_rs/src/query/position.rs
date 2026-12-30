@@ -243,6 +243,25 @@ impl Compiled {
                         None => ControlFlow::Continue(true),
                     };
                 }
+                // With a veto on every rule even the first witness needs
+                // the complete input. Keep a cheap independent raw mask
+                // for longer inputs where it can avoid folding entirely.
+                if !group.early_witness
+                    && (text.len() <= WITNESS_PREFIX
+                        || self.combined_index().is_none()
+                        || self.groups[0].local_masks().is_none())
+                    && let Some(dense) = self.facts.masks.as_ref().and_then(|m| m.dense.as_ref())
+                    && let Some(words) = dense.scan(group, text)
+                {
+                    return match words
+                        .into_iter()
+                        .enumerate()
+                        .find_map(|(block, word)| super::evaluate::block_rules(block, word).next())
+                    {
+                        Some(id) => ControlFlow::Break(id),
+                        None => ControlFlow::Continue(true),
+                    };
+                }
                 // In a single witness window stable scalar labels can
                 // settle both scopes without a second normalization pass.
                 if separate && (group.normalized.is_none() || text.len() >= 2 * WITNESS_PREFIX) {
