@@ -1285,3 +1285,182 @@ fn joined_ids_keep_counted_polarity_across_edited_views() {
         }
     }
 }
+
+#[test]
+fn separator_edits_preserve_the_raw_case_and_late_vetoes() {
+    for size in [33, 129] {
+        let mut builder = Matcher::builder();
+        for id in 0..size {
+            let scope = if id % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            builder = builder.add_expression(id, scope, format!("p{id:03}{{2,4}}&猫~q{id:03}"));
+        }
+        let m = builder.build().unwrap();
+        let group = m.compiled.combined_index().unwrap();
+        assert!(group.separators_inert && !group.ascii_folded);
+        assert!(
+            m.compiled
+                .facts
+                .masks
+                .as_ref()
+                .is_none_or(|b| b.dense.is_none())
+        );
+        for len in [383, 384, 4095, 4096, 8192] {
+            for (head, tail, expected) in [
+                ("猫，p000…p000，P001：P001", "", &[0, 1][..]),
+                ("猫，P000…p000，p001：P001", "", &[1]),
+                ("猫，p000…p000，P001：P001", "Q000 Q001", &[0]),
+                ("猫，p000…p000，p001：P001", "q000 Ｑ001", &[]),
+                ("猫，p000…p000，p001：Ｐ00①", "q000", &[1]),
+                ("猫，p000…p000，P001：P001", "p001p001p001", &[0]),
+                ("猫，p000…p0，00，p001：p0：01", "", &[]),
+            ] {
+                let text = format!("{head}{}{tail}", " ".repeat(len - head.len() - tail.len()));
+                let mut ids = m.match_ids(&text);
+                ids.sort_unstable();
+                assert_eq!(ids, expected, "{head} {tail} {size} {len}");
+                let mut ranges = m
+                    .find_all(&text)
+                    .iter()
+                    .map(|hit| hit.id)
+                    .collect::<Vec<_>>();
+                ranges.sort_unstable();
+                assert_eq!(ids, ranges);
+            }
+        }
+    }
+}
+
+#[test]
+fn folded_masks_skip_only_disjoint_nonempty_replacements() {
+    for count in ["", "{3,}"] {
+        let m = Matcher::builder()
+            .add_expression(1, Transform::NONE, format!("rain{count}~sun"))
+            .add_expression(2, Transform::NORMALIZE, format!("cloud{count}~dew"))
+            .build()
+            .unwrap();
+        let group = m.compiled.combined_index().unwrap();
+        assert!(group.separators_inert && group.ascii_folded);
+        let body = "rain，CLOUD：".repeat(512);
+        assert!(group.fold_preserves_spans(&body));
+        assert!(!crate::views::only_ascii_case_changes(&body));
+        if count.is_empty() {
+            assert_eq!(group.tagged_ids(&body), Some(3));
+        } else {
+            let dense = m
+                .compiled
+                .facts
+                .masks
+                .as_ref()
+                .unwrap()
+                .dense
+                .as_ref()
+                .unwrap();
+            assert!(dense.scan(group, &body).is_some());
+        }
+        for (tail, admitted, expected) in [
+            ("SUN…DEW", true, &[1][..]),
+            ("sun…dew", true, &[]),
+            ("ＳＵＮ…ｄｅｗ", false, &[1]),
+            ("ß", false, &[1, 2]),
+            ("①", false, &[1, 2]),
+            ("Σ", false, &[1, 2]),
+            ("ﬃ", false, &[1, 2]),
+            ("𝕒", false, &[1, 2]),
+        ] {
+            let text = format!("{body}{tail}");
+            assert_eq!(group.fold_preserves_spans(&text), admitted);
+            let mut ids = m.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{count} {tail}");
+        }
+    }
+}
+
+#[test]
+fn separator_proof_rejects_guards_remapping_and_matching_punctuation() {
+    for (raw, folded) in [
+        ("rain~sun", "cloud~d,ew"),
+        ("rain~sun", r"\bcloud~dew"),
+        ("Rain~sun", "cloud~dew"),
+    ] {
+        let m = Matcher::builder()
+            .add_expression(1, Transform::NONE, raw)
+            .add_expression(2, Transform::NORMALIZE, folded)
+            .build()
+            .unwrap();
+        let group = m
+            .compiled
+            .combined_index()
+            .or_else(|| m.compiled.joint_fold())
+            .unwrap();
+        assert!(!group.separators_inert);
+        let text = format!("{}cloud d，ew", "，".repeat(1500));
+        assert_eq!(m.match_ids(&text).is_empty(), folded == "cloud~d,ew");
+    }
+}
+
+#[test]
+fn separator_width_does_not_move_earlier_alternatives_or_repeat_prefix_counts() {
+    for folded in [true, false] {
+        let mut builder = Matcher::builder()
+            .add_expression(1, Transform::NONE, "x|abxxxz{2,}~stop")
+            .add_expression(2, Transform::NORMALIZE, "x{3,}");
+        if folded {
+            builder = builder.add_expression(3, Transform::NONE, "dew~rain");
+        }
+        let m = builder.build().unwrap();
+        let group = m
+            .compiled
+            .combined_index()
+            .or_else(|| m.compiled.joint_fold())
+            .unwrap();
+        assert_eq!(group.ascii_folded, folded);
+        assert!(group.separators_inert);
+        let first = crate::Match {
+            id: 1,
+            start: 480,
+            end: 486,
+        };
+        let second = crate::Match {
+            id: 2,
+            start: 482,
+            end: 485,
+        };
+        for pad in [400, 4400] {
+            let text = format!("{}abxxxz{}", "，…".repeat(80), ".".repeat(pad));
+            assert_eq!(m.find(&text), Some(first));
+            let mut hits = m.find_all(&text);
+            hits.sort_by_key(|h| h.id);
+            assert_eq!(hits, [first, second]);
+            let veto = format!("{text}stop");
+            assert_eq!(m.find(&veto), Some(second));
+            assert_eq!(m.find_all(&veto), [second]);
+        }
+        // The first two hits precede a width-changing edit. Replaying
+        // overlap must not count a third occurrence on the negative row.
+        for (suffix, yes) in [("Ｘ", true), ("Ｙ", false)] {
+            let text = format!(
+                "{}，{}xx{suffix}{}stop",
+                ".".repeat(500),
+                ".".repeat(371),
+                ".".repeat(600)
+            );
+            let hit = crate::Match {
+                id: 2,
+                start: 874,
+                end: 879,
+            };
+            assert_eq!(m.is_match(&text), yes);
+            assert_eq!(m.find_any(&text), yes.then_some(2));
+            assert_eq!(m.find(&text), yes.then_some(hit));
+            assert_eq!(
+                m.batch_find(&[text.as_str(); 8]),
+                vec![yes.then_some(hit); 8]
+            );
+        }
+    }
+}

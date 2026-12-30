@@ -225,6 +225,20 @@ impl Group {
                 !word.bytes().any(|b| b.is_ascii())
                     && !crate::views::may_change(word, Transform::NORMALIZE.bits())
             });
+        // A stable key cannot contain an edited source scalar. If its
+        // ASCII bytes are all letters or digits, a nonempty replacement
+        // consisting only of ASCII separators cannot participate either.
+        // ASCII case still needs folding and a guard could see a new edge.
+        let separators_inert = scoped
+            && !remap
+            && unguarded
+            && !normalization_barriers
+            && NORMALIZE_ASCII_FOLD_SAFE
+            && literals.iter().all(|word| {
+                word.bytes()
+                    .all(|b| !b.is_ascii() || b.is_ascii_alphanumeric())
+                    && !crate::views::may_change(word, Transform::NORMALIZE.bits())
+            });
         drop(by_literal);
         drop(segments);
         // The identity plan may have the same expression dictionary as
@@ -472,6 +486,7 @@ impl Group {
                         .iter()
                         .all(|id| source.requires_non_ascii(id.0)),
                 normalization_check: normalization_barriers.then(|| pipeline.non_ascii_changes()),
+                separators_inert,
                 emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
                 plan,
                 dictionary,

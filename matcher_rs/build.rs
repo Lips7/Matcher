@@ -148,6 +148,12 @@ fn main() {
                 edges[ch as usize] = word(ch) | (word(left) << 1) | (word(right) << 2);
                 if !ch.is_ascii() {
                     *mask |= flags::NON_ASCII_NORMALIZE_KEY;
+                    if value
+                        .bytes()
+                        .any(|b| !b.is_ascii() || b.is_ascii_alphanumeric())
+                    {
+                        *mask |= flags::NON_SEPARATOR_FOLD;
+                    }
                 }
                 if !value.is_ascii() {
                     *mask |= flags::NON_ASCII_FOLD;

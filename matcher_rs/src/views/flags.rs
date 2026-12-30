@@ -68,7 +68,11 @@ pub struct Transform(pub(crate) u16);
 pub(crate) const NON_ASCII_FOLD: u16 = 1 << 15;
 // Track the input independently. A non-ASCII key can expand into ASCII.
 pub(crate) const NON_ASCII_NORMALIZE_KEY: u16 = 1 << 14;
-const _: () = assert!(Transform::MASK & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY) == 0);
+// Non-ASCII keys that can supply a non-ASCII byte or an ASCII
+// letter or digit. The other nonempty replacements are separators.
+pub(crate) const NON_SEPARATOR_FOLD: u16 = 1 << 13;
+const _: () =
+    assert!(Transform::MASK & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY | NON_SEPARATOR_FOLD) == 0);
 
 // Declaration order defines execution. Explicit bit numbers are the wire format.
 // An optional mapping after => replaces the ordinary one when EMOJI is enabled.

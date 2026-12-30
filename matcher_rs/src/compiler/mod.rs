@@ -102,6 +102,7 @@ pub(crate) struct Group {
     pub(crate) requires_non_ascii: bool,
     pub(crate) prefer_byte_scan: bool,
     pub(crate) normalization_check: Option<u16>,
+    pub(crate) separators_inert: bool,
     plan: GroupPlan,
     dictionary: Arc<Dictionary>,
 }

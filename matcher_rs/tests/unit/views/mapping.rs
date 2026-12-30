@@ -277,6 +277,13 @@ fn generated_mask_matches_every_mapping() {
                     !ch.is_ascii() && expected.is_some()
                 );
                 assert_eq!(
+                    mask & crate::views::NON_SEPARATOR_FOLD != 0,
+                    !ch.is_ascii()
+                        && expected.is_some_and(|value| {
+                            !value.is_ascii() || value.bytes().any(|b| b.is_ascii_alphanumeric())
+                        })
+                );
+                assert_eq!(
                     mask & crate::views::NON_ASCII_FOLD != 0,
                     expected.is_some_and(|value| !value.is_ascii())
                 );
@@ -427,6 +434,7 @@ fn prefix_fallback_preserves_edits_and_offsets() {
 fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
     use crate::views::flags::NON_ASCII_NORMALIZE_KEY;
     let masks = [
+        crate::views::NON_SEPARATOR_FOLD,
         NON_ASCII_NORMALIZE_KEY,
         Transform::VARIANT.bits(),
         Transform::ROMANIZE.bits(),
@@ -436,8 +444,19 @@ fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
     ];
     for pad in [0, 8, 24, 56, 120, 128, 248] {
         for lane in 0..8 {
-            for key in ["ß", "ﬃ", "𝕒", "字", "💡", "ααaß", "中💡xＡ", "éß", "A-"]
-            {
+            for key in [
+                "ß",
+                "ﬃ",
+                "𝕒",
+                "字",
+                "💡",
+                "ααaß",
+                "中💡xＡ",
+                "，：？",
+                "。①",
+                "éß",
+                "A-",
+            ] {
                 for tail in [0, 1, 8, 72] {
                     let input = format!("{}{key}{}", "a".repeat(pad + lane), "b".repeat(tail));
                     for bits in masks {

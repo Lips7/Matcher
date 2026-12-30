@@ -55,7 +55,7 @@ impl Transform {
 
 mod ascii;
 mod mapping;
-pub(crate) use flags::NON_ASCII_FOLD;
+pub(crate) use flags::{NON_ASCII_FOLD, NON_SEPARATOR_FOLD};
 pub(crate) use mapping::shift::Shift;
 pub(crate) use mapping::{
     ASCII_STAGES, NORMALIZE_NONEMPTY, RomanizedToken, RomanizedTokens,

@@ -257,7 +257,7 @@ impl Compiled {
                 && (group.raw_words.is_empty() || text.len() <= WITNESS_PREFIX)
             {
                 self.source_witness(group, text, scratch)?;
-                if crate::views::only_ascii_case_changes(text) {
+                if group.fold_preserves_spans(text) {
                     return ControlFlow::Continue(true);
                 }
                 // An edit may have supplied a missing term or a veto. Start
@@ -282,7 +282,7 @@ impl Compiled {
                 && (!matches!(goal, Goal::First)
                     || self.facts.pending.is_empty()
                     || (group.uncounted && group.raw_words.is_empty()));
-            if aligned && crate::views::only_ascii_case_changes(text) {
+            if aligned && group.fold_preserves_spans(text) {
                 scratch.positions.clear();
                 let _ = group.independent_evidence(
                     text,
@@ -330,7 +330,7 @@ impl Compiled {
                 && group.ascii_folded
                 && group.uncounted
                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
-                && crate::views::only_ascii_case_changes(text)
+                && group.fold_preserves_spans(text)
             {
                 group.independent_evidence(
                     text,
@@ -604,7 +604,19 @@ impl Compiled {
             };
             // The folded DFA maps ASCII case in its byte classes. This
             // preserves all boundaries and offsets when no other edit is needed.
-            let view = if group.ascii_folded {
+            let view = if group.separators_inert
+                && input.len() >= crate::search::MIN_EVIDENCE_BYTES
+                && !input.is_ascii()
+                && !crate::views::may_change(input, crate::views::NON_SEPARATOR_FOLD)
+            {
+                // Both the original scalar and its replacement interrupt
+                // every key. Keeping it retains source offsets for raw hits.
+                if group.ascii_folded {
+                    Transform::NONE.projected_with(input, &mut scratch.projection)
+                } else {
+                    Projected::ascii_lowercase(input, &mut scratch.projection)
+                }
+            } else if group.ascii_folded {
                 Projected::folded(input, &mut scratch.projection)
             } else if !REMAPPED
                 && let crate::search::Index::Prefix(prefix) = &group.index

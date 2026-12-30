@@ -24,6 +24,17 @@ pub(crate) struct TaggedMasks {
 }
 
 impl super::Group {
+    // A folded index already handles the remaining ASCII case changes.
+    // Other indexes must lowercase the source before scanning it.
+    #[inline]
+    pub(crate) fn fold_preserves_spans(&self, text: &str) -> bool {
+        if self.separators_inert && text.len() >= crate::search::MIN_EVIDENCE_BYTES {
+            text.is_ascii() || !crate::views::may_change(text, crate::views::NON_SEPARATOR_FOLD)
+        } else {
+            crate::views::only_ascii_case_changes(text)
+        }
+    }
+
     pub(crate) fn tagged_ids(&self, text: &str) -> Option<u64> {
         self.tagged_proof(text, false)
     }
@@ -91,7 +102,7 @@ impl super::Group {
             return (!crate::views::may_change(text, bits))
                 .then(|| masks.prove(&self.index, text, false));
         }
-        if !crate::views::only_ascii_case_changes(text) {
+        if !self.fold_preserves_spans(text) {
             return None;
         }
         let mut proof = Proof::new(masks);
@@ -703,7 +714,7 @@ impl DenseBlocks {
         }
         let mut proof = self.initial;
         if group.ascii_folded {
-            if !crate::views::only_ascii_case_changes(text) {
+            if !group.fold_preserves_spans(text) {
                 return None;
             }
             if let Some(plan) = &self.counts {

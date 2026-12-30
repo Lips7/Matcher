@@ -153,6 +153,13 @@ impl<'a> Projected<'a> {
         }
     }
 
+    pub(crate) fn ascii_lowercase(text: &str, buffer: &mut ProjectionBuffer) -> Self {
+        Self {
+            text: Cow::Owned(buffer.text.lowercase(text)),
+            spans: Vec::new(),
+        }
+    }
+
     pub(crate) fn aligned(
         text: &'a str,
         barrier: Option<u16>,
