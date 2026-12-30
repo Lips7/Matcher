@@ -225,17 +225,27 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
-For complete ID and position results the compiler can prove that every
-rule has one spelling in one normalized view. Below the lane threshold,
-a single spelling set then suffices for both contracts. Emit all aliases
-on the first hit, using source offsets directly where the scan preserves
-alignment. Classify the entire short row once so a late non-ASCII
+For complete ID and position results in one normalized literal view,
+the compiler distinguishes rules with one spelling from rules with
+alternatives. Below the lane threshold each spelling supplies its
+first interval once. When every rule has one spelling this also
+settles every alias. Use source offsets directly on aligned scans.
+Classify the entire short row once so a late non-ASCII
 character cannot be hidden by an ASCII prefix. If an expansion requires
 a transformed view, reuse the spelling set across the retry. IDs only
 need the transformed bytes. Positions map the first hit of each new
-spelling back to its source range. Competing alternatives and multiple
-views keep their ordinary evaluation plans. See
+spelling back to its source range. See
 [short normalized queries](scripts/perf/short-views.md).
+
+With [alternatives](scripts/perf/shared-alternatives.md), complete IDs
+can stop as soon as every rule in the selected view has a witness.
+An ASCII subset can have fewer rules than the dictionary but still
+uses global rule ordinals. Complete positions compare the original
+(start, end) pair for each distinct spelling. An alternative that ends
+later may start earlier. Update the corresponding output in place
+after checking both the current row boundary and the public ID. This
+allows reuse of the row index without clearing it. Competing views and
+single-rule alternatives keep their ordinary evaluation plans.
 
 When the initial filter does not fit, stable normalized literal groups
 can instead compile a second index probing the first two scalars. For

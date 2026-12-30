@@ -19,6 +19,7 @@ pub(super) enum EvaluationPlan {
     Literals,
     IndependentLiterals,
     AlignedLiterals,
+    AlignedAlternatives,
     Direct,
     SingleVeto(Box<str>),
     JointFold(Transform),
@@ -284,12 +285,21 @@ impl Compiled {
             EvaluationPlan::Literals
                 | EvaluationPlan::IndependentLiterals
                 | EvaluationPlan::AlignedLiterals
+                | EvaluationPlan::AlignedAlternatives
         )
     }
 
     #[inline]
     pub(crate) fn aligned_literal_plan(&self) -> bool {
-        matches!(self.evaluation_plan, EvaluationPlan::AlignedLiterals)
+        matches!(
+            self.evaluation_plan,
+            EvaluationPlan::AlignedLiterals | EvaluationPlan::AlignedAlternatives
+        )
+    }
+
+    #[inline]
+    pub(crate) fn aligned_alternatives(&self) -> bool {
+        matches!(self.evaluation_plan, EvaluationPlan::AlignedAlternatives)
     }
 
     pub(crate) fn independent_literals(&self) -> bool {

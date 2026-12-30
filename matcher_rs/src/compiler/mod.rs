@@ -507,12 +507,18 @@ impl Compiled {
         } else if literal_exists
             && let [group] = groups.as_slice()
             && group.pipeline == Transform::NORMALIZE
-            && group.local_literal_ids()
+            && !group.has_companion
+            && group.literal_only()
+            && rules.len() > 1
             && (group.normalized.is_some()
                 || group.ascii_folded
                 || matches!(input, InputPlan::AsciiLiterals(_)))
         {
-            EvaluationPlan::AlignedLiterals
+            if group.single_posting_literals() {
+                EvaluationPlan::AlignedLiterals
+            } else {
+                EvaluationPlan::AlignedAlternatives
+            }
         } else {
             evaluation_plan
         };

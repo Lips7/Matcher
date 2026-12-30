@@ -2970,3 +2970,79 @@ fn aligned_literal_retry_spans_both_sides_of_one_expansion() {
         &[(0, "猫"), (1, "猫"), (2, "a㏠"), (3, "㏠历")],
     );
 }
+
+#[test]
+fn alternatives_can_improve_positions_after_every_id_is_proved() {
+    let m = Matcher::builder()
+        .add_expression(7, P::NORMALIZE, "乙丙|甲乙丙1日")
+        .add_literal(8, P::NORMALIZE, "乙丙")
+        .add_expression(9, P::NORMALIZE, "乙丙|明天")
+        .build()
+        .unwrap();
+    assert!(m.compiled.aligned_alternatives());
+    for _ in 0..2 {
+        check_proofs(&m, "甲乙丙㏠", &[(7, "甲乙丙㏠"), (8, "乙丙"), (9, "乙丙")]);
+        check_proofs(&m, "明天乙丙", &[(7, "乙丙"), (8, "乙丙"), (9, "明天")]);
+    }
+}
+
+#[test]
+fn alternatives_compare_original_intervals_and_isolate_rows() {
+    let mut b = Matcher::builder();
+    for i in 0..90 {
+        b = b.add_expression(i, P::NORMALIZE, format!("天气{i}|猫"));
+    }
+    let m = b
+        .add_expression(u32::MAX, P::NORMALIZE, "i|ffix|猫")
+        .build()
+        .unwrap();
+    assert!(m.compiled.aligned_literal_plan());
+    check_proofs(&m, "ﬃx", &[(u32::MAX, "ﬃ")]);
+    let mut ids = vec![u32::MAX];
+    let mut hits = m.find_all("猫");
+    let prior = hits.clone();
+    for text in ["FFIX", "ﬃx", "i", "i"] {
+        m.compiled.append_match_ids(text, &mut ids);
+        m.compiled.append_find_all(text, &mut hits);
+        assert_eq!(&hits[..prior.len()], prior);
+        assert_eq!(
+            hits.last().unwrap().end,
+            if text == "ﬃx" { 3 } else { text.len() }
+        );
+    }
+    assert_eq!(hits.len(), prior.len() + 4);
+    assert_eq!(ids, [u32::MAX; 5]);
+}
+
+#[test]
+fn ascii_alternatives_use_global_rule_indices() {
+    let mut b = Matcher::builder();
+    for i in 0..90 {
+        b = b.add_literal(i, P::NORMALIZE, format!("天气{i}"));
+    }
+    // The ASCII subset uses global ordinals above its own length.
+    // The next row reuses its offsets with a different delivery order.
+    for i in 102..106 {
+        b = b.add_literal(i, P::NORMALIZE, "pie");
+    }
+    let m = b
+        .add_expression(101, P::NORMALIZE, "pie|applepiex|cash|bank")
+        .build()
+        .unwrap();
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(m.compiled.ascii_literals().is_some());
+    }
+    for (text, first) in [("APPLEPIEX", "APPLEPIEX"), ("CASH PIE", "CASH")] {
+        check_proofs(
+            &m,
+            text,
+            &[
+                (101, first),
+                (102, "PIE"),
+                (103, "PIE"),
+                (104, "PIE"),
+                (105, "PIE"),
+            ],
+        );
+    }
+}

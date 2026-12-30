@@ -102,21 +102,96 @@ impl FoldedLiterals {
 
 impl Compiled {
     #[inline]
-    pub(super) fn try_short_literals(
+    pub(super) fn try_short_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
+        if text.len() >= crate::search::MIN_EVIDENCE_BYTES || !self.aligned_literal_plan() {
+            return false;
+        }
+        if !self.aligned_alternatives() {
+            return self.short_direct(text, false, &mut |hit| out.push(hit.id));
+        }
+        self.short_alternative_ids(text, out)
+    }
+
+    #[inline(never)]
+    fn short_alternative_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let [patterns, ids, ..] = &mut bits.rules;
+            // A reduced ASCII view has fewer possible witnesses but
+            // its rule ordinals still index the entire dictionary.
+            let mut seen = Seen::new(self.rule_count(), ids);
+            let start = out.len();
+            self.short_literals(text, false, patterns, |i, hit, count| {
+                if seen.insert(i) {
+                    out.push(hit.id);
+                    if out.len() - start == count {
+                        return ControlFlow::Break(());
+                    }
+                }
+                ControlFlow::Continue(())
+            })
+        })
+    }
+
+    #[inline]
+    pub(super) fn try_short_positions(&self, text: &str, out: &mut Vec<Match>) -> bool {
+        if text.len() >= crate::search::MIN_EVIDENCE_BYTES || !self.aligned_literal_plan() {
+            return false;
+        }
+        if !self.aligned_alternatives() {
+            return self.short_direct(text, true, &mut |hit| out.push(hit));
+        }
+        self.short_alternative_positions(text, out)
+    }
+
+    #[inline(never)]
+    fn short_alternative_positions(&self, text: &str, out: &mut Vec<Match>) -> bool {
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let offsets = &mut bits.rows;
+            let start = out.len();
+            self.short_literals(text, true, &mut bits.rules[0], |i, hit, _| {
+                if i >= offsets.len() {
+                    offsets.resize(i + 1, 0);
+                }
+                // Validate stale offsets against this row and public ID.
+                // Even after all IDs are known a later alternative can
+                // improve the source interval, including across a retry.
+                if let Some(old) = out[start..].get_mut(offsets[i] as usize)
+                    && old.id == hit.id
+                {
+                    if (hit.start, hit.end) < (old.start, old.end) {
+                        *old = hit;
+                    }
+                } else {
+                    offsets[i] = (out.len() - start) as u32;
+                    out.push(hit);
+                }
+                ControlFlow::Continue(())
+            })
+        })
+    }
+
+    // Both single-posting contracts share one visitor. Alternatives
+    // specialize by contract so only ID queries initialize the rule set.
+    #[inline(never)]
+    fn short_direct(&self, text: &str, positions: bool, emit: &mut dyn FnMut(Match)) -> bool {
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            self.short_literals(text, positions, &mut bits.rules[0], |_, hit, _| {
+                emit(hit);
+                ControlFlow::Continue(())
+            })
+        })
+    }
+
+    // Fuse the scan with its caller's scratch borrow. Keep the larger
+    // visitors out of the ordinary query entry points.
+    #[inline(always)]
+    fn short_literals(
         &self,
         text: &str,
         positions: bool,
-        mut emit: impl FnMut(Match),
+        patterns: &mut super::Bitmap,
+        mut emit: impl FnMut(usize, Match, usize) -> ControlFlow<()>,
     ) -> bool {
-        text.len() < crate::search::MIN_EVIDENCE_BYTES
-            && self.aligned_literal_plan()
-            && self.short_literals(text, positions, &mut emit)
-    }
-
-    // With one posting per rule each spelling settles all its aliases.
-    // Both contracts use the same source ranges and one set of spellings.
-    #[inline(never)]
-    fn short_literals(&self, text: &str, positions: bool, emit: &mut dyn FnMut(Match)) -> bool {
         let (group, index) = if text.is_ascii() {
             let Some(group) = self.ascii_literal_view() else {
                 return true;
@@ -140,54 +215,56 @@ impl Compiled {
             (group, Some(index))
         };
         let rules = self.general_rules();
-        super::LITERAL_BITS.with_borrow_mut(|bits| {
-            let mut remaining = group.literal_count();
-            let mut seen = Seen::new(remaining, &mut bits.rules[0]);
-            let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
-                if seen.insert(pattern) {
-                    let span = match view {
-                        Some(view) => view.original(span),
-                        None => span,
-                    };
-                    for id in group.pattern_rules(pattern) {
-                        emit(Match {
+        let mut remaining = group.literal_count();
+        let mut seen = Seen::new(remaining, patterns);
+        let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
+            if seen.insert(pattern) {
+                let span = match view {
+                    Some(view) => view.original(span),
+                    None => span,
+                };
+                for id in group.pattern_rules(pattern) {
+                    emit(
+                        id.0,
+                        Match {
                             id: rules[id.0].id(),
                             start: span.start,
                             end: span.end,
-                        });
-                    }
-                    remaining -= 1;
-                    if remaining == 0 {
-                        return ControlFlow::Break(());
-                    }
+                        },
+                        group.rules.len(),
+                    )?;
                 }
-                ControlFlow::Continue(())
-            };
-            let mut hit = |pattern, span| deliver(pattern, span, None);
-            let Some(index) = index else {
-                let _ = group.index.group_hits(text, hit);
-                return true;
-            };
-            if group.scan_aligned(index, text, &mut hit) {
-                return true;
+                remaining -= 1;
+                if remaining == 0 {
+                    return ControlFlow::Break(());
+                }
             }
-            // Retry in the same spelling set. A crossing match can add
-            // a spelling but cannot precede its own earlier occurrence.
-            if positions {
-                super::SCRATCH.with_borrow_mut(|scratch| {
-                    let view = group.pipeline.projected_with(text, &mut scratch.projection);
-                    let _ = group.index.group_hits(&view.text, |pattern, span| {
-                        deliver(pattern, span, Some(&view))
-                    });
-                    view.recycle(&mut scratch.projection);
+            ControlFlow::Continue(())
+        };
+        let mut hit = |pattern, span| deliver(pattern, span, None);
+        let Some(index) = index else {
+            let _ = group.index.group_hits(text, hit);
+            return true;
+        };
+        if group.scan_aligned(index, text, &mut hit) {
+            return true;
+        }
+        // Retry in the same spelling set. A crossing match can add
+        // a spelling but cannot precede its own earlier occurrence.
+        if positions {
+            super::SCRATCH.with_borrow_mut(|scratch| {
+                let view = group.pipeline.projected_with(text, &mut scratch.projection);
+                let _ = group.index.group_hits(&view.text, |pattern, span| {
+                    deliver(pattern, span, Some(&view))
                 });
-            } else {
-                group.pipeline.with_literal_view(text, |view| {
-                    let _ = group.index.group_hits(view, hit);
-                });
-            }
-            true
-        })
+                view.recycle(&mut scratch.projection);
+            });
+        } else {
+            group.pipeline.with_literal_view(text, |view| {
+                let _ = group.index.group_hits(view, hit);
+            });
+        }
+        true
     }
 
     pub(crate) fn all_literals(

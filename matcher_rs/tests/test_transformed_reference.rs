@@ -32,6 +32,8 @@ impl View {
 // code.
 fn replace(stage: Pt, ch: char) -> Option<&'static str> {
     match (stage, ch) {
+        (Pt::NORMALIZE, '㏠') => Some("1日"),
+        (Pt::NORMALIZE, 'ﬃ') => Some("ffi"),
         (Pt::NORMALIZE, 'Ａ') => Some("a"),
         (Pt::NORMALIZE, '！') => Some("!"),
         (Pt::NORMALIZE, '，') => Some(","),
@@ -740,4 +742,38 @@ fn shared_conditions_use_their_own_scope_and_polarity() {
 #[ignore = "extended differential run: 205738 cases across five query contracts"]
 fn shared_conditions_extended() {
     check_shared_scopes(7913);
+}
+
+#[test]
+fn shared_alternatives_rank_original_intervals() {
+    const CASES: &[Rule] = &[
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 2,
+            segments: &[seg(&[t("a中1日"), t("中")], 1, false)],
+        },
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 9,
+            segments: &[seg(&[t("中"), t("i"), t("ffia")], 1, false)],
+        },
+        Rule {
+            transform: Pt::NORMALIZE,
+            id: 41,
+            segments: &[seg(&[t("a"), t("日a"), t("i")], 1, false)],
+        },
+    ];
+    let mut b = Matcher::builder();
+    for rule in CASES {
+        b = b.add_expression(rule.id, rule.transform, expression(rule.segments));
+    }
+    let matcher = b.build().unwrap();
+    const PARTS: [&str; 8] = ["", "a", "Ａ", "中", "㏠", "ﬃ", "ffia", "日a"];
+    for a in PARTS {
+        for b in PARTS {
+            for c in PARTS {
+                check_text(&matcher, CASES, &format!("{a}{b}{c}"));
+            }
+        }
+    }
 }

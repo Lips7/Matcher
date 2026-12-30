@@ -110,7 +110,7 @@ impl Compiled {
         if text.is_empty() {
             return;
         }
-        if self.try_short_literals(text, false, |hit| output.push(hit.id)) {
+        if self.try_short_ids(text, output) {
             return;
         }
         if self.literal_queries() {
@@ -156,7 +156,7 @@ impl Compiled {
         if text.is_empty() {
             return;
         }
-        if self.try_short_literals(text, true, |hit| output.push(hit)) {
+        if self.try_short_positions(text, output) {
             return;
         }
         // A single rule has at most one proof to return. Dispatch before
