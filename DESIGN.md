@@ -131,6 +131,11 @@ in the corresponding text. The two scopes retain separate counters.
 
 A dictionary with independent raw and normalized expressions may keep
 one combined index for complete results alongside the original indexes.
+This also works when one scope consists entirely of direct matches.
+A full query still needs results from both scopes. Keeping the original
+indexes lets a witness stop on a direct hit. Replacing both originals
+with one index requires expressions in both scopes. Two direct scopes
+retain their literal plans. See [asymmetric scans](scripts/perf/asymmetric.md).
 With stable spellings the combined index checks raw occurrences directly.
 The witness query can still stop in the first scope. A completed raw
 scan also settles its vetoes because each rule in this pair belongs to

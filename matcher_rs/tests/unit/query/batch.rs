@@ -936,3 +936,112 @@ fn guarded_counts_recheck_neighbors_after_batch_refills() {
         check_batch_proofs(&m, &rows);
     }
 }
+
+#[test]
+fn asymmetric_views_agree_with_independent_rule_scans() {
+    let docs = [
+        "",
+        "STOP",
+        "a",
+        "A",
+        "Ａ",
+        "Ａa",
+        "Aa台",
+        "a ab",
+        "a A a deny",
+        "a a deny",
+        "aa stop",
+        "A A",
+        "abＡ",
+        "A x stop",
+        "a.b",
+        "㍿",
+        "会社",
+        "㍿会社",
+        "™",
+        "™猫™",
+        "猫Ａ猫",
+        "猫 a 猫",
+        "X x",
+        "q~w",
+        "q",
+        "bc c",
+        "ＢＣ q~w stop",
+    ];
+    let mut texts: Vec<_> = docs.iter().map(|s| s.to_string()).collect();
+    for len in [63, 384, 4096, 8192] {
+        texts.push(format!("{} a A a stop", "X".repeat(len)));
+        texts.push(format!("{} a a ㍿", " ".repeat(len)));
+    }
+    let rows: Vec<_> = texts.iter().map(String::as_str).cycle().take(137).collect();
+    for (direct, complex) in [
+        (Transform::NONE, Transform::NORMALIZE),
+        (Transform::NORMALIZE, Transform::NONE),
+    ] {
+        for conditions in [
+            ["a&b~stop", "猫~deny", "a&会社", "x~stop"],
+            [
+                r"\ba\b{2,}~deny",
+                r"\b猫\b~deny",
+                "x|xx{2,4}~stop",
+                "tm~stop",
+            ],
+        ] {
+            let mut combined = Matcher::builder()
+                .add_literal(73, direct, "q~w")
+                .add_expression(89, direct, "bc|c");
+            let mut references = vec![
+                Matcher::builder()
+                    .add_literal(73, direct, "q~w")
+                    .build()
+                    .unwrap(),
+                Matcher::builder()
+                    .add_expression(89, direct, "bc|c")
+                    .build()
+                    .unwrap(),
+            ];
+            for (i, (scope, expr)) in ["a", "x", "猫", "会社", "A", "ab", "㍿", "Ｂ"]
+                .into_iter()
+                .map(|s| (direct, s))
+                .chain(conditions.into_iter().map(|s| (complex, s)))
+                .enumerate()
+            {
+                let id = (17 * i % 13) as u32;
+                combined = combined.add_expression(id, scope, expr);
+                references.push(
+                    Matcher::builder()
+                        .add_expression(id, scope, expr)
+                        .build()
+                        .unwrap(),
+                );
+            }
+            let m = combined.build().unwrap();
+            assert_eq!(m.compiled.groups.len(), 2);
+            assert!(
+                m.compiled.combined_index().is_some(),
+                "{direct:?} {conditions:?}"
+            );
+            for text in &texts {
+                let mut expected: Vec<_> =
+                    references.iter().flat_map(|r| r.find_all(text)).collect();
+                expected.sort_by_key(|h| (h.start, h.end, h.id));
+                let mut hits = m.find_all(text);
+                hits.sort_by_key(|h| (h.start, h.end, h.id));
+                assert_eq!(hits, expected, "{direct:?} {text}");
+                assert_eq!(m.find(text), expected.first().copied(), "{direct:?} {text}");
+                let mut ids = m.match_ids(text);
+                ids.sort_unstable();
+                let mut wanted: Vec<_> = expected.iter().map(|h| h.id).collect();
+                wanted.sort_unstable();
+                assert_eq!(ids, wanted, "{direct:?} {text}");
+                assert_eq!(m.is_match(text), !ids.is_empty());
+                if let Some(id) = m.find_any(text) {
+                    assert!(ids.contains(&id));
+                } else {
+                    assert!(ids.is_empty());
+                }
+            }
+            check_batch_proofs(&m, &rows);
+        }
+    }
+}

@@ -10,6 +10,14 @@ const TECHNICAL: &str = "创建 使用 配置 更新 服务 集群 用户 网络
 const PROSE: &str = "the and he you in of on not with she who have as his this but my her that at from one has be for it";
 
 fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
+    let small = matches!(shape, "small-pair" | "reverse-pair");
+    let reverse = matches!(shape, "reverse-mostly" | "reverse-pair");
+    let disjoint = shape == "disjoint-mostly";
+    let shape = if reverse || disjoint || small {
+        "mostly"
+    } else {
+        shape
+    };
     let compact = shape == "compact-direct";
     let raw = shape.starts_with("raw-only-");
     let shape = shape.strip_prefix("raw-only-").unwrap_or(shape);
@@ -25,18 +33,19 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
         "links-65" => ("links", 65),
         "links-128" => ("links", 128),
         "links-256" => ("links", 256),
-        _ => (shape, words.len()),
+        _ => (shape, if small { 2 } else { words.len() }),
     };
     (0..size)
         .map(|i| {
             let a = words[i % words.len()];
             let turn = i / words.len();
             // Fixed rotations supply distinct partners without consulting the text.
-            let b = words[(i + 7 + turn) % words.len()];
-            let c = words[(i + 13 + turn) % words.len()];
+            // Even rotations keep each expression's terms in its own scope.
+            let b = words[(i + if disjoint { 6 } else { 7 } + turn) % words.len()];
+            let c = words[(i + if disjoint { 12 } else { 13 } + turn) % words.len()];
             let transform = if compact && i % 2 == 0 {
                 Transform::NORMALIZE | Transform::DELETE
-            } else if raw || (!normalized && i % 2 == 0) {
+            } else if raw || (!normalized && i % 2 == usize::from(reverse)) {
                 Transform::NONE
             } else {
                 Transform::NORMALIZE
@@ -127,6 +136,10 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "wide-129",
             "wide-256",
             "mostly",
+            "reverse-mostly",
+            "small-pair",
+            "reverse-pair",
+            "disjoint-mostly",
             "commands",
             "bilingual",
             "compact-direct",

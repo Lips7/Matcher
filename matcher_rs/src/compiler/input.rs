@@ -391,7 +391,8 @@ impl InputPlan {
             && raw.pipeline == Transform::NONE
             && normalized.pipeline == Transform::NORMALIZE
             && crate::views::NORMALIZE_NONEMPTY
-            && let Some((Transform::NORMALIZE, remap)) = super::plan::joint_fold(rules, parsed)
+            && let Some((Transform::NORMALIZE, remap)) =
+                super::plan::joint_fold::<true>(rules, parsed)
         {
             let combined = super::RuleInput {
                 plan: &super::EvaluationPlan::JointFold(Transform::NORMALIZE),

@@ -89,7 +89,7 @@ pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: 
     blocked == [true, true]
 }
 
-pub(super) fn joint_fold(
+pub(super) fn joint_fold<const OPTIONAL: bool>(
     rules: &[CompiledRule],
     parsed: &[Parsed<'_>],
 ) -> Option<(Transform, bool)> {
@@ -121,8 +121,15 @@ pub(super) fn joint_fold(
         }
         raw |= !crate::syntax::is_direct(terms);
     }
-    // A direct group can answer independently, often on its first hit.
-    (raw && transformed).then_some((pipeline, unstable))
+    // Replacing both indexes would lose a direct group's early exit.
+    // An optional full-scan index leaves both independent groups available.
+    // Pure literal dictionaries have their own paired scanner.
+    let eligible = if OPTIONAL {
+        raw || transformed
+    } else {
+        raw && transformed
+    };
+    eligible.then_some((pipeline, unstable))
 }
 
 impl EvaluationPlan {
@@ -137,7 +144,7 @@ impl EvaluationPlan {
             EvaluationPlan::Literals
         } else if group_count == 2
             && parsed.iter().copied().any(needs_shared_evidence)
-            && let Some((pipeline, false)) = joint_fold(rules, parsed)
+            && let Some((pipeline, false)) = joint_fold::<false>(rules, parsed)
         {
             EvaluationPlan::JointFold(pipeline)
         } else if group_count == 1 && !has_vetoes {
