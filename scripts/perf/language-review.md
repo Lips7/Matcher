@@ -322,3 +322,41 @@ density results above when considering any future crossover policy.
   rose over 90%. Similarly, `archive/matcher-ongoing-01:validation/diagnosis/diagnosis.md` records
   handoff-trial gains on Korean and Japanese alongside a 9.50% Chinese
   loss. Neither rejection depends solely on secondary languages.
+
+## Force the archived projections to compete with the current prefix index
+
+The zero admissions above leave a question open. Can either archived
+index displace today's first choice? In separate exports of f2b8dee6
+apply `72148d77:validation/probes/{8,9}.patch` individually. Keep the quads
+module in search/mod.rs, place the new Probes constructor immediately
+before PrefixIndex in compiler/plain.rs and print the word count on
+successful construction. Keep the original eligibility, collision and
+capacity checks. Build each bench with a separate target directory and
+verify admission on the final executable. Use 7feeb267 as the control
+(the change to f2b8dee6 was documentation only).
+
+Run native_pair.py on CPUs 2 and 1 in opposite binary orders. Use
+`corpus-{dev,holdout}/zh-{short-literal-128,short-literal-4096,long-literal-1024,long-literal-4096}`
+and `varied/han-literal-2048` crossed with `is_match`, `match_ids_into`
+and `find_all_into`. Use four blocks per pair, five pairs at 7 ms for
+BMI2 and four at 5 ms for portable. Invert the second CPU ratio so each
+pair of figures is forward / reversed candidate cost relative to current.
+These are native screens on a shared VM. Each cell validates its digest.
+
+BMI2 admitted all five dictionaries. All 24 corpus comparisons increased
+CPU in both orders. Development short Boolean CPU rose 34.4% / 40.7%
+at 128 keys and 77.8% / 77.7% at 4,096 keys. Even the smaller increases
+on long 1,024-key ID scans were positive in both partitions. The varied
+dictionary saved 4.7% / 2.9% on IDs and 4.3% / 5.0% on positions but
+raised Boolean CPU 6.6% / 9.4%.
+
+The portable version admitted the 128, 1,024 and 2,048-key sets. The
+4,096-key controls fell back to PrefixIndex and give no evidence for
+the projection. On development, short Boolean CPU rose 55.9% / 52.6%
+and long Boolean CPU rose 66.1% / 74.2%. The other two APIs increased
+in both partitions and orders too. Keep the existing prefix index.
+The archived gains preceded changes in its competitor. Today's decision
+holds on Chinese inputs alone, even if build cost has zero weight.
+
+See [the scalar witness follow-up](scan-delivery.md#scalar-witnesses-after-7feeb267)
+for a case where reconsidering a separate early witness plan did pay off.
