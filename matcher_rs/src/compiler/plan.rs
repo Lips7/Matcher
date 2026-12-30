@@ -18,6 +18,7 @@ pub(crate) enum ExistencePlan {
 pub(super) enum EvaluationPlan {
     Literals,
     IndependentLiterals,
+    AlignedLiterals,
     Direct,
     SingleVeto(Box<str>),
     JointFold(Transform),
@@ -280,8 +281,15 @@ impl Compiled {
     pub(crate) fn literal_queries(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::Literals | EvaluationPlan::IndependentLiterals
+            EvaluationPlan::Literals
+                | EvaluationPlan::IndependentLiterals
+                | EvaluationPlan::AlignedLiterals
         )
+    }
+
+    #[inline]
+    pub(crate) fn aligned_literal_plan(&self) -> bool {
+        matches!(self.evaluation_plan, EvaluationPlan::AlignedLiterals)
     }
 
     pub(crate) fn independent_literals(&self) -> bool {

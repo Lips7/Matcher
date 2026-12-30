@@ -504,6 +504,15 @@ impl Compiled {
             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == rules.len()
         {
             EvaluationPlan::IndependentLiterals
+        } else if literal_exists
+            && let [group] = groups.as_slice()
+            && group.pipeline == Transform::NORMALIZE
+            && group.local_literal_ids()
+            && (group.normalized.is_some()
+                || group.ascii_folded
+                || matches!(input, InputPlan::AsciiLiterals(_)))
+        {
+            EvaluationPlan::AlignedLiterals
         } else {
             evaluation_plan
         };

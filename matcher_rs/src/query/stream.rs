@@ -55,7 +55,8 @@ impl Group {
         }
         // A source scan is complete if no edit can supply a dictionary
         // character. Leave unbounded inputs to the tiled scanner.
-        if (SAMPLE..=crate::views::CACHE_BYTES).contains(&text.len())
+        if (crate::search::Impact::MIN_CHECK_BYTES..=crate::views::CACHE_BYTES)
+            .contains(&text.len())
             && let Some(prefix) = self.source_prefix()
             && let Some(impact) = &prefix.impact
         {

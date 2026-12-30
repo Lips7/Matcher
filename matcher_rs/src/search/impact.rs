@@ -9,6 +9,8 @@ pub(crate) struct Impact {
 }
 
 impl Impact {
+    pub(crate) const MIN_CHECK_BYTES: usize = 128;
+
     // The caller requires nonempty replacements, stable spellings and
     // no transformed guards. A disjoint replacement resets all words.
     pub(super) fn build(text: &str) -> Option<Box<Self>> {
@@ -107,7 +109,7 @@ impl Impact {
         if self.empty {
             return true;
         }
-        if text.len() < 128 {
+        if text.len() < Self::MIN_CHECK_BYTES {
             return false;
         }
         // The first possible key sends the entire source to projection.

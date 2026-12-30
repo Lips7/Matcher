@@ -225,6 +225,15 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
+For complete ID and position results the compiler can prove that every
+rule has one spelling in one normalized view. Below the lane threshold,
+a single spelling set then suffices for both contracts. Emit all aliases
+on the first hit, using source offsets directly where the scan preserves
+alignment. If an expansion requires projection, discard only the output
+appended for this row and retry normally. Competing alternatives and
+multiple views keep their ordinary evaluation plans. See
+[short normalized queries](scripts/perf/short-views.md).
+
 When the initial filter does not fit, stable normalized literal groups
 can instead compile a second index probing the first two scalars. For
 complete results within the projection cache, a SIMD check excludes

@@ -110,6 +110,9 @@ impl Compiled {
         if text.is_empty() {
             return;
         }
+        if self.append_short_literals(text, output, |hit| hit.id) {
+            return;
+        }
         if self.literal_queries() {
             let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
@@ -151,6 +154,9 @@ impl Compiled {
 
     pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
         if text.is_empty() {
+            return;
+        }
+        if self.append_short_literals(text, output, std::convert::identity) {
             return;
         }
         // A single rule has at most one proof to return. Dispatch before

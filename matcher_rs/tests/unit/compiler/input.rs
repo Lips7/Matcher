@@ -2874,3 +2874,59 @@ fn source_alternatives_retry_only_missing_ids_and_keep_earliest_positions() {
     expected.push((10, "搜索"));
     check_proofs(&m, &format!("日历{}搜索", "空".repeat(100)), &expected);
 }
+
+#[test]
+fn short_literal_retries_preserve_prior_output_and_every_alias() {
+    for size in [8, 64, 65, 256] {
+        let mut b = Matcher::builder()
+            .add_literal(7, P::NORMALIZE, "天气")
+            .add_literal(11, P::NORMALIZE, "天气")
+            .add_literal(17, P::NORMALIZE, "气")
+            .add_literal(23, P::NORMALIZE, "日历");
+        for id in 3..size {
+            b = b.add_literal(id + 100, P::NORMALIZE, format!("词{id}"));
+        }
+        let m = b.build().unwrap();
+        assert!(m.compiled.aligned_literal_plan());
+        let limit = crate::search::MIN_EVIDENCE_BYTES;
+        for len in [64, 127, 128, 129, limit - 1, limit, limit + 1] {
+            let pad = ".".repeat(len - "天气天气㏠历".len());
+            let text = format!("天气天气{pad}㏠历");
+            let expected = [(7, "天气"), (11, "天气"), (17, "气"), (23, "㏠历")];
+            check_proofs(&m, &text, &expected);
+            let prior = crate::Match {
+                id: 7,
+                start: 29,
+                end: 35,
+            };
+            let mut all = vec![prior];
+            let mut ids = vec![7];
+            m.compiled.append_find_all(&text, &mut all);
+            m.compiled.append_match_ids(&text, &mut ids);
+            assert_eq!(all[0], prior);
+            assert_eq!(ids[0], 7);
+            all[1..].sort_by_key(|hit| hit.id);
+            ids[1..].sort_unstable();
+            assert_eq!(&ids[1..], &[7, 11, 17, 23]);
+            assert_eq!(&all[1..], checked_positions(&m, &text));
+        }
+        // Force promotion of the spelling set before projection, then
+        // query the same words again to check scratch generation reuse.
+        let mut expected = vec![
+            (7, "天气"),
+            (11, "天气"),
+            (17, "气"),
+            (23, "㏠历"),
+            (103, "词3"),
+            (104, "词4"),
+            (105, "词5"),
+        ];
+        if size > 31 {
+            // The first digit in ㏠ → 1日 also completes 词31.
+            expected.push((131, "词3㏠"));
+        }
+        for _ in 0..2 {
+            check_proofs(&m, "词3词4词5天气词3㏠历", &expected);
+        }
+    }
+}

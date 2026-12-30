@@ -101,6 +101,72 @@ impl FoldedLiterals {
 }
 
 impl Compiled {
+    #[inline]
+    pub(super) fn append_short_literals<T>(
+        &self,
+        text: &str,
+        output: &mut Vec<T>,
+        convert: impl Fn(Match) -> T,
+    ) -> bool {
+        if text.len() < crate::search::MIN_EVIDENCE_BYTES && self.aligned_literal_plan() {
+            let start = output.len();
+            if self.short_literals(text, &mut |hit| output.push(convert(hit))) {
+                return true;
+            }
+            // An expansion may require projection after earlier direct hits.
+            // Retry only this input and preserve any previously appended rows.
+            output.truncate(start);
+        }
+        false
+    }
+
+    // With one posting per rule each spelling settles all its aliases.
+    // Both contracts use the same source ranges and one set of spellings.
+    #[inline(never)]
+    fn short_literals(&self, text: &str, emit: &mut dyn FnMut(Match)) -> bool {
+        // Retain the source probe where its preflight can pay for itself.
+        if text.len() >= crate::search::Impact::MIN_CHECK_BYTES
+            && self.groups[0].source_prefix().is_some()
+        {
+            return false;
+        }
+        let group = match self.input_groups(text, None, false) {
+            [] => return true,
+            [group] => group,
+            _ => return false,
+        };
+        let index = group.normalized_index(text);
+        if !(index.is_some() || group.ascii_subset() || (group.ascii_folded && text.is_ascii())) {
+            return false;
+        }
+        let rules = self.general_rules();
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let mut remaining = group.literal_count();
+            let mut seen = Seen::new(remaining, &mut bits.rules[0]);
+            let mut hit = |pattern, span: Range<usize>| {
+                if seen.insert(pattern) {
+                    for id in group.pattern_rules(pattern) {
+                        emit(Match {
+                            id: rules[id.0].id(),
+                            start: span.start,
+                            end: span.end,
+                        });
+                    }
+                    remaining -= 1;
+                    if remaining == 0 {
+                        return ControlFlow::Break(());
+                    }
+                }
+                ControlFlow::Continue(())
+            };
+            if let Some(index) = index {
+                return group.scan_aligned(index, text, hit);
+            }
+            let _ = group.index.group_hits(text, &mut hit);
+            true
+        })
+    }
+
     pub(crate) fn all_literals(
         &self,
         text: &str,
