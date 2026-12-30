@@ -12,7 +12,11 @@ const SAMPLE: usize = 128;
 pub(super) enum Stream<'a> {
     Pair(&'a Group, &'a Dfa, &'a Dfa),
     Single(&'a Dfa),
-    Source(&'a crate::search::InStartOrder),
+    // Only an incomplete set of IDs may still need the edit check.
+    Source(
+        &'a crate::search::InStartOrder,
+        Option<&'a crate::search::Impact>,
+    ),
     Separate,
 }
 
@@ -54,9 +58,15 @@ impl Group {
         if (SAMPLE..=crate::views::CACHE_BYTES).contains(&text.len())
             && let Some(prefix) = self.source_prefix()
             && let Some(impact) = &prefix.impact
-            && impact.clear(text)
         {
-            return Stream::Source(prefix);
+            // Several spellings can satisfy one rule. The source may
+            // settle all IDs long before the end of the document.
+            if matches!(goal, Goal::Ids) && !self.single_posting_literals() {
+                return Stream::Source(prefix, Some(impact));
+            }
+            if impact.clear(text) {
+                return Stream::Source(prefix, None);
+            }
         }
         self.stream_dfa(text, goal)
             .map_or(Stream::Separate, Stream::Single)
@@ -97,7 +107,7 @@ impl Group {
         let base = self.literal_count();
         let mut remaining = match scan {
             Stream::Pair(other, ..) => base + other.literal_count(),
-            Stream::Single(_) | Stream::Source(_) => base,
+            Stream::Single(_) | Stream::Source(..) => base,
             Stream::Separate => {
                 return self.scan_shifts(text, groups, goal, resolve, hit);
             }
@@ -135,7 +145,8 @@ impl Group {
                         visit(self, pattern, pattern, prefix, skip, len)
                     });
             }
-            Stream::Source(index) => {
+            Stream::Source(index, deferred) => {
+                debug_assert!(deferred.is_none());
                 let _ = index.visit(text, &mut |id, span| {
                     if seen.insert(id) {
                         hit(self, id, span);

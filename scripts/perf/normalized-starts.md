@@ -215,3 +215,57 @@ construction in a diagnostic build. At two and four OR rules this
 plan saved 15.7% and 26.6% paragraph ID CPU, 67.6% and 70.7% article
 ID CPU. Position savings were 23.1% and 18.4% for paragraphs and
 32.9% and 31.7% for articles. Short queries changed -1.8% to +0.4%.
+
+Cross-build normalized-direct find timings at 0bf83233 rose 8.8% to
+35.3%, even though these witnesses bypass exhaustive streams. Simulated
+holdout find and is_match changed by less than 0.2% in all four input
+groups. Toggling only dictionary construction within the same executable
+at 4, 16 and 26 terms changed find CPU by +0.4%, +0.1%, +2.0%, -0.8%
+and is_match by +0.2%, +0.1%, +2.2%, -0.2% in table order. Code layout
+remains a possible factor. Keep this timing difference visible without
+claiming a change in witness work.
+
+### When an ID query may defer the edit check
+
+For one spelling per rule, preflight first. If a normalization key could
+produce a dictionary character, skip the auxiliary search. For rules
+with alternatives the number of distinct IDs can be much smaller than
+the number of spellings. The first source hit already proves membership.
+Scan for stable spellings first and stop as soon as all IDs are present.
+Only an incomplete set needs the edit check and possibly a normalized
+retry. Reuse the same rule and fact sets across attempts. A position
+query must always preflight because an edit can move the first hit.
+
+The two-rule shape completed on raw text for 45/51 paragraphs and 16/16
+technical articles. The four-rule shape completed for 10/51 and 16/16.
+These groupings are synthetic, with natural document inputs. Compared
+with preflight, unconditional deferral saved 90.2% and 61.8% of article
+ID CPU on two and four rules but increased ordinary article ID CPU by
+8.2%. Use posting cardinality to distinguish these contracts.
+
+Compared with the common preflight diagnostic executable, selective
+deferral changed technical article ID CPU/elapsed by -90.6/-90.7%
+for two rules and -60.1/-60.7% for four. Development and holdout CPU
+changes were -75.1/-93.8% and -36.2/-70.2% respectively. Batch ID CPU
+fell 89.1% and 64.3%. At one spelling per rule, article ID CPU changed
+-0.2%. This is the incremental effect on a fixed synthetic grouping,
+not a general matcher speed ratio. The final short-query simulation
+at 26 terms took 762 ID and 887 position instructions against 745/878
+before the source index. Avoid growing the common dispatch further.
+
+Final selective version vs 688633c8, same 136-cell panel, CPU/elapsed
+percentage changes. Complete single queries mix all six widths. Witness
+and batch controls use 26 terms.
+
+| Text | IDs | Positions | Batch IDs | Batch positions |
+| --- | --- | --- | --- | --- |
+| zh-short | +1.8/+1.6 | -0.7/+0.6 | +4.2/+4.2 | +0.3/+0.3 |
+| zh-medium | -9.8/-9.4 | -18.5/-18.4 | -7.9/-8.0 | -22.6/-22.9 |
+| zh-long | -26.6/-27.4 | -29.7/-31.9 | -33.5/-33.6 | -34.2/-34.2 |
+| zh-sparse | -64.1/-64.3 | -65.2/-65.3 | -76.4/-76.4 | -76.7/-76.8 |
+
+The four find controls changed -0.5% to +1.1% CPU, is_match -0.4% to
+-0.1%. English bank-short changed +1.0%/+0.6% and en-medium +1.6%/-0.3%
+CPU for IDs/positions. These timing ranges include rebuild effects.
+The next investigation should target short-input dispatch and deduction
+of already-settled subscriptions before touching the candidate table.

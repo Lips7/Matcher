@@ -2822,3 +2822,55 @@ fn stable_literal_probes_retry_expansions_and_preserve_aliases() {
     check_proofs(&m, &text, &expected);
     check_proofs(&m, &"播放".repeat(2000), &[(0, "播放")]);
 }
+
+#[test]
+fn source_alternatives_retry_only_missing_ids_and_keep_earliest_positions() {
+    let m = Matcher::builder()
+        .add_expression(0, P::NORMALIZE, "日历|播放|明天|查询|导航|现在|一下")
+        .add_expression(1, P::NORMALIZE, "搜索|音乐|天气|附近|闹钟|打开|会议")
+        .add_expression(2, P::NORMALIZE, "日历|日历表")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(!group.single_posting_literals());
+    #[cfg(target_arch = "x86_64")]
+    assert_eq!(
+        group.source_prefix().is_some(),
+        std::is_x86_feature_detected!("avx2")
+    );
+    for n in [80, 2000] {
+        let pad = "空".repeat(n);
+        // All IDs occur literally, but an earlier edit supplies two positions.
+        check_proofs(
+            &m,
+            &format!("㏠历{pad}天气日历"),
+            &[(0, "㏠历"), (1, "天气"), (2, "㏠历")],
+        );
+        // A retry must preserve the two raw IDs without delivering them twice.
+        check_proofs(
+            &m,
+            &format!("日历{pad}搜索"),
+            &[(0, "日历"), (1, "搜索"), (2, "日历")],
+        );
+        check_proofs(&m, &format!("日历{pad}"), &[(0, "日历"), (2, "日历")]);
+    }
+
+    // A shared spelling can retire its entire subscriber list on the
+    // first pass while the last rule still needs normalization.
+    let mut b = Matcher::builder();
+    let mut expected = Vec::new();
+    for id in 0..10 {
+        b = b.add_expression(
+            id,
+            P::NORMALIZE,
+            "日历|播放|明天|查询|导航|现在|一下|日历表",
+        );
+        expected.push((id, "日历"));
+    }
+    let m = b
+        .add_expression(10, P::NORMALIZE, "搜索|音乐|天气|附近|闹钟|打开|会议")
+        .build()
+        .unwrap();
+    expected.push((10, "搜索"));
+    check_proofs(&m, &format!("日历{}搜索", "空".repeat(100)), &expected);
+}

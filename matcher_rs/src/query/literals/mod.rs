@@ -196,10 +196,21 @@ impl Compiled {
                             visit(group.literal_hit(pattern), 0)
                         });
                     }
-                    Stream::Source(prefix) => {
-                        let _ = prefix.visit(text, &mut |id, _| visit(group.literal_hit(id), 0));
+                    Stream::Source(..) | Stream::Separate => {
+                        let mut one = |hit: LiteralHit<'_>| visit(hit, 0);
+                        let complete = if let Stream::Source(prefix, deferred) = stream {
+                            prefix
+                                .visit(text, &mut |id, _| one(group.literal_hit(id)))
+                                .is_break()
+                                || deferred.is_none_or(|impact| impact.clear(text))
+                        } else {
+                            false
+                        };
+                        // The same visitor deduplicates stable source hits on retry.
+                        if !complete {
+                            group.scan_literal_ids(text, one);
+                        }
                     }
-                    Stream::Separate => group.scan_literal_ids(text, |hit| visit(hit, 0)),
                 }
             }
             if delivered == rule_count {

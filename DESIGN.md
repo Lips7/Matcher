@@ -227,9 +227,12 @@ the ordinary search.
 
 When the initial filter does not fit, stable normalized literal groups
 can instead compile a second index probing the first two scalars. For
-complete results within the projection cache, a SIMD check must first
-exclude every edit capable of supplying a dictionary character. The
-remaining edits are nonempty separators, so exact source ranges suffice.
+complete results within the projection cache, a SIMD check excludes
+edits capable of supplying a dictionary character. The remaining edits
+are nonempty separators, so exact source ranges suffice. For ID queries
+with alternatives the scanner may first deliver stable source hits. Only
+an incomplete set needs the edit check and a possible normalized retry.
+Positions require the check first because an edit may yield an earlier hit.
 The ordinary index stays in end order for projection and deletion scopes.
 See [the source probe comparison](scripts/perf/normalized-starts.md#source-probes-for-complete-results).
 
