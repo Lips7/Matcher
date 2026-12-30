@@ -839,3 +839,36 @@ fn aligned_position_delivery_keeps_unfinished_subscribers_live() {
     assert_eq!(m.find(text).unwrap().id, 4);
     check_batch_proofs(&m, &docs);
 }
+
+#[test]
+fn dense_rows_keep_suffix_counts_across_lane_refills_and_tiles() {
+    let m = [
+        "x{47}",
+        "xx{47}",
+        "x{383}",
+        "xyz&yz",
+        "yz~stop",
+        "x{48,}~stop",
+        "a&b",
+        "j|s",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |builder, (id, expr)| {
+        builder.add_expression(id as u32, Transform::NONE, expr)
+    })
+    .build()
+    .unwrap();
+    let dense = "x".repeat(383);
+    let fallback = "x".repeat(384);
+    let exact = "x".repeat(48);
+    let crossing = format!("{exact}yz");
+    let veto = format!("{}yz stop", "x".repeat(47));
+    let samples: [&str; 13] = [
+        &dense, &crossing, &dense, &veto, "", "miss", "xyz", &fallback, "j", "🦊", &crossing,
+        &exact, "x",
+    ];
+    let docs: Vec<_> = samples.into_iter().cycle().take(131).collect();
+    assert!(m.compiled.proof_rows(&docs).is_some());
+    check_batch_proofs(&m, &docs);
+}

@@ -181,7 +181,7 @@ with 4 pairs, 4 blocks and 6 ms. On the intermediate mask-only version,
 English paragraphs improved 9.4% for batch positions and 12.3% for
 batch first. Banking and Chinese short positions cost 2.5% and 2.7%
 more. Chinese short and medium batch IDs rose 8.2% and 17.5%.
-Keep the row count. An overflow policy should avoid rescanning dense
+Keep the row count. An overflow policy should shorten serial tails on dense
 rows without reducing parallelism for the rest of the tile.
 
 ### Native costs of the shared visitor
