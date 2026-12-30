@@ -621,23 +621,36 @@ impl Normalized {
         text: &str,
         mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B, Option<usize>> {
-        let (trie, labels) = self.parts(index);
-        let result = trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
-            if matches!(state, Prefix::Project) {
-                return ControlFlow::Break(Err(end));
-            }
-            while out != NONE {
-                let p = &trie.patterns[out as usize];
-                hit(out as usize, end - p.len as usize..end).map_break(Ok)?;
-                out = p.next;
-            }
-            ControlFlow::Continue(())
-        });
+        let result = self.scan_until(index, text, Err, |id, span| hit(id, span).map_break(Ok));
         match result {
             ControlFlow::Continue(()) => ControlFlow::Continue(None),
             ControlFlow::Break(Err(cut)) => ControlFlow::Continue(Some(cut)),
             ControlFlow::Break(Ok(x)) => ControlFlow::Break(x),
         }
+    }
+
+    // A caller that retries the whole view can discard the projection
+    // offset and use the same exit type as an ordinary proof.
+    #[inline]
+    pub(crate) fn scan_until<B>(
+        &self,
+        index: &super::Index,
+        text: &str,
+        project: impl Fn(usize) -> B,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        let (trie, labels) = self.parts(index);
+        trie.walk_labels::<true, _>(labels, text, |state, mut out, end| {
+            if matches!(state, Prefix::Project) {
+                return ControlFlow::Break(project(end));
+            }
+            while out != NONE {
+                let p = &trie.patterns[out as usize];
+                hit(out as usize, end - p.len as usize..end)?;
+                out = p.next;
+            }
+            ControlFlow::Continue(())
+        })
     }
 }
 

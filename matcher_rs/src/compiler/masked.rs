@@ -46,19 +46,16 @@ impl RuleMasks {
             }
             ControlFlow::Continue(())
         };
-        let found = if let Some(scalar) = normalized {
-            match scalar.scan(index, view, |id, _| visit(id)) {
-                ControlFlow::Break(bits) => return Some(bits),
-                ControlFlow::Continue(Some(_)) => return None,
-                ControlFlow::Continue(None) => ControlFlow::Continue(()),
+        if let Some(scalar) = normalized {
+            if let ControlFlow::Break(result) =
+                scalar.scan_until(index, view, |_| None, |id, _| visit(id).map_break(Some))
+            {
+                return result;
             }
-        } else {
-            index.group_ids(view, early, visit)
-        };
-        Some(match found {
-            ControlFlow::Break(proved) => proved,
-            ControlFlow::Continue(()) => masks[0] & masks[1] & masks[2] & !masks[3],
-        })
+        } else if let ControlFlow::Break(proved) = index.group_ids(view, early, visit) {
+            return Some(proved);
+        }
+        Some(masks[0] & masks[1] & masks[2] & !masks[3])
     }
 
     // All indexed words survive the transform. A complete raw scan
