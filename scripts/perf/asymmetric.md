@@ -81,3 +81,39 @@ and 102662 to 97649 in English. Long reverse-pair witnesses rose
 sources (993 to 1022 and 652 to 681). The optional plan adds dispatch
 before the independent early exit. Keep this control for subsequent
 work on witness selection. No dictionary-size or language exception.
+
+## Witness order after 4fcbdb02
+
+Compare two placements of the independent raw literal scan with
+4fcbdb02. Use the same holdout sources plus zh-sparse, and the
+reverse-mostly, reverse-pair, mostly, mixed and links shapes, is_match
+only. Include zh-sparse separately because its cost dominates totals.
+
+Scanning raw literals before attempting any joint proof saved 23–31%
+CPU on long texts in the two reverse shapes. It also made short
+reverse-mostly queries 57% more expensive. Chinese short messages
+went from 810 to 1388 simulated instructions per document. A miss
+can force two scans where a single scalar scan sufficed.
+
+The second variant takes the raw literal shortcut inside the existing
+loop over independent groups. It preserves all joint proof choices
+and does not inspect the raw text twice. The loop can skip choosing
+a transform, recycling a view and looking for pending expressions
+when this group consists of direct rules.
+
+| Source | reverse-mostly instructions | reverse-pair instructions |
+| --- | --- | --- |
+| zh-short | 810 to 808 | 788 to 785 |
+| bank-short | 1313 to 1304 | 1844 to 1736 |
+| zh-medium | 1896 to 1834 | 3384 to 3298 |
+| en-medium | 795 to 727 | 965 to 896 |
+| zh-long | 1701 to 1632 | 1022 to 956 |
+| en-long | 923 to 855 | 681 to 615 |
+| zh-sparse | 29153 to 29084 | 114125 to 114016 |
+
+Keep the second placement. In reverse-mostly, short, medium and long
+CPU / wall changed -2.6/-2.7%, -3.9/-3.7%, -6.9/-7.1%. Reverse-pair
+changed -3.2/-3.4%, -3.3/-3.4% and -7.4/-6.6%. With sparse documents
+included, the two totals came to -2.7/-2.7% and -0.2/-0.2%. The links
+and mixed controls changed -0.7/-0.7% and +0.5/+0.7%. The effect is
+small for late or absent hits. It reduces setup on early witnesses.

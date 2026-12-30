@@ -261,6 +261,13 @@ impl Compiled {
             scratch.projection.text.recycle(view);
         });
         for group in Self::active_groups(groups, text, mask) {
+            // Direct raw hits settle their rule without a view or evidence.
+            if witness && group.pipeline.is_empty() && group.literal_only() {
+                if let Some(id) = group.any_literal_rule(text) {
+                    return ControlFlow::Break(id);
+                }
+                continue;
+            }
             let pipeline = group.pipeline_for(text, mask);
             let view = match &mut shared {
                 Some(shared) => shared.apply(pipeline, &mut scratch.projection.text),
