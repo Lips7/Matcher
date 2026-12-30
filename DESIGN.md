@@ -682,6 +682,18 @@ to ordinary joined evidence. Cache complete deliveries for the first 64
 pattern ordinals in a separate word. A folded hit that fails a raw check
 does not set its bit. Larger ordinals always update the masks.
 
+A folded mask needs each scope's contribution only once. On full DFA
+blocks without a start filter, deliver an ordered window at the beginning
+and, if busy, at the end. These are actual proof updates. When each
+384-byte window supplies at least 24 outputs, deliver the middle directly
+from six parallel lanes. Otherwise buffer the remaining input in the
+ordinary way. Repeat up to one maximum spelling width minus one byte
+at each cut. The overlap can report duplicate hits because the masks
+merge by OR. The raw check still uses the absolute source span of each
+occurrence. Never use this unordered schedule for counts or ranges.
+See [the scanner measurements](scripts/perf/scan-delivery.md) for
+density changes within a document and the sparse controls.
+
 A witness can use the same proof when every rule has a veto. A separate
 exact index can still win after one scan, especially when common words
 yield many folded hits. For stable folded byte dictionaries with such an

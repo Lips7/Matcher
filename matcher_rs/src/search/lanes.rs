@@ -334,6 +334,62 @@ impl Index {
 }
 
 impl PlainBlocks<'_> {
+    // Only idempotent consumers may see the same end from two lanes.
+    // Every reported span is real, even in the overlapping prefix.
+    pub(crate) fn unordered_spans<B>(
+        &self,
+        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        if self.bytes.len() < MIN_BLOCK_BYTES {
+            return self.visit(hit);
+        }
+        // Deliver a buffered window at each end before streaming the
+        // middle. A dense header alone is weak evidence about the body.
+        let window = MIN_EVIDENCE_BYTES;
+        let mut busy = |offset| {
+            let part = Self {
+                bytes: &self.bytes[offset..offset + window],
+                offset: self.offset + offset,
+                ..*self
+            };
+            let mut count = 0;
+            part.visit(|id, span| {
+                count += 1;
+                hit(id, span)
+            })?;
+            ControlFlow::Continue(count >= window / 16)
+        };
+        // Overlap both cuts to recover crossing words. Any repeated
+        // hits here or at lane seams merge into the same mask bits.
+        let mut tail = Self {
+            bytes: &self.bytes[window - self.overlap..],
+            offset: self.offset + window - self.overlap,
+            ..*self
+        };
+        if !busy(0)? {
+            return tail.visit(hit);
+        }
+        let last = self.bytes.len() - window;
+        let stream = busy(last)?;
+        tail.bytes = &self.bytes[window - self.overlap..last + self.overlap];
+        if !stream {
+            return tail.visit(hit);
+        }
+        let dfa = tail.dfa;
+        let (stride, _) = layout::<LANES>(tail.bytes.len(), tail.overlap);
+        scan_lanes::<LANES, _, _>(dfa, tail.bytes, tail.overlap, |states, step| {
+            for (lane, &state) in states.iter().enumerate() {
+                if dfa.is_match(state) {
+                    let end = tail.offset + lane * stride + step + 1;
+                    for id in dfa.outputs(state) {
+                        hit(id, end - dfa.pattern_len(id)..end)?;
+                    }
+                }
+            }
+            ControlFlow::Continue(())
+        })
+    }
+
     pub(crate) fn visit<B>(
         &self,
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,

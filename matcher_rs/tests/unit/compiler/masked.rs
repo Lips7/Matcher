@@ -460,3 +460,78 @@ fn stable_labels_keep_scope_boundaries_and_counts_across_edits() {
         assert_eq!((both[0].start, both[0].end), (padding, padding + 9));
     }
 }
+
+#[test]
+fn joined_masks_check_late_raw_hits_and_vetoes_across_lanes() {
+    let mut b = Matcher::builder()
+        .add_expression(1, Transform::NONE, "catalog&cat~Stop")
+        .add_expression(2, Transform::NORMALIZE, "catalog&cat~deny");
+    for (i, ch) in ('a'..='z').enumerate() {
+        b = b.add_expression(
+            i as u32 + 3,
+            if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            },
+            format!("{ch}foo&{ch}bar~{ch}never"),
+        );
+    }
+    let m = b.build().unwrap();
+    let group = m
+        .compiled
+        .combined_index()
+        .or_else(|| m.compiled.joint_fold())
+        .unwrap();
+    assert!(group.ascii_folded && group.index.dfa().is_some());
+    // A busy prefix contains folded-only hits. A raw spelling
+    // straddles the probe boundary and its veto arrives much later.
+    let prefix = "CATALOG ".repeat(47);
+    let text = format!("{prefix}.....catalog{}", ".".repeat(8192));
+    assert!(group.index.plain_blocks(&text).is_some());
+    assert!(group.independent_starts(&text).is_none());
+    assert_eq!(group.tagged_ids(&text), Some(3));
+    assert_eq!(group.tagged_ids(&format!("{text} Stop")), Some(2));
+    // Only the overlap into the trailing window sees this exact
+    // occurrence. Each end probe alone proves just the folded rule.
+    let window = "CATALOG ".repeat(48);
+    let text = format!("{window}{}catalog{}", ".".repeat(4096), &window[4..]);
+    assert_eq!(group.tagged_ids(&text), Some(3));
+    // Keep the tail length fixed so each raw occurrence straddles
+    // exactly one of the five seams in the dense six-lane scan.
+    for lane in 1..6 {
+        // The longest spelling has seven bytes. The two overlap
+        // regions leave the middle scan with exactly 1,024 bytes of
+        // stride after accounting for the six-byte lane overlap.
+        let mut text = format!("{window}{}{window}", ".".repeat(6 * 1024 - 6));
+        let at = 384 + lane * 1024 - 3;
+        text.replace_range(at..at + 7, "catalog");
+        for (suffix, want) in [("STOP", 3), ("Stop", 2), ("deny", 1)] {
+            text.replace_range(text.len() - 4.., suffix);
+            assert_eq!(group.tagged_ids(&text), Some(want));
+        }
+    }
+    for len in [381, 384, 512, 8192, 16381] {
+        for lane in 1..6 {
+            let at = len * lane / 6 - 3;
+            let mut text = format!(
+                "CATALOG{}catalog{}",
+                ".".repeat(at - 7),
+                ".".repeat(len - at - 7)
+            );
+            for (suffix, want) in [(" STOP", 3), (" deny", 1), (" Stop", 0)] {
+                text.push_str(suffix);
+                assert_eq!(group.tagged_ids(&text), Some(want));
+                assert_eq!(m.is_match(&text), want != 0);
+                let mut ids = m.match_ids(&text);
+                ids.sort_unstable();
+                assert_eq!(
+                    ids,
+                    (1..=2)
+                        .filter(|i| want & (1 << (i - 1)) != 0)
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
+    }
+}

@@ -39,9 +39,16 @@ impl super::Group {
             return None;
         }
         let mut proof = Proof::new(masks);
-        let _ = self.independent_evidence(text, false, |pattern, span| {
-            proof.folded(self, plan, text, pattern, span)
-        });
+        let visit = |pattern, span| proof.folded(self, plan, text, pattern, span);
+        // Folded masks merge by OR. Only the complete scope check can
+        // retire a spelling, so overlaps and lane order are immaterial.
+        let _ = if self.independent_starts(text).is_none()
+            && let Some(blocks) = self.index.plain_blocks(text)
+        {
+            blocks.unordered_spans(visit)
+        } else {
+            self.independent_evidence(text, false, visit)
+        };
         Some(proof.proved())
     }
 
