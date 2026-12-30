@@ -43,6 +43,21 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
             })
             .collect();
     }
+    // Grow spelling count independently of the 64-rule proof width.
+    // Each block repeats the same ring as shared-or-64 with fresh words.
+    if shape == "ring64" {
+        assert_eq!(words.len() % 64, 0);
+        return (0..64)
+            .map(|i| {
+                let expr = words
+                    .chunks_exact(64)
+                    .flat_map(|block| [block[i], block[(i + 1) % 64]])
+                    .collect::<Vec<_>>()
+                    .join("|");
+                (Transform::NORMALIZE, i as u32, expr)
+            })
+            .collect();
+    }
     // Keep the vocabulary fixed while varying how soon all rule IDs
     // can be settled. Distribute alternatives without inspecting the input.
     if let Some(count) = shape.strip_prefix("or-") {
@@ -240,6 +255,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-shared-or-16",
             "normalized-shared-or-64",
             "normalized-shared-or-65",
+            "normalized-ring64-256",
+            "normalized-ring64-1024",
             "normalized-shared-or-256",
             "normalized-reversed-or-256",
             "normalized-shared-or-1024",
@@ -351,6 +368,7 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .or_else(|| shape.strip_prefix("normalized-direct-"))
                 .or_else(|| shape.strip_prefix("normalized-shared-or-"))
                 .or_else(|| shape.strip_prefix("normalized-reversed-or-"))
+                .or_else(|| shape.strip_prefix("normalized-ring64-"))
                 .or_else(|| shape.strip_prefix("normalized-links-"))
                 .or_else(|| shape.strip_prefix("raw-only-all-range-"))
             {
