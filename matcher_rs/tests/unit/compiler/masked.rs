@@ -1604,6 +1604,64 @@ fn guarded_view_checks_neighbors_after_expansion() {
 }
 
 #[test]
+fn guarded_labels_agree_with_prepared_neighbor_classes() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, r"\bσ猫\b~雨")
+        .add_expression(2, Transform::NORMALIZE, r"犬~\bσ猫\b")
+        .add_expression(3, Transform::NORMALIZE, r"\bσ猫|σ猫\b~雪")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    let masks = group.view_masks().unwrap();
+    // Σ folds to σ at the same width. ™ yields two word characters,
+    // neither in this alphabet, but still changes an adjacent edge.
+    for left in ["", "犬", "™", "，"] {
+        for right in ["", "犬", "™", "，"] {
+            for tail in ["", " 犬", " 犬 σ猫 雨 雪"] {
+                let text = format!("{left}Σ猫{right}{tail}");
+                let labels = group.normalized_index(&text).unwrap();
+                let view = Transform::NORMALIZE.apply(&text);
+                let expected = masks.scan_view(group, &view, false, None).unwrap();
+                assert_eq!(
+                    masks.scan_view(group, &text, false, Some(labels)),
+                    Some(expected),
+                    "{text}"
+                );
+                assert_eq!(m.is_match(&text), expected != 0, "{text}");
+            }
+        }
+    }
+}
+
+#[test]
+fn guarded_labels_retry_crossing_hits_and_late_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, r"\b猫\b~\b株式会社\b")
+        .add_expression(2, Transform::NORMALIZE, r"\b猫株~雪")
+        .add_expression(3, Transform::NORMALIZE, r"\b犬\b&猫")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    let masks = group.view_masks().unwrap();
+    // ㍿ supplies an entire veto or the end of a crossing positive.
+    // Only the third rule can settle a witness before the edit.
+    for (text, expected, early) in [
+        ("猫 ㍿", None, false),
+        ("猫㍿", Some(2), false),
+        ("猫 ㍿ 犬", Some(3), false),
+        ("猫 犬 ㍿", Some(3), true),
+    ] {
+        let labels = group.normalized_index(text);
+        assert!(labels.is_some());
+        assert_eq!(masks.scan_view(group, text, false, labels), None);
+        assert_eq!(masks.scan_view(group, text, true, labels).is_some(), early);
+        assert_eq!(m.find_any(text), expected);
+        assert_eq!(m.match_ids(text), expected.as_slice());
+        assert_eq!(m.find(text).map(|hit| hit.id), expected);
+    }
+}
+
+#[test]
 fn guarded_witness_cannot_return_a_provisional_lower_id() {
     for transform in [Transform::NONE, Transform::NORMALIZE] {
         let m = Matcher::builder()

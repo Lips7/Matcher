@@ -79,10 +79,12 @@ impl Compiled {
         let buffer = &mut scratch.projection.text;
         let proved = group
             .normalized_index(text)
-            .and_then(|index| masks.scan(&group.index, text, witness, Some(index)))
+            .and_then(|index| masks.scan_view(group, text, witness, Some(index)))
             .unwrap_or_else(|| {
                 let view = group.search_pipeline(text).apply_with(text, buffer);
-                let proved = masks.prove_view(group, &view, witness);
+                let proved = masks
+                    .scan_view(group, &view, witness, None)
+                    .expect("prepared view");
                 buffer.recycle(view);
                 proved
             });

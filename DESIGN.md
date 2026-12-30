@@ -219,6 +219,12 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
+Standalone normalized rule masks can check boundary guards on these
+labels. Use the normalized edges of neighboring scalars for each hit.
+A relevant projection invalidates an unfinished proof and triggers a
+fresh scan of the prepared view. See [guarded masks and threshold
+progress](scripts/perf/progress.md).
+
 Independent normalized expressions with complete target tables can
 also use these labels for positions and packed counts. Each guarded
 count checks its neighbors in the normalized alphabet. A projection

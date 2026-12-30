@@ -225,10 +225,10 @@ fn largest_occurrence_threshold_saturates_without_wrapping() {
         epoch: 1,
         value: u32::MAX - 1,
     };
-    assert!(count.increment_until(1, u32::MAX));
-    assert!(!count.increment_until(1, u32::MAX));
+    assert_eq!(count.increment_until(1, u32::MAX), super::Progress::Reached);
+    assert_eq!(count.increment_until(1, u32::MAX), super::Progress::Settled);
     assert!(count.reached(1, u32::MAX));
-    assert!(!count.increment_until(2, u32::MAX));
+    assert_eq!(count.increment_until(2, u32::MAX), super::Progress::Pending);
     assert!(!count.reached(2, u32::MAX));
 }
 

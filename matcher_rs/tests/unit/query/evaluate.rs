@@ -679,3 +679,18 @@ fn retiring_a_spelling_preserves_other_starts_and_edge_classes() {
         assert_eq!(spans, expected);
     }
 }
+
+#[test]
+fn a_settled_alternative_cannot_complete_a_later_condition() {
+    let c = Compiled::build(vec![rule(1, Transform::NONE, "a|b{2,}&z")]).unwrap();
+    assert!(c.direct_proofs());
+    for n in [6, 512, 8192] {
+        let text = format!("aab{}z", ".".repeat(n));
+        let hit = c.find(&text).unwrap();
+        assert_eq!((hit.start, hit.end), (0, text.len()));
+        let mut hits = Vec::new();
+        c.all_positions(&text, &mut Scratch::new(), &mut hits);
+        assert_eq!(hits, [hit]);
+        assert!(c.find(&text[..text.len() - 1]).is_none());
+    }
+}

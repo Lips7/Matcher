@@ -5,7 +5,7 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::{Scratch, stream::Goal};
+use super::{Scratch, scratch::Progress, stream::Goal};
 use crate::{
     Match,
     compiler::{Compiled, Evidence, Group, PositionCheck, Scope},
@@ -479,8 +479,8 @@ impl Compiled {
                     return ControlFlow::Continue(());
                 }
                 if POS {
-                    let crossed = scratch.record_position(target, &span);
-                    if target.threshold == 1 || crossed {
+                    let progress = scratch.record_position(target, &span);
+                    if progress != Progress::Pending {
                         pending -= 1;
                     }
                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
@@ -570,15 +570,10 @@ impl Compiled {
                     continue;
                 }
                 if positions {
-                    let crossed = scratch.record_position(target, &span);
-                    complete = complete
-                        && (target.threshold == 1
-                            || crossed
-                            || scratch.position_settled(target.fact));
-                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
-                    scratch.ids.joined(self, target.fact, goal, witness)?;
-                } else if complete {
-                    complete = scratch.count_settled(target);
+                    let progress = scratch.record_position(target, &span);
+                    complete &= progress != Progress::Pending;
+                } else {
+                    complete &= scratch.joined_id(self, target, goal, witness)?;
                 }
             }
             if complete {
@@ -763,23 +758,20 @@ impl Compiled {
                         // Only a new crossing updates the frontier. A previous
                         // crossing still permits this spelling to retire.
                         if positions {
-                            let crossed = scratch.record_position(
+                            let progress = scratch.record_position(
                                 target,
                                 &(source.start + source_base..source.end + source_base),
                             );
                             if let Some(watch) = &mut watch {
-                                watch.observe(target.fact, source.start, crossed);
+                                watch.observe(
+                                    target.fact,
+                                    source.start,
+                                    progress == Progress::Reached,
+                                );
                             }
-                            complete = complete
-                                && (target.threshold == 1
-                                    || crossed
-                                    || scratch.position_settled(target.fact));
-                        } else if target.threshold == 1
-                            || scratch.count(target.fact, target.threshold)
-                        {
-                            scratch.ids.joined(self, target.fact, goal, witness)?;
-                        } else if complete {
-                            complete = scratch.count_settled(target);
+                            complete &= progress != Progress::Pending;
+                        } else {
+                            complete &= scratch.joined_id(self, target, goal, witness)?;
                         }
                     }
                     if complete {
@@ -1408,11 +1400,11 @@ impl Scratch {
                     return ControlFlow::Break(None);
                 }
                 let source = source.get_or_insert_with(|| original(span.clone()));
-                let crossed = self.record_position(segment, source);
-                if segment.threshold == 1 || crossed || self.position_settled(segment.fact) {
+                let progress = self.record_position(segment, source);
+                if progress != Progress::Pending {
                     pending -= 1;
                 }
-                if direct && crossed {
+                if direct && progress == Progress::Reached {
                     remaining -= 1;
                     if remaining == 0 {
                         stop_at = span.end.saturating_add(group.index.max_pattern_len());
@@ -1427,28 +1419,39 @@ impl Scratch {
         }
     }
 
-    // Subscribers can cross different thresholds on separate hits.
-    // A prior crossing still settles this spelling. Other alternatives
-    // remain active and can improve the first source interval.
-    fn count_settled(&self, target: &Evidence) -> bool {
-        self.segments[target.fact].reached(self.view_epoch, target.threshold)
+    // A completed count permits retirement. Deliver the fact only once
+    // at its threshold. Presence-only facts already merge idempotently.
+    #[inline]
+    fn joined_id(
+        &mut self,
+        compiled: &Compiled,
+        target: &Evidence,
+        goal: Goal,
+        witness: bool,
+    ) -> ControlFlow<usize, bool> {
+        if target.threshold != 1 {
+            match self.record_count(target.fact, target.threshold) {
+                Progress::Pending => return ControlFlow::Continue(false),
+                Progress::Settled => return ControlFlow::Continue(true),
+                Progress::Reached => {}
+            }
+        }
+        self.ids.joined(compiled, target.fact, goal, witness)?;
+        ControlFlow::Continue(true)
     }
 
-    fn position_settled(&self, fact: usize) -> bool {
-        self.positions
-            .get(fact)
-            .and_then(SegmentPosition::required_end)
-            .is_some()
-    }
-
-    pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {
+    fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> Progress {
         // At threshold one each occurrence is a complete
         // interval. Counts above one cannot span views.
         if segment.threshold == 1 {
             let bound = self.ranges.entry_or_default(segment.fact);
             let first = bound.end == usize::MAX;
             bound.add((source.start, source.end), source.end);
-            first
+            if first {
+                Progress::Reached
+            } else {
+                Progress::Settled
+            }
         } else {
             self.positions
                 .entry_or_default(segment.fact)
@@ -1518,19 +1521,16 @@ pub(super) struct SegmentPosition {
 }
 
 impl SegmentPosition {
-    pub(super) fn record(&mut self, interval: (usize, usize), threshold: u32) -> bool {
+    pub(super) fn record(&mut self, interval: (usize, usize), threshold: u32) -> Progress {
         self.threshold = threshold;
         if self.count == 0 || interval < self.first {
             self.first = interval;
         }
-        if self.count < threshold {
-            self.count += 1;
+        let progress = Progress::advance(&mut self.count, threshold);
+        if progress == Progress::Reached {
             self.end = interval.1;
-            if self.count == threshold {
-                return true;
-            }
         }
-        false
+        progress
     }
 
     pub(super) fn required_end(&self) -> Option<usize> {

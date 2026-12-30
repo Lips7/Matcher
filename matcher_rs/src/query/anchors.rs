@@ -1,6 +1,6 @@
 //! Anchor nominations share a plan. ID queries count terms, while position
 //! queries keep the endpoints needed to reconstruct the original range.
-use super::Scratch;
+use super::{Scratch, scratch::Progress};
 use crate::{
     Match, RuleId,
     compiler::{AnchorPlan, Compiled, Group},
@@ -26,7 +26,9 @@ impl Compiled {
         };
         let scan = |term: usize| {
             // All subscribers of a term require the same count.
-            if scratch.segments[term].increment_until(epoch, plan.thresholds[term]) {
+            if scratch.segments[term].increment_until(epoch, plan.thresholds[term])
+                == Progress::Reached
+            {
                 let nominated = plan.anchored(term);
                 if nominated.is_empty() {
                     return ControlFlow::Continue(());

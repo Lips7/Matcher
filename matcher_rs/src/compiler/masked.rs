@@ -365,23 +365,42 @@ impl Proof {
 }
 
 impl RuleMasks {
-    pub(crate) fn prove_view(&self, group: &super::Group, view: &str, witness: bool) -> u64 {
+    #[inline]
+    pub(crate) fn scan_view(
+        &self,
+        group: &super::Group,
+        view: &str,
+        witness: bool,
+        labels: Option<&crate::search::Normalized>,
+    ) -> Option<u64> {
         if self.edges.is_empty() {
-            return self.prove(&group.index, view, witness);
+            return self.scan(&group.index, view, witness, labels);
         }
         if witness && self.no_veto != 0 {
-            self.guarded_view::<true>(group, view)
+            self.guarded_view::<true>(group, view, labels)
         } else {
-            self.guarded_view::<false>(group, view)
+            self.guarded_view::<false>(group, view, labels)
         }
     }
 
-    fn guarded_view<const EARLY: bool>(&self, group: &super::Group, view: &str) -> u64 {
+    fn guarded_view<const EARLY: bool>(
+        &self,
+        group: &super::Group,
+        view: &str,
+        labels: Option<&crate::search::Normalized>,
+    ) -> Option<u64> {
         let mut proof = Proof::new(self);
         // Repeated spellings can have different neighbors on every hit.
-        let result = group.independent_evidence(view, EARLY, |p, span| {
+        let mut visit = |p: usize, span, normalized| {
             let hit = match &self.edges[p] {
-                Some(edges) => edges[boundary::class(view, &span).trailing_zeros() as usize],
+                Some(edges) => {
+                    let class = if normalized {
+                        boundary::normalized_class(view, &span)
+                    } else {
+                        boundary::class(view, &span)
+                    };
+                    edges[class.trailing_zeros() as usize]
+                }
                 None => self.patterns[p],
             };
             proof.merge(hit, u64::MAX).map_break(|()| 0)?;
@@ -393,8 +412,22 @@ impl RuleMasks {
                 }
             }
             ControlFlow::Continue(())
-        });
-        result.break_value().unwrap_or_else(|| proof.proved())
+        };
+        let result = if let Some(labels) = labels {
+            // A participating edit may add a hit or veto. Discard this
+            // partial proof and retry on the fully normalized text.
+            labels.scan_until(
+                &group.index,
+                view,
+                |_| None,
+                |p, span| visit(p, span, true).map_break(Some),
+            )
+        } else {
+            group
+                .independent_evidence(view, EARLY, |p, span| visit(p, span, false))
+                .map_break(Some)
+        };
+        result.break_value().unwrap_or_else(|| Some(proof.proved()))
     }
 
     pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize> + Clone) {

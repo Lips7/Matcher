@@ -6,6 +6,29 @@ use crate::{
     views::{CACHE_BYTES, ProjectionBuffer},
 };
 
+// Only a new crossing advances a proof frontier. Either complete state
+// lets a spelling retire once every subscriber accepts this occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Progress {
+    Pending,
+    Reached,
+    Settled,
+}
+
+impl Progress {
+    pub(super) fn advance(count: &mut u32, threshold: u32) -> Self {
+        if *count >= threshold {
+            return Self::Settled;
+        }
+        *count += 1;
+        if *count == threshold {
+            Self::Reached
+        } else {
+            Self::Pending
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Count {
     epoch: u32,
@@ -17,16 +40,12 @@ impl Count {
         self.epoch == epoch && self.value >= threshold
     }
 
-    pub(super) fn increment_until(&mut self, epoch: u32, threshold: u32) -> bool {
+    pub(super) fn increment_until(&mut self, epoch: u32, threshold: u32) -> Progress {
         if self.epoch != epoch {
             self.epoch = epoch;
             self.value = 0;
         }
-        if self.value >= threshold {
-            return false;
-        }
-        self.value += 1;
-        self.value == threshold
+        Progress::advance(&mut self.value, threshold)
     }
 }
 
@@ -277,6 +296,11 @@ impl Scratch {
 
     #[inline]
     pub(super) fn count(&mut self, fact: usize, threshold: u32) -> bool {
+        self.record_count(fact, threshold) == Progress::Reached
+    }
+
+    #[inline]
+    pub(super) fn record_count(&mut self, fact: usize, threshold: u32) -> Progress {
         if self.segments.len() <= fact {
             self.segments.resize_with(fact + 1, Count::default);
         }
@@ -291,13 +315,7 @@ impl Scratch {
             return false;
         };
         let i = route.get() - 1;
-        let count = &mut self.routes[i];
-        let limit = group.limits[i];
-        if count.reached(self.view_epoch, limit) {
-            return true;
-        }
-        count.increment_until(self.view_epoch, limit);
-        false
+        self.routes[i].increment_until(self.view_epoch, group.limits[i]) == Progress::Settled
     }
 }
 
