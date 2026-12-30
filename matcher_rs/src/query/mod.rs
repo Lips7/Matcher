@@ -167,6 +167,8 @@ impl Compiled {
             }
         } else if self.independent_literals() {
             self.independent_positions(text, output);
+        } else if let Some(plan) = self.folded_literals(text) {
+            plan.collect(text, &mut |hit| output.push(hit));
         } else {
             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
         }

@@ -11,7 +11,9 @@ mod plan;
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
 
 pub(crate) use anchors::AnchorPlan;
+pub(crate) use facts::{SUFFICIENT, spelling_bit};
 pub(crate) use frontier::{Check, Owner, Start, Starts};
+pub(crate) use input::FoldedLiterals;
 use input::InputPlan;
 pub(crate) use masked::RuleMasks;
 pub(crate) use plain::{PackedRules, PlainIndex, WindowGoal};
@@ -459,6 +461,11 @@ impl Compiled {
             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
         {
             facts.prepare_masks(&rules);
+            let group = match &input {
+                InputPlan::Combined(group) => group.as_ref(),
+                _ => &groups[0],
+            };
+            facts.prepare_pending(&rules, group);
         }
         let evaluation_plan = if literal_exists
             && groups.iter().all(Group::single_literal_proof)

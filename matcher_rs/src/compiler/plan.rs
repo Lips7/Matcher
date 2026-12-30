@@ -183,10 +183,10 @@ impl Group {
     }
 
     #[inline]
-    // A stream plan has one unconditional segment per rule. Equal posting
+    // A literal plan has one unconditional segment per rule. Equal posting
     // and rule counts therefore exclude rules with multiple alternatives.
     pub(crate) fn single_posting_literals(&self) -> bool {
-        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
+        self.literal_only() && self.subscribers.len() == self.rules.len()
     }
 
     #[inline]

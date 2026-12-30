@@ -11,9 +11,9 @@ use super::{
     stream::{Goal, Stream},
 };
 use crate::{
-    RuleId,
-    compiler::{Compiled, Group, LiteralHit, RuleIndex},
-    views::Transform,
+    Match, RuleId,
+    compiler::{Compiled, FoldedLiterals, Group, LiteralHit, RuleIndex},
+    views::{Projected, Transform},
 };
 
 const PREFIX_BYTES: usize = 64;
@@ -34,6 +34,55 @@ impl Transform {
     }
 }
 
+impl FoldedLiterals {
+    // An exact raw occurrence contributes its whole normalized key. The
+    // source check rejects aliases and partial expansions. Do not suppress
+    // repeated DFA states or suffixes until each raw posting has matched.
+    #[inline(never)]
+    pub(crate) fn collect(&self, text: &str, emit: &mut dyn FnMut(Match)) {
+        super::SCRATCH.with_borrow_mut(|scratch| {
+            let view = if self.ascii_folded {
+                Projected::folded(text, &mut scratch.projection)
+            } else if text.len() >= 128
+                && !text.is_ascii()
+                && let Some(view) = Projected::aligned(text, None, &mut scratch.projection)
+            {
+                view
+            } else {
+                Transform::NORMALIZE.projected_with(text, &mut scratch.projection)
+            };
+            let seen = &mut scratch.patterns;
+            seen.begin(0);
+            let mut remaining = self.postings.len();
+            let _ = self.index.group_hits(&view.text, |pattern, span| {
+                if seen.contains(pattern) {
+                    return ControlFlow::Continue(());
+                }
+                let range = view.original(span);
+                let posting = &self.postings[pattern];
+                if let Some(word) = &posting.raw
+                    && text[range.clone()] != **word
+                {
+                    return ControlFlow::Continue(());
+                }
+                seen.mark_growing(pattern);
+                emit(Match {
+                    id: posting.id,
+                    start: range.start,
+                    end: range.end,
+                });
+                remaining -= 1;
+                if remaining == 0 {
+                    ControlFlow::Break(())
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+            view.recycle(&mut scratch.projection);
+        });
+    }
+}
+
 impl Compiled {
     pub(crate) fn all_literals(
         &self,
@@ -43,6 +92,9 @@ impl Compiled {
     ) {
         if let Some(rules) = self.plain_rules() {
             return rules.all_ids(text, bits, output);
+        }
+        if let Some(plan) = self.folded_literals(text) {
+            return plan.collect(text, &mut |hit| output.push(hit.id));
         }
         if let [group] = self.groups.as_slice()
             && group.single_literal_proof()

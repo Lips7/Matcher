@@ -512,72 +512,88 @@ impl Compiled {
                 })?;
                 return ControlFlow::Continue(true);
             }
-            let record = |pattern: usize, span: Range<usize>| {
-                if RETIRE && scratch.patterns.contains(pattern) {
-                    return ControlFlow::Continue(());
-                }
-                let source = view.original(span.clone());
-                // Defer the last source scalar of each window until the
-                // right neighbor is available. Count every expansion once.
-                if source.end <= consumed || (prefix && source.end == input.len()) {
-                    return ControlFlow::Continue(());
-                }
-                // This fixed spelling cannot improve either endpoint on a later
-                // visit. Other alternatives remain live. Every subscriber must
-                // pass in its own scope before we can retire the spelling.
-                let mut complete = RETIRE;
-                for target in &*group.targets[pattern] {
-                    let (haystack, range) = if target.scope == Scope::Raw {
-                        // A matching raw spelling normalizes to the entire
-                        // key. A partial expansion would produce more bytes.
-                        let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
-                            input[source.clone()] != **raw
-                        } else if matches!(view.text, Cow::Owned(_)) {
-                            input[source.clone()] != view.text[span.clone()]
+            let mut record =
+                |pattern: usize,
+                 span: Range<usize>,
+                 mut watch: Option<&mut super::frontier::Watch<'_>>| {
+                    if RETIRE && scratch.patterns.contains(pattern) {
+                        return ControlFlow::Continue(());
+                    }
+                    let source = view.original(span.clone());
+                    // Defer the last source scalar of each window until the
+                    // right neighbor is available. Count every expansion once.
+                    if source.end <= consumed || (prefix && source.end == input.len()) {
+                        return ControlFlow::Continue(());
+                    }
+                    // This fixed spelling cannot improve either endpoint on a later
+                    // visit. Other alternatives remain live. Every subscriber must
+                    // pass in its own scope before we can retire the spelling.
+                    let mut complete = RETIRE;
+                    for target in &*group.targets[pattern] {
+                        let (haystack, range) = if target.scope == Scope::Raw {
+                            // A matching raw spelling normalizes to the entire
+                            // key. A partial expansion would produce more bytes.
+                            let changed = if REMAPPED && let Some(raw) = &group.raw_words[pattern] {
+                                input[source.clone()] != **raw
+                            } else if matches!(view.text, Cow::Owned(_)) {
+                                input[source.clone()] != view.text[span.clone()]
+                            } else {
+                                group.ascii_folded
+                                    && input.as_bytes()[source.clone()]
+                                        .iter()
+                                        .any(u8::is_ascii_uppercase)
+                            };
+                            if changed {
+                                complete = false;
+                                continue;
+                            }
+                            (input, &source)
                         } else {
-                            group.ascii_folded
-                                && input.as_bytes()[source.clone()]
-                                    .iter()
-                                    .any(u8::is_ascii_uppercase)
+                            (&*view.text, &span)
                         };
-                        if changed {
+                        // A right boundary at the cut is not conclusive.
+                        if target.guard != UNCONDITIONAL
+                            && ((prefix && range.end == haystack.len())
+                                || target.guard & boundary::class(haystack, range) == 0)
+                        {
                             complete = false;
                             continue;
                         }
-                        (input, &source)
-                    } else {
-                        (&*view.text, &span)
-                    };
-                    // A right boundary at the cut is not conclusive.
-                    if target.guard != UNCONDITIONAL
-                        && ((prefix && range.end == haystack.len())
-                            || target.guard & boundary::class(haystack, range) == 0)
-                    {
-                        complete = false;
-                        continue;
+                        // For a counted condition, retire this spelling only
+                        // on the hit that records its required end. A different
+                        // alternative can still improve the first interval.
+                        if positions {
+                            let crossed = scratch.record_position(
+                                target,
+                                &(source.start + source_base..source.end + source_base),
+                            );
+                            if let Some(watch) = &mut watch {
+                                watch.observe(target.fact, source.start, crossed);
+                            }
+                            complete &= target.threshold == 1 || crossed;
+                        } else if target.threshold == 1
+                            || scratch.count(target.fact, target.threshold)
+                        {
+                            scratch.ids.joined(self, target.fact, goal, witness)?;
+                        } else {
+                            complete = false;
+                        }
                     }
-                    // For a counted condition, retire this spelling only
-                    // on the hit that records its required end. A different
-                    // alternative can still improve the first interval.
-                    if positions {
-                        let crossed = scratch.record_position(
-                            target,
-                            &(source.start + source_base..source.end + source_base),
-                        );
-                        complete &= target.threshold == 1 || crossed;
-                    } else if target.threshold == 1 || scratch.count(target.fact, target.threshold)
-                    {
-                        scratch.ids.joined(self, target.fact, goal, witness)?;
-                    } else {
-                        complete = false;
+                    if complete {
+                        scratch.patterns.mark_growing(pattern);
                     }
-                }
-                if complete {
-                    scratch.patterns.mark_growing(pattern);
-                }
+                    ControlFlow::Continue(())
+                };
+            let found = if matches!(goal, Goal::First)
+                && consumed == 0
+                && source_base == 0
+                && !self.facts.pending.is_empty()
+            {
+                super::frontier::watch_first(group, &view, &self.facts.pending, record);
                 ControlFlow::Continue(())
+            } else {
+                group.independent_evidence(&view.text, witness, |p, span| record(p, span, None))
             };
-            let found = group.independent_evidence(&view.text, witness, record);
             let identity = view.has_identity_offsets();
             view.recycle(&mut scratch.projection);
             found?;

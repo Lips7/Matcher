@@ -93,10 +93,79 @@ pub(super) enum InputPlan {
 pub(super) struct InputViews {
     bits: u16,
     merged: Group,
+    folded: Option<Box<FoldedLiterals>>,
     ascii: Option<Box<[Group]>>,
     reduced: Option<ReducedViews>,
     // Changes that would invalidate the shared compact scan.
     join_check: Option<u16>,
+}
+
+// Whole-result queries for independent words can retire each posting
+// separately. Several source spellings may have the same normalized key.
+pub(crate) struct FoldedLiterals {
+    pub index: crate::search::Index,
+    pub ascii_folded: bool,
+    pub postings: Box<[LiteralPosting]>,
+}
+
+pub(crate) struct LiteralPosting {
+    pub id: crate::RuleId,
+    pub raw: Option<Box<str>>,
+}
+
+impl FoldedLiterals {
+    fn build(groups: &[Group], source: &super::RuleInput<'_>) -> Option<Box<Self>> {
+        use crate::search::Index;
+        if !crate::views::NORMALIZE_NONEMPTY
+            || !matches!(source.plan, super::EvaluationPlan::Literals)
+            || groups.len() != 2
+            || groups.iter().all(Group::single_literal_proof)
+        {
+            return None;
+        }
+        let mut rows = Vec::with_capacity(source.rules.len());
+        for (rule, terms) in source.rules.iter().zip(source.parsed) {
+            let [term] = &*terms[0].alternatives else {
+                return None;
+            };
+            let word = term.literal.as_ref();
+            let (key, raw) = match rule.transform {
+                Transform::NONE if word.len() <= crate::search::MAX_OVERLAP_PATTERN => {
+                    (Transform::NORMALIZE.apply(word), Some(Box::from(word)))
+                }
+                // The parser already normalized this spelling.
+                Transform::NORMALIZE => (std::borrow::Cow::Borrowed(word), None),
+                _ => return None,
+            };
+            rows.push((key, LiteralPosting { id: rule.id(), raw }));
+        }
+        rows.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        if rows
+            .chunk_by(|a, b| a.0 == b.0)
+            .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
+        {
+            return None;
+        }
+        // Both DFA and trie output chains include every ordinal for equal
+        // keys. One ordinal now names exactly one posting and one rule.
+        let keys: Vec<_> = rows.iter().map(|row| row.0.as_ref()).collect();
+        let (index, ascii_folded) = if crate::views::NORMALIZE_ASCII_FOLD_SAFE
+            && let Some(index) = Index::build_ascii_folded(&keys).ok()?
+        {
+            (index, true)
+        } else if !keys[0].as_bytes()[0].is_ascii()
+            && let Some(index) = Index::small_dense(&keys)
+        {
+            (index, false)
+        } else {
+            (Index::build(&keys, false).ok()?, false)
+        };
+        Some(Box::new(Self {
+            index,
+            ascii_folded,
+            postings: rows.into_iter().map(|(_, posting)| posting).collect(),
+        }))
+    }
 }
 
 // A guarded match can disappear even when deletion leaves its literal
@@ -338,6 +407,7 @@ impl InputPlan {
             reduced_groups(false, groups, prior, source, layout).or_else(|| shared_barrier(groups));
         Self::Identity(Box::new(InputViews {
             join_check: joined_check(&merged, source),
+            folded: FoldedLiterals::build(groups, source),
             bits,
             merged,
             ascii,
@@ -409,6 +479,25 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
 }
 
 impl Compiled {
+    pub(crate) fn folded_literals(&self, text: &str) -> Option<&FoldedLiterals> {
+        let InputPlan::Identity(views) = &self.input else {
+            return None;
+        };
+        let folded = views.folded.as_deref()?;
+        // Preserve the tiled scan for long inputs and reduced plans that
+        // already eliminate one or both scanners for ASCII input.
+        if text.len() > crate::views::CACHE_BYTES
+            || (views
+                .ascii
+                .as_deref()
+                .is_some_and(|groups| groups.len() < 2)
+                && text.is_ascii())
+        {
+            return None;
+        }
+        Some(folded)
+    }
+
     pub(crate) fn combined_index(&self) -> Option<&Group> {
         match &self.input {
             InputPlan::Combined(group) => Some(group),

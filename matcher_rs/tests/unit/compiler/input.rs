@@ -1976,3 +1976,149 @@ fn stable_prefix_keeps_transformed_guards_and_raw_neighbors_separate() {
         }
     }
 }
+
+#[test]
+fn complete_literal_scans_keep_aliases_live_until_the_raw_spelling_matches() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NORMALIZE, "fi")
+        .add_literal(3, P::NONE, "fi")
+        .add_expression(5, P::NONE, "FFI")
+        .add_literal(7, P::NONE, "ﬃ")
+        .add_expression(9, P::NORMALIZE, "ﬃ")
+        .add_expression(11, P::NONE, "ffi{1,}")
+        .add_literal(13, P::NORMALIZE, "bar")
+        .add_literal(15, P::NORMALIZE, "cat")
+        .add_literal(u32::MAX, P::NONE, "dog")
+        .build()
+        .unwrap();
+    assert!(m.compiled.folded_literals("fi").unwrap().ascii_folded);
+    check_proofs(&m, "ﬃ", &[(1, "ﬃ"), (7, "ﬃ"), (9, "ﬃ")]);
+    for n in [1, 43, 128, 4096] {
+        let text = format!("{} FFI ffi", "ﬃ".repeat(n));
+        check_proofs(
+            &m,
+            &text,
+            &[
+                (1, "ﬃ"),
+                (3, "fi"),
+                (5, "FFI"),
+                (7, "ﬃ"),
+                (9, "ﬃ"),
+                (11, "ffi"),
+            ],
+        );
+    }
+    let text = "FFI ".repeat(9000);
+    assert!(m.compiled.folded_literals(&text).is_none());
+    check_proofs(&m, &text, &[(1, "FI"), (5, "FFI"), (9, "FFI")]);
+}
+
+#[test]
+fn joint_literals_compare_exact_bytes_in_each_scope() {
+    let mut m = Matcher::builder()
+        .add_expression(1, P::NONE, "Α")
+        .add_expression(2, P::NORMALIZE, "Α")
+        .add_literal(3, P::NONE, "α")
+        .add_literal(4, P::NORMALIZE, "θα")
+        .add_literal(5, P::NONE, "θα")
+        .add_literal(u32::MAX, P::NONE, "Ａ")
+        .build()
+        .unwrap();
+    assert!(!m.compiled.folded_literals("θα").unwrap().ascii_folded);
+    let text = format!("{}θα Α Ａ", "ΘΑ".repeat(1600));
+    let docs = ["α", "Α", "ΘΑ", "Ａ", &text, "θα", "Θα", "θα α ΘΑ"];
+    let expected = docs.map(|doc| checked_positions(&m, doc));
+    let mut batch = m.batch_find_all(&docs);
+    for hits in &mut batch {
+        hits.sort_by_key(|hit| hit.id);
+    }
+    assert_eq!(batch, expected);
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(expected, docs.map(|doc| checked_positions(&m, doc)));
+}
+
+#[test]
+fn joint_literals_need_exactly_one_unguarded_spelling_per_rule() {
+    for word in ["abc|def", r"\babc", "abc{2,}", "abc~def"] {
+        let m = Matcher::builder()
+            .add_expression(1, P::NONE, word)
+            .add_expression(2, P::NONE, "abc")
+            .add_expression(3, P::NORMALIZE, "x")
+            .build()
+            .unwrap();
+        assert!(m.compiled.folded_literals("abc").is_none());
+    }
+}
+
+#[test]
+fn one_posting_per_rule_settles_aliases_across_expansions_and_tiles() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "ß")
+        .add_expression(3, P::NORMALIZE, "SS")
+        .add_literal(5, P::NORMALIZE, "fi")
+        .add_literal(7, P::NORMALIZE, "ffi")
+        .add_literal(9, P::NORMALIZE, "Α")
+        .add_expression(u32::MAX, P::NORMALIZE, "sffiα")
+        .build()
+        .unwrap();
+    let [group] = m.compiled.groups.as_slice() else {
+        panic!("expected one normalized view")
+    };
+    assert!(group.stream_index().is_none() && group.shift_plan().is_none());
+    assert!(group.single_posting_literals());
+    let expected = [
+        (1, "ß"),
+        (3, "ß"),
+        (5, "ﬃ"),
+        (7, "ﬃ"),
+        (9, "Α"),
+        (u32::MAX, "ßﬃΑ"),
+    ];
+    // The final spelling begins inside the first expansion and spans the tile cut.
+    for n in [0, crate::views::CACHE_BYTES - "ß".len()] {
+        let text = format!("{}ßﬃΑ ssffiα", ".".repeat(n));
+        check_proofs(&m, &text, &expected);
+    }
+}
+
+#[test]
+fn one_posting_retains_each_shift_alias_once() {
+    let m = Matcher::builder()
+        .add_literal(2, P::NORMALIZE, "ß")
+        .add_literal(3, P::NORMALIZE, "SS")
+        .add_expression(4, P::NORMALIZE, "fi")
+        .add_expression(5, P::NORMALIZE, "sffi")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(group.shift_plan().is_some() && group.single_posting_literals());
+    check_proofs(
+        &m,
+        "ßﬃ ssffi ßﬃ",
+        &[(2, "ß"), (3, "ß"), (4, "ﬃ"), (5, "ßﬃ")],
+    );
+}
+
+#[test]
+fn alternatives_and_companions_can_still_improve_a_literal_span() {
+    let m = Matcher::builder()
+        .add_expression(2, P::NORMALIZE, "xy|abc")
+        .add_literal(3, P::NORMALIZE, "abc")
+        .build()
+        .unwrap();
+    assert!(!m.compiled.groups[0].single_posting_literals());
+    check_proofs(&m, "XY ABC", &[(2, "XY"), (3, "ABC")]);
+
+    let both = P::NORMALIZE | P::DELETE;
+    let m = Matcher::builder()
+        .add_literal(4, both, "ab")
+        .add_expression(5, both, "tm")
+        .build()
+        .unwrap();
+    let text = "Ａ™b ab";
+    let groups = m.compiled.input_groups(text, None, false);
+    assert_eq!(groups.len(), 2);
+    assert!(groups.iter().all(|group| group.single_posting_literals()));
+    // Ordinary finds ab later. Compact finds it earlier but never sees tm.
+    check_proofs(&m, text, &[(4, "Ａ™b"), (5, "™")]);
+}

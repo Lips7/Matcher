@@ -3,7 +3,7 @@
 use super::Scratch;
 use crate::{
     Match,
-    compiler::{Check, Compiled, Group, Owner, Scope, Start, Starts},
+    compiler::{Check, Compiled, Group, Owner, SUFFICIENT, Scope, Start, Starts, spelling_bit},
     syntax::{UNCONDITIONAL, boundary},
     views::{Projected, ProjectionBuffer, Transform},
 };
@@ -12,6 +12,65 @@ use std::ops::ControlFlow;
 const PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
 // Keep the extra prefix scan small relative to a full fallback.
 pub(super) const MIN_INPUT: usize = 8 * PREFIX;
+
+pub(super) struct Watch<'a> {
+    dependencies: &'a [u64],
+    needed: u64,
+    upper: usize,
+}
+
+impl Watch<'_> {
+    #[inline]
+    pub(super) fn observe(&mut self, fact: usize, start: usize, crossed: bool) {
+        let row = self.dependencies[fact];
+        self.needed |= row;
+        // The true earliest start of a counted fact can precede this
+        // crossing. The current occurrence still supplies an upper bound.
+        if crossed && row & SUFFICIENT != 0 {
+            self.upper = self.upper.min(start);
+        }
+    }
+}
+
+// Only a complete joined view with end-ordered reports is eligible.
+// Once every future start lies after a verified winner, any contender
+// must have an accepted positive occurrence in the prefix. For each such
+// occurrence we retained every other condition and all further counts.
+// A later start cannot improve its own threshold-one anchor or first end.
+#[inline(never)]
+pub(super) fn watch_first(
+    group: &Group,
+    view: &Projected<'_>,
+    dependencies: &[u64],
+    mut record: impl FnMut(usize, std::ops::Range<usize>, Option<&mut Watch<'_>>) -> ControlFlow<usize>,
+) {
+    let width = group.index.max_pattern_len();
+    let mut watch = Some(Watch {
+        dependencies,
+        needed: 0,
+        upper: usize::MAX,
+    });
+    let mut active = u64::MAX;
+    let _ = group.independent_evidence(&view.text, false, |pattern, span| {
+        if let Some(prefix) = &watch
+            && prefix.upper != usize::MAX
+            && span.end > width
+            // The lower bound may lie inside an expansion. Keep ties.
+            && view.original(span.end - width..span.end).start > prefix.upper
+        {
+            active = prefix.needed & !SUFFICIENT;
+            if active == 0 {
+                return ControlFlow::Break(());
+            }
+            watch = None;
+        }
+        if active & spelling_bit(pattern) != 0 {
+            let result = record(pattern, span, watch.as_mut());
+            debug_assert!(result.is_continue());
+        }
+        ControlFlow::Continue(())
+    });
+}
 
 #[derive(Clone, Copy)]
 struct Candidate<'a> {

@@ -10,6 +10,7 @@ pub(crate) struct Facts {
     heads: Vec<usize>,
     next: Vec<usize>,
     pub(crate) masks: Option<Box<RuleBlocks>>,
+    pub(crate) pending: Box<[u64]>,
 }
 
 // Pack sixteen rules per word. In each four-bit field the low three
@@ -163,11 +164,65 @@ impl Layout {
             heads,
             next,
             masks: None,
+            pending: Box::default(),
         }
     }
 }
 
+// The top bit identifies a fact sufficient to prove a rule on its own.
+// The remaining bits select spellings. A collision only retains extra work.
+pub(crate) const SUFFICIENT: u64 = 1 << 63;
+
+#[inline]
+pub(crate) fn spelling_bit(pattern: usize) -> u64 {
+    1 << (pattern % 63)
+}
+
 impl Facts {
+    // A verified occurrence can supply a rule's earliest start. Compile
+    // the spellings that might still change that rule after all possible
+    // earlier starts have been observed. Use the final remapped order.
+    pub(super) fn prepare_pending(&mut self, rules: &[CompiledRule], group: &super::Group) {
+        if group.index.dfa().is_none()
+            || group.quads.is_some()
+            || !rules.iter().any(|r| r.positive == 1 && !r.has_negative)
+        {
+            return;
+        }
+        let mut spellings = vec![0; self.heads.len()];
+        let mut pending = vec![0; self.heads.len()];
+        for (pattern, targets) in group.targets.iter().enumerate() {
+            let bit = spelling_bit(pattern);
+            for target in &**targets {
+                spellings[target.fact] |= bit;
+                // Even the earliest term may need further occurrences.
+                if target.threshold > 1 {
+                    pending[target.fact] |= bit;
+                }
+            }
+        }
+        for (id, rule) in rules.iter().enumerate() {
+            let (positive, veto) = self.conditions(rules, id).split_at(rule.positive);
+            if positive.len() == 1 && veto.is_empty() {
+                pending[positive[0]] |= SUFFICIENT;
+                continue;
+            }
+            // Union all other terms, including vetoes. Two linear passes
+            // preserve bits shared between different conditions.
+            let mut earlier = 0;
+            for &fact in positive {
+                pending[fact] |= earlier;
+                earlier |= spellings[fact];
+            }
+            let mut later = veto.iter().fold(0, |bits, &f| bits | spellings[f]);
+            for &fact in positive.iter().rev() {
+                pending[fact] |= later;
+                later |= spellings[fact];
+            }
+        }
+        self.pending = pending.into_boxed_slice();
+    }
+
     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
             return;

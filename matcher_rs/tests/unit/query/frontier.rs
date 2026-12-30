@@ -257,3 +257,83 @@ fn only_non_erasing_normalization_can_supply_secondary_proofs() {
     let text = format!("café{}cat", ".".repeat(1500));
     assert_eq!(c.find(&text).unwrap().id, 1);
 }
+
+#[test]
+fn a_late_spelling_can_change_the_earliest_proof() {
+    let raw = Transform::NONE;
+    let norm = Transform::NORMALIZE;
+    let compiled = compile(&[
+        (raw, r"\bCat\b~z"),
+        (norm, r"\bb\b"),
+        (norm, "c{2,}"),
+        (raw, "d&e"),
+        (norm, "x|y&t&u~v"),
+        (raw, "ß~end"),
+        (norm, "s{2,}"),
+        (raw, "o{2}"),
+        (raw, "e&z"),
+        (norm, "ab|a&k"),
+    ]);
+    assert!(!compiled.facts.pending.is_empty());
+    let group = compiled.combined_index().unwrap();
+    assert!(group.normalized.is_none());
+    for n in [7, 64, 384, 900] {
+        let pad = ".".repeat(n);
+        for (head, tail, winner) in [
+            ("Cat b", "Z", 0),
+            ("Cat b", "z", 1),
+            ("CAT b", "", 1),
+            ("C b", "c", 2),
+            ("d b", "e", 3),
+            ("e b", "z", 8),
+            ("x b", "u T", 4),
+            ("y b", "t u V", 1),
+            ("ß b", "END", 5),
+            ("ß b", "end", 6),
+            ("oo b", "", 7),
+            ("oo b", "o", 1),
+            ("ab b", "k", 9),
+        ] {
+            let text = format!("{head}{pad}{tail}");
+            let mut all = Vec::new();
+            compiled.append_find_all(&text, &mut all);
+            let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
+            assert_eq!(expected.unwrap().id, winner, "{text}");
+            assert_eq!(compiled.find(&text), expected, "{text}");
+        }
+    }
+}
+
+#[test]
+fn spelling_collisions_and_shared_positive_facts_keep_all_late_conditions() {
+    let raw = Transform::NONE;
+    let norm = Transform::NORMALIZE;
+    let mut words = vec![
+        (raw, r"\bstart\b~z"),
+        (raw, r"\bstart\b&last"),
+        (norm, r"\bb\b"),
+        (norm, "ee{2,}"),
+    ];
+    let filler: Vec<_> = (0..130).map(|i| format!("w{i:03}")).collect();
+    words.extend(filler.iter().map(|word| (norm, word.as_str())));
+    let compiled = compile(&words);
+    let group = compiled.joint_fold().unwrap();
+    assert!(!compiled.facts.pending.is_empty());
+    assert!(group.targets.len() > 2 * 63);
+    let pad = filler.join(" ");
+    for (head, tail, winner) in [
+        ("start b", "last z", 1),
+        ("start b", "z", 2),
+        ("start b", "", 0),
+        ("ee b", "ee", 3),
+        ("eee", "", 3),
+    ] {
+        let text = format!("{head} {pad} {tail}");
+        assert!(text.len() < super::MIN_INPUT);
+        let mut all = Vec::new();
+        compiled.append_find_all(&text, &mut all);
+        let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
+        assert_eq!(expected.unwrap().id, winner, "{head} / {tail}");
+        assert_eq!(compiled.find(&text), expected);
+    }
+}
