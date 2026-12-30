@@ -213,3 +213,24 @@ A sparse result does not establish throughput on dense dictionaries.
 | Chinese paragraphs | −58.8% | −0.9% | −58.3% | −1.4% |
 | English paragraphs | +1.8% | −10.3% | −2.9% | −50.5% |
 | English long | −11.6% | −19.1% | −8.1% | −18.2% |
+
+### Cumulative pinned results
+
+The 60-cell run above compares `ebbe78d1` to `9de2a633`. Each entry is
+percent change in CPU / wall time per document. Negative means lower cost.
+These results are specific to the linked conditions. Positions use
+`find_all_into`. The two witness columns use `is_match` and `batch_is_match`.
+
+| Documents | Single witness | Single IDs | Batch witness | Batch IDs | Positions |
+|---|---:|---:|---:|---:|---:|
+| Banking short | −32.3 / −32.4 | −0.5 / −1.7 | −34.3 / −35.2 | −27.9 / −28.2 | +1.4 / +1.6 |
+| Banking paragraphs | −26.9 / −26.8 | −1.2 / −1.2 | −25.2 / −25.1 | −22.0 / −22.0 | +2.9 / +2.9 |
+| Chinese short | −76.0 / −76.0 | −4.4 / −4.2 | −76.5 / −76.5 | −6.3 / −6.3 | −0.5 / −0.5 |
+| Chinese paragraphs | −56.1 / −56.1 | −1.2 / −1.3 | −56.6 / −56.7 | 0.0 / 0.0 | +2.2 / +2.3 |
+| English paragraphs | −0.4 / −0.3 | −10.1 / −10.1 | +1.2 / +1.2 | −57.1 / −57.2 | −4.0 / −3.9 |
+| English long | −39.3 / −39.4 | −14.4 / −13.8 | −39.8 / −39.4 | −13.7 / −13.7 | −0.6 / −0.6 |
+
+Next compare the position controls in both orders with simulated work.
+Test storing a remaining condition for binary position candidates while
+leaving ID lookup unchanged. Require a win across different vocabularies
+and levels of subscriber sharing before adopting another table.
