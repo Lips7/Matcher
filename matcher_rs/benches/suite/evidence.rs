@@ -39,9 +39,18 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
             };
             let rule = match (shape, i % 4) {
                 ("one-count", _) if i == 1 => format!("{a}{{2,}}&{b}~{c}"),
+                ("raw-triple", _) if i == 0 => format!("{a}{{3,}}&{b}~{c}"),
+                ("last-triple", _) if i + 1 == size => format!("{a}{{3,}}&{b}~{c}"),
+                ("one-upper", _) if i == 1 => format!("{a}{{1,2}}&{b}~{c}"),
+                ("some-range", _) if i % 5 == 0 => format!("{a}{{2,4}}&{b}~{c}"),
+                ("all-range", _) => format!("{a}{{2,4}}&{b}~{c}"),
                 ("one-triple", _) if i == 1 => format!("{a}{{3,}}&{b}~{c}"),
                 ("one-guard", _) if i == 1 => format!(r"\b{a}\b&{b}~{c}"),
-                ("one-count" | "one-triple" | "one-guard" | "links", _)
+                (
+                    "one-count" | "one-triple" | "one-guard" | "links" | "raw-triple"
+                    | "last-triple" | "one-upper" | "some-range",
+                    _,
+                )
                 | ("mostly", 0)
                 | ("mixed", 1) => format!("{a}&{b}~{c}"),
                 ("mixed", 2) => format!("{a}~{b}"),
@@ -72,6 +81,11 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "mixed",
             "one-count",
             "one-triple",
+            "raw-triple",
+            "last-triple",
+            "one-upper",
+            "some-range",
+            "all-range",
             "one-guard",
             "links-64",
             "links-65",

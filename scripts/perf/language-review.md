@@ -386,3 +386,16 @@ has a production successor. Check ancestry with
 The [counted mask experiments](counts.md) revisit delivery after fact
 sharing. Evaluate multiplicity and raw spelling separately from the
 number of languages in a panel.
+
+## Batch output handling
+
+The scanner drain in
+`6c0156f0:validation/experiments/scan/README.md` moved result delivery
+out of the scan loop. On 512 dense rows it reduced Boolean and arbitrary-ID
+CPU by 43.59% and 37.21%. On eight **English** documents arbitrary-ID CPU
+rose 8.05% and 12.48% at 16,384 and 32,768 rules. All 15 paired blocks
+agreed at each size. Dense find and balanced find_all cost 13.07% and
+17.84% more. Lowering the priority of other languages does not remove
+these losses. Keep the result contracts separate when evaluating batch
+changes. The [packed proof path](fanout.md) reduces ID evidence after a
+row is delivered and leaves range delivery alone.
