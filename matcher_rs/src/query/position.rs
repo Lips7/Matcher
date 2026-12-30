@@ -962,6 +962,15 @@ impl Compiled {
                 {
                     return;
                 }
+            } else if let [group] = self.groups.as_slice()
+                && group.local_masks().is_some()
+                // A local anchor plan may omit the shared target table.
+                && group.local_anchors().is_none()
+                && group.normalized_index(text).is_some()
+            {
+                // A self-contained mask uses threshold-one facts. The
+                // normalized scanner can record their source spans directly.
+                let _ = self.scan_folded::<false, false>(group, text, scratch, goal);
             } else {
                 self.visit_views::<ALL>(text, scratch, &mut emit);
             }

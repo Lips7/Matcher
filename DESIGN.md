@@ -633,6 +633,10 @@ to avoid replaying an entire document with normalization edits.
 For a single normalized group the scalar trie can feed term IDs directly
 into the same mask. A final witness may stop early. If an expansion needs
 projection, discard the partial mask and replay on the complete view.
+Position queries on these groups can use the same scalar labels with the
+existing source-range scanner. It retains prefix evidence and resumes
+with overlap at the first edit requiring projection. Keep the local anchor
+plan when present because it can omit the shared target table.
 
 A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
 deletion-tolerant rules together. A hit across a deletion proves only the

@@ -2316,6 +2316,8 @@ fn normalized_masks_keep_late_vetoes_and_replay_expansions() {
             }
         }
         let mut m = b.build().unwrap();
+        let late = "猫".repeat(115) + "Σ猫犬㍿";
+        let crossing = "犬".repeat(45) + "犬㍿猫";
         let docs = [
             "Σ猫犬",
             "Σ猫犬㍿",
@@ -2323,28 +2325,22 @@ fn normalized_masks_keep_late_vetoes_and_replay_expansions() {
             "犬㍿猫雨",
             "雪Σ猫犬㍿",
             "犬株社猫",
+            &late,
+            &crossing,
+            "犬Σ猫犬Σ猫",
+            "猫㍿犬株社猫",
             "猫犬",
             "猫",
             "a",
             "",
         ];
-        let snapshot = |m: &Matcher| {
-            docs.map(|s| {
-                let mut ids = m.match_ids(s);
-                ids.sort_unstable();
-                assert_eq!(m.is_match(s), !ids.is_empty());
-                if let Some(id) = m.find_any(s) {
-                    assert!(ids.contains(&id));
-                } else {
-                    assert!(ids.is_empty());
-                }
-                ids
-            })
-        };
+        let snapshot = |m: &Matcher| docs.map(|s| checked_positions(m, s));
         let actual = snapshot(&m);
-        assert_eq!(actual[0], [1]);
+        assert_eq!(actual[0].len(), 1);
+        assert_eq!(actual[0][0].id, 1);
         assert!(actual[1].is_empty());
-        assert_eq!(actual[2], [2]);
+        assert_eq!(actual[2].len(), 1);
+        assert_eq!(actual[2][0].id, 2);
         let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
         assert!(group.local_masks().is_some());
         assert!(
@@ -2398,4 +2394,22 @@ fn folded_masks_require_complete_evidence_for_absence_and_vetoes() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn normalized_anchor_masks_use_the_local_position_plan() {
+    let m = ["猫~雨", "犬~雨", "牛~雨", "羊~雨"]
+        .into_iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, word)| {
+            b.add_expression(i as u32, P::NORMALIZE, word)
+        })
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(group.local_anchors().is_some());
+    assert!(group.local_masks().is_some());
+    assert!(group.targets.is_empty());
+    assert_eq!(checked_positions(&m, "猫").len(), 1);
+    assert!(checked_positions(&m, "猫雨").is_empty());
 }
