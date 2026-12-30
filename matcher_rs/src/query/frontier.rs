@@ -22,12 +22,18 @@ pub(super) struct Watch<'a> {
 impl Watch<'_> {
     #[inline]
     pub(super) fn observe(&mut self, fact: usize, start: usize, crossed: bool) {
+        // A competing rule has at least one positive at or before the
+        // bound. That occurrence retains all its other conditions, even
+        // if one of them finished first. Keep source ties after expansion.
+        if start > self.upper {
+            return;
+        }
         let row = self.dependencies[fact];
         self.needed |= row;
         // The true earliest start of a counted fact can precede this
         // crossing. The current occurrence still supplies an upper bound.
         if crossed && row & SUFFICIENT != 0 {
-            self.upper = self.upper.min(start);
+            self.upper = start;
         }
     }
 }

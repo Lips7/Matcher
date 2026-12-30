@@ -347,3 +347,47 @@ fn spelling_collisions_and_shared_positive_facts_keep_all_late_conditions() {
         assert_eq!(compiled.find(&text), expected);
     }
 }
+
+#[test]
+fn only_competitive_starts_extend_the_watch() {
+    use crate::compiler::SUFFICIENT;
+    let mut watch = super::Watch {
+        dependencies: &[SUFFICIENT, 1, 2, 4],
+        needed: 0,
+        upper: usize::MAX,
+    };
+    watch.observe(0, 3, true);
+    watch.observe(1, 4, false);
+    watch.observe(2, 3, false);
+    watch.observe(3, 1, false);
+    assert_eq!(watch.needed & !SUFFICIENT, 6);
+}
+
+#[test]
+fn a_later_report_can_still_anchor_an_earlier_rule() {
+    use Transform as T;
+    let counted = compile(&[
+        (T::NONE, "abcde&d{2,}~stop"),
+        (T::NORMALIZE, "b"),
+        (T::NORMALIZE, "b~late"),
+        (T::NONE, "d&tail"),
+    ]);
+    let tied = compile(&[
+        (T::NORMALIZE, "\u{307}~stop"),
+        (T::NORMALIZE, "i"),
+        (T::NONE, "X~z"),
+    ]);
+    for (compiled, start, tail) in [(&counted, "abcde", "d"), (&tied, "İ", "")] {
+        assert!(!compiled.facts.pending.is_empty());
+        for n in [8, 128, 900] {
+            for (veto, id) in [("", 0), (" stop", 1)] {
+                let text = format!("{start}{}{tail}{veto}", ".".repeat(n));
+                let mut all = Vec::new();
+                compiled.append_find_all(&text, &mut all);
+                let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
+                assert_eq!(expected.unwrap().id, id);
+                assert_eq!(compiled.find(&text), expected);
+            }
+        }
+    }
+}

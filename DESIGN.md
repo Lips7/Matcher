@@ -242,9 +242,12 @@ For a joined DFA scan, a verified positive fact that proves a rule on
 its own bounds the start of the winning match. The scanner visits hits
 in order of projected end. Once the earliest possible source start of
 any remaining hit strictly exceeds that bound, every contender already
-has a positive occurrence. Keep scanning for its other conditions,
-vetoes and outstanding counts. A 63-bit spelling mask summarizes these
-dependencies. Collisions keep extra work alive. An empty mask ends the
+has a positive occurrence at or before the bound. Only those occurrences
+need to extend the mask. A later start still contributes to counts and
+vetoes, including when a longer spelling starts earlier but finishes
+later. Preserve equal starts because a single source character may
+expand to multiple matching spellings. A 63-bit spelling mask summarizes
+these dependencies. Collisions keep extra work alive. An empty mask ends the
 scan. Only `find` can discard this evidence. Complete results still need
 rules that start later.
 
@@ -680,6 +683,8 @@ python3 scripts/perf/panel_ir.py "$PANEL" panel-dev
 python3 scripts/perf/panel_ir.py "$SUITE" corpus-dev --focus corpus-dev
 python3 scripts/perf/panel_ir.py "$SUITE" corpus-held --focus corpus-dev --holdout
 python3 scripts/perf/panel_ir.py "$SUITE" mixed --focus mixed-rules
+python3 scripts/perf/panel_ir.py "$SUITE" evidence --focus evidence
+python3 scripts/perf/panel_ir.py "$SUITE" evidence-held --focus evidence --holdout
 python3 scripts/perf/panel_ir.py "$SUITE" generated --focus varied
 python3 scripts/perf/panel_ir.py "$SUITE" generated-held --focus varied --holdout
 ```
@@ -690,6 +695,21 @@ validation, warmup and timers. It also supports `matrix`, `decisions` and
 `batch`. Compare matching keys, proofs and unit counts in `ir.tsv`. Divide
 suite `Ir` by `units` for cost per build or document. Instruction counts
 describe work under Valgrind. Use native benchmarks separately for latency.
+
+The opt-in [evidence suite](matcher_rs/benches/suite/evidence.rs) keeps
+documents and vocabulary fixed while changing the rule structure. Compare
+direct words, conjunctions with vetoes, a mixture with counts, and mostly
+direct rules. Each dictionary alternates raw and normalized spellings.
+The six inputs cover short banking messages and Chinese commands, groups of
+adjacent messages, chunks of up to 64 English words and whole prose
+documents. The English chunks split a single token stream across document
+boundaries. Count the chunks and whole documents as one source when
+checking how well a result generalizes. Only the mixed shape combines
+independent winners, repeated terms and vetoes in the joined scan.
+The generated combinations test matching mechanics, not the accuracy of
+a classifier. Use `--focus evidence --holdout` to change the documents
+without changing the dictionaries. Compare each shape to itself between
+builds since the shapes return different answers.
 
 The opt-in [varied suite](matcher_rs/benches/suite/varied.rs) crosses four
 alphabets (ASCII, Cyrillic, Han and mixed Unicode), three rule families

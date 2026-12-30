@@ -14,7 +14,7 @@ fn main() {
             "--bench" => (),
             "--focus" => {
                 focus.suite = Some(args.next().expect(
-                    "expected decisions, matrix, corpus-dev, mixed-rules, batch, varied or scaling",
+                    "expected decisions, matrix, corpus-dev, mixed-rules, batch, evidence, varied or scaling",
                 ))
             }
             "--holdout" => holdout = true,
@@ -35,7 +35,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|varied|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|evidence|varied|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
                 );
                 std::process::exit(0);
             }
@@ -50,8 +50,9 @@ fn main() {
         focus.suite = Some(
             match focus.suite.as_deref() {
                 Some("corpus-dev") => "corpus-holdout",
+                Some("evidence") => "evidence-holdout",
                 Some("varied") => "varied-holdout",
-                _ => panic!("--holdout requires --focus corpus-dev or varied"),
+                _ => panic!("--holdout requires --focus corpus-dev, evidence or varied"),
             }
             .into(),
         );
@@ -84,6 +85,8 @@ fn main() {
                     | "corpus-dev"
                     | "corpus-holdout"
                     | "batch"
+                    | "evidence"
+                    | "evidence-holdout"
                     | "varied"
                     | "varied-holdout"
             )

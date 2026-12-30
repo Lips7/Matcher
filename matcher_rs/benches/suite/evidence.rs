@@ -1,0 +1,74 @@
+//! Cross the same vocabulary and documents with four rule structures.
+//! Only the documents change in the holdout partition.
+use super::{Dictionary, RuleKind, Runner, corpus};
+use matcher_rs::Transform;
+
+const BANK: &str = "card payment account money transfer fee cash bank top change transaction atm refund delivery order exchange rate lost deposit online cancel PIN withdraw verification charge balance";
+const COMMANDS: &str = "播放 音乐 明天 天气 查询 附近 导航 闹钟 设置 提醒 电话 时间 消息 搜索 今天 日历 取消 删除 会议 预订 现在 帮我 打开 关闭 一下 路线";
+const PROSE: &str = "the and he you in of on not with she who have as his this but my her that at from one has be for it";
+
+fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
+    let words: Vec<_> = words.split_whitespace().collect();
+    words
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            // Fixed rotations supply distinct partners without consulting the text.
+            let b = words[(i + 7) % words.len()];
+            let c = words[(i + 13) % words.len()];
+            let transform = if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            let rule = match (shape, i % 4) {
+                ("links", _) | ("mostly", 0) | ("mixed", 1) => format!("{a}&{b}~{c}"),
+                ("mixed", 2) => format!("{a}~{b}"),
+                ("mixed", 3) => format!("{a}{{2,}}"),
+                _ => a.to_string(),
+            };
+            (transform, i as u32, rule)
+        })
+        .collect()
+}
+
+pub(super) fn run(runner: &Runner<'_>, suite: &str) {
+    let data = corpus::Options::suite(suite == "evidence-holdout", false, Vec::new());
+    for (name, file, words, chunk) in [
+        ("bank-short", "bank", BANK, 1),
+        ("zh-short", "zh-short", COMMANDS, 1),
+        ("bank-medium", "bank", BANK, 5),
+        ("zh-medium", "zh-short", COMMANDS, 10),
+        ("en-medium", "en-long", PROSE, 64),
+        ("en-long", "en-long", PROSE, 1),
+    ] {
+        let input = data.read(&format!("{}/{file}.txt", data.partition));
+        let grouped;
+        let docs: Vec<&str> = if chunk == 1 {
+            input.lines().collect()
+        } else {
+            let parts: Vec<_> = if file == "en-long" {
+                input.split_whitespace().collect()
+            } else {
+                input.lines().collect()
+            };
+            grouped = parts.chunks(chunk).map(|c| c.join(" ")).collect::<Vec<_>>();
+            grouped.iter().map(String::as_str).collect()
+        };
+        for shape in ["direct", "links", "mixed", "mostly"] {
+            let case = format!("{name}-{shape}");
+            if !runner.selected(suite, &case) {
+                continue;
+            }
+            let rules = rules(words, shape);
+            let (matcher, ns, digest) = runner.build_timed(Dictionary {
+                kind: RuleKind::Expression,
+                rules: &rules,
+            });
+            let proof = Runner::validate(&matcher, &docs, digest);
+            runner.build_row(suite, &case, ns, proof);
+            runner.serial(suite, &case, &matcher, &docs, proof);
+            runner.batch(suite, &case, &matcher, &docs, proof);
+        }
+    }
+}

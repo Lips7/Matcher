@@ -8,6 +8,8 @@ pub(crate) mod corpus;
 mod decisions;
 #[path = "../common/dictionary.rs"]
 pub(crate) mod dictionary;
+#[path = "evidence.rs"]
+mod evidence;
 #[path = "../matrix/fixtures.rs"]
 mod matrix;
 #[path = "../corpus/pinned.rs"]
@@ -527,6 +529,9 @@ pub fn run(
         ran: Cell::new(false),
     };
     // Generated workloads require an explicit focus or qualified case at every tier.
+    if let Some(suite @ ("evidence" | "evidence-holdout")) = runner.group() {
+        evidence::run(&runner, suite);
+    }
     if let Some(suite @ ("varied" | "varied-holdout")) = runner.group() {
         varied::run(&runner, suite);
     }

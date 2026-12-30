@@ -1,8 +1,8 @@
 """Collect simulated instructions for the query panel or a fixed-work suite.
 
 The panel runs three passes per cell. With a suite executable, add
---focus corpus-dev, matrix, decisions, mixed-rules, varied or batch for
-a single pass per row. Use --holdout with corpus-dev or varied for a
+--focus corpus-dev, matrix, decisions, mixed-rules, evidence, varied or batch for
+a single pass per row. Use --holdout with corpus-dev, evidence or varied for a
 separate partition. Each build counts once. Each query counts one pass over
 all documents after warming the same output buffers once. Divide Ir by
 units for instructions per document. Compare rows only when the suite,
@@ -71,14 +71,14 @@ def main():
     parser.add_argument("--reverse", action="store_true")
     parser.add_argument(
         "--focus",
-        choices=["corpus-dev", "matrix", "decisions", "mixed-rules", "batch", "varied"],
+        choices=["corpus-dev", "matrix", "decisions", "mixed-rules", "batch", "evidence", "varied"],
     )
     parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
     if args.focus and args.reverse:
         parser.error("--reverse is only available on the panel")
-    if args.holdout and args.focus not in ("corpus-dev", "varied"):
-        parser.error("--holdout requires --focus corpus-dev or varied")
+    if args.holdout and args.focus not in ("corpus-dev", "evidence", "varied"):
+        parser.error("--holdout requires --focus corpus-dev, evidence or varied")
     if args.focus:
         collect, dump = "suite::runner::count_unit", "suite::runner::trace_unit"
         workload = ["--fixed-work", "--focus", args.focus]
