@@ -434,23 +434,34 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                 }
                 if !group.single_posting_literals() {
                     return LITERAL_BITS.with_borrow_mut(|bits| {
-                        let patterns = group.literal_count();
+                        let singles = group.single_subscribers();
                         batch.visit(active, |lane, row, pattern, start, end| {
                             // The first posting after a refill starts a fresh
-                            // bitmap, with rule keys after spelling keys.
+                            // bitmap. Rule and spelling keys never overlap.
                             let seen = &mut bits.rules[lane];
                             let out = &mut slots[row];
                             if out.is_empty() {
                                 seen.begin(0);
                             }
-                            // Only a repeated spelling proves that the entire
-                            // suffix chain has already been delivered.
-                            if !seen.mark_growing(pattern) {
-                                return BatchAction::SkipSuffixes;
-                            }
-                            for id in group.pattern_rules(pattern) {
-                                if seen.mark_growing(patterns + id.0) {
-                                    out.push(result(rules[id.0].id(), start, end));
+                            if let Some(postings) = singles {
+                                let id = postings[pattern].0;
+                                if seen.mark_growing(id) {
+                                    out.push(result(rules[id].id(), start, end));
+                                } else if batch.has_suffix(pattern)
+                                    && !seen.mark_growing(rules.len() + pattern)
+                                {
+                                    // Another spelling of this rule can expose a new
+                                    // suffix. Only repeated spellings can skip a chain.
+                                    return BatchAction::SkipSuffixes;
+                                }
+                            } else {
+                                if !seen.mark_growing(pattern) {
+                                    return BatchAction::SkipSuffixes;
+                                }
+                                for id in group.pattern_rules(pattern) {
+                                    if seen.mark_growing(group.literal_count() + id.0) {
+                                        out.push(result(rules[id.0].id(), start, end));
+                                    }
                                 }
                             }
                             if out.len() == group.rules.len() {

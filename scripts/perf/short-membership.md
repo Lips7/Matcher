@@ -212,3 +212,65 @@ A separate 7 ms ID control used shared-or-64 and scattered-or-256/1024
 with the same sources and partitions. English medium scattered-1024
 cost 4.4% more CPU. The other eleven controls ranged from -3.5% to
 +1.7%. Shared spellings still need the general subscriber walk.
+
+## Batch suffix delivery
+
+Compare to 99a60bd4 with both partitions, three process pairs, four
+4 ms blocks and both binary orders. Use the same orders and spread
+selectors, substituting batch_match_ids and batch_find_all for the
+single-row APIs. The normalized Chinese cases exercise fallback.
+Report banking short and English medium separately to measure the
+aligned batch route. Rows requiring projection can still fall back.
+For simulated instructions use the same holdout pass subtraction on
+those two sources with disjoint, shuffled and scattered at 1024.
+
+The interleaved DFA visits a fixed suffix chain for each spelling.
+The first prototype used only rule membership. Banking short ID and
+position CPU fell 8.7% and 6.9%, English medium 9.9% and 9.3%. But
+repeating a spelling now walks its entire chain. Conversely, skipping
+suffixes on a repeated rule is incorrect. With card|bank and ank|coin,
+the input "card bank" must still deliver ank.
+
+A logical bound check uses a dictionary with the first 32 powers of
+"a" and enough unrelated alternatives to keep the row active and
+disable local masks. At each end from 1 through 350, visit lengths
+min(end,32) down to 1. Stopping at the first repeated spelling visits
+381 outputs. Always walking the chain visits 10,704. Recording a
+spelling only when its rule repeats visits 412. For a chain that can
+continue, each spelling can pass through at most twice before later
+visits terminate the walk. This limits work without assuming repeated
+rules have identical suffixes.
+
+Recording all repeated rules' spellings saved about 7% of simulated
+instructions on banking short but only 3–4% on English medium.
+Restricting this second mark to spellings that have a DFA suffix
+saved about 7% on both. The global rule count is the spelling offset
+in this layout. Using the selected view's smaller rule count would
+alias high global rule IDs on ASCII subsets. Keep the old layout for
+shared spellings to check spelling membership before fanout.
+
+Test all four single-row and batch APIs together, with 6 ms blocks,
+both partitions, and the disjoint-1024 and shuffled-256 pairs from
+orders. The separate batch visitor reduced English batch CPU by
+6.7–9.4% in this check. Chinese medium disjoint-1024 position CPU
+rose 18.1% in batch and 19.4% for single rows. Moving that visitor
+out of line left the increases at 18.2% and 20.1%. The batch fast
+path is inactive for these Chinese rows. In the first build their
+simulated batch instructions changed from 6,340 to 6,345 for IDs
+and 6,518 to 6,515 for positions. The elapsed-time changes were
+reproducible despite similar work. The underlying cause is unconfirmed.
+
+Keep one visitor with a single-subscriber branch and a shared
+retirement check. Repeat the 6 ms comparison, adding scattered-1024
+as a control. Chinese medium disjoint-1024 changed by -0.3% and
+-1.0% CPU in batch, 0.0% and +0.1% on individual rows. Banking short
+disjoint-1024 and shuffled-256 saved 4.8–4.9% batch ID CPU and
+5.5–5.7% batch position CPU. English medium for those two orders
+ranged from -0.5% to +1.4%. Scattered-1024 English medium batch IDs
+fell 2.8% while positions rose 3.1%. Simulated instructions for those
+two controls rose 1.24% and fell 0.03%. The 1024 disjoint and shuffled
+instruction panels show 4.9–6.0% savings on banking short and changes
+within 1% on English medium. This is primarily a short-row improvement.
+The profile binary's text section grew by 1,288 bytes. A next experiment
+could move the decision about repeat evidence into the DFA output
+representation, so common suffix-free hits do not consult two tables.

@@ -142,6 +142,11 @@ fn finish_ordered(dfa: &Dfa, text: &[u8], done: usize, hit: &mut dyn FnMut(State
 }
 
 impl BatchDfa<'_> {
+    #[inline]
+    pub(crate) fn has_suffix(&self, pattern: usize) -> bool {
+        self.dfa.has_suffix(pattern)
+    }
+
     // A capped scan gives up the all-ASCII rejection in the full DFA.
     // Keep that rejection when no row can profit from a vector suffix.
     pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {

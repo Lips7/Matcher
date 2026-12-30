@@ -441,6 +441,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
     }
 
     #[inline]
+    pub(super) fn has_suffix(&self, pattern: usize) -> bool {
+        self.patterns[pattern].suffix != NONE
+    }
+
+    #[inline]
     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
         let mut id = self.heads[self.state_index(state)].id;
         std::iter::from_fn(move || {

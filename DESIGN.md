@@ -1037,11 +1037,14 @@ set at the first hit of a new document.
 For alternatives, interleave IDs and any positions covered by the
 compiler proof. Where subscription masks are available, keep one word
 per row across lane refills. Retire a row once its word is full.
-Otherwise each lane uses one bitmap with disjoint spelling and rule
-keys. Only the bitmap distinguishes a repeated spelling, which allows
-skipping its entire suffix chain. A new
-spelling whose subscribers are already known can still have a suffix
-that supplies another rule.
+Otherwise each lane uses a bitmap with separate spelling and rule
+keys. A repeated spelling can skip its entire suffix chain. A new
+spelling of an already proved rule can still have a suffix that
+supplies another rule. With [one subscriber per spelling](scripts/perf/short-membership.md#batch-suffix-delivery),
+check the global rule first. Only record a spelling if the rule was
+already present and the DFA has a suffix to visit. The first such
+visit delivers the chain and subsequent visits can skip it. Shared
+spellings still check spelling membership before walking subscribers.
 
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the

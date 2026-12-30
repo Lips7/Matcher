@@ -1510,3 +1510,40 @@ fn alternative_mask_rows_map_local_bits_across_unicode_fallbacks() {
         assert_eq!((hit.start, hit.end), (start, start + 3));
     }
 }
+
+#[test]
+fn alternative_rows_preserve_distinct_suffixes_after_rule_repeats() {
+    for p in [Transform::NONE, Transform::NORMALIZE] {
+        let mut b = Matcher::builder()
+            .add_expression(0, p, "card|bank")
+            .add_expression(1, p, "ank|coin");
+        for id in 2..130 {
+            b = b.add_expression(id, p, format!("word{id:03}|term{id:03}"));
+        }
+        let m = b.build().unwrap();
+        let long = "card bank ".repeat(50);
+        let rows = [
+            "card card bank bank",
+            "term129",
+            "",
+            "ＣＡＲＤ bank",
+            &long,
+            "bank",
+            "coin",
+            "word128 term128",
+            "absent",
+            "card",
+        ];
+        let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
+        if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
+            assert!(m.compiled.first_alternative_positions());
+            assert!(group.literal_masks().is_none());
+            assert!(group.single_subscribers().is_some());
+        }
+        check_batch_proofs(&m, &rows);
+        let results = m.batch_find_all(&rows);
+        let suffix = results[0].iter().find(|hit| hit.id == 1).unwrap();
+        assert_eq!((suffix.start, suffix.end), (11, 14));
+    }
+}
