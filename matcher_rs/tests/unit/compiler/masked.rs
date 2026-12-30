@@ -1256,3 +1256,32 @@ fn settled_counts_leave_longer_alternatives_live() {
         assert_eq!(m.find_all(&veto), [second]);
     }
 }
+
+#[test]
+fn joined_ids_keep_counted_polarity_across_edited_views() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "s{2,}~OFF")
+        .add_expression(2, Transform::NORMALIZE, "s{2,}~off")
+        .add_expression(3, Transform::NONE, "aa|x&s{0,1}")
+        .add_expression(4, Transform::NORMALIZE, "aa|x&s{0,1}")
+        .build()
+        .unwrap();
+    assert!(m.compiled.combined_index().is_some());
+    for n in [383, 384, 4095, 4096, 8192] {
+        for (prefix, expected) in [
+            ("ßx", &[2, 3][..]),
+            ("ßxOFF", &[3]),
+            ("ssxＯＦＦ", &[1]),
+            ("ssxOFF", &[]),
+        ] {
+            let text = format!("{prefix}{}", " ".repeat(n - prefix.len()));
+            let mut ids = m.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{prefix} at {n}");
+            for mut row in m.batch_match_ids(&[text.as_str(); 9]) {
+                row.sort_unstable();
+                assert_eq!(row, expected);
+            }
+        }
+    }
+}

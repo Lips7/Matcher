@@ -175,3 +175,58 @@ orders. Across both dictionary sizes CPU / wall time changed by
 rules still cost 14–20% more wall time for single IDs. This dictionary
 requires 66 counters. Check the cost of indexing counters independently
 of the 64-bit pending word before expanding the plan.
+
+## Larger counter lists
+
+An isolated trial against 8cb9d101 replaced the pending word with
+per-spelling lists of distinct byte-sized slots, moved raw scope to
+the counter record and tracked up to 256 counts on the stack. Each
+occurrence increments a counter if below its limit. The spelling can
+retire on an exact hit after all its counters saturate.
+
+Use the seven development groups with
+`{one-triple,all-range,range-33}/{match_ids_into,batch_match_ids}`,
+three pairs of four 5 ms blocks in both orders. Single IDs improved
+4.0% weighted by baseline cost. Short single and batch CPU increased
+13.8% and 10.5% respectively. On Chinese long range-33, instructions
+per single document changed from 301,577 to 301,924. On English long
+range-33 they fell from 227,868 to 179,937. Merely raising the counter
+limit does not address the cost of edits requiring source projection.
+Keep the pending word.
+
+## Can complete IDs avoid projection by splitting the scan?
+
+The range-33 counter trial did not address the cost of constructing
+source coordinates. On the same Chinese documents, profile the
+`match_ids_into` worker for 25 passes using Callgrind. In 8cb9d101 the
+joined scan spends instructions appending edit spans and translating
+hits back to source offsets. With 19377597 the two expression groups
+scan independently and can normalize into a plain string.
+
+Run both evidence partitions against 8cb9d101 with three pairs,
+four blocks and 5 ms slots. Use single IDs for
+`{zh-long,zh-sparse,en-long}-{links,mixed,one-count,one-triple,range-33,range-129,wide-65,wide-128}`.
+Separate the original groups with the existing group search loop,
+including local masks, independent anchors and final ID nominations.
+
+* The first trial selected separate groups on combined inputs of at
+  least 384 bytes failing the ASCII-case-only check. Chinese technical
+  range-33 gained about 15% CPU, but technical links rose from 112,286
+  to 195,221 instructions. A punctuation edit can be irrelevant to the
+  dictionary. Letting the scalar proof run first avoids the second scan.
+* The second trial kept tagged and dense proofs first. It tried separate
+  groups after both failed, only with packed fact tables and inputs at
+  least 4,096 bytes long. Test the same command again with mixed text.
+  In each partition zip the eight English prose lines with the eight
+  Chinese technical articles, English first, separated by one space.
+  Use the resulting lines as both long inputs. Keep links, one-count,
+  one-triple, range-33, range-129 and wide-65. With the English vocabulary
+  links cost 50–63% more CPU and one-count cost 99–106% more in the two
+  orders and partitions. Neither split is suitable for general use.
+
+Next evaluate a single scan that tracks which projected bytes came
+from edits. An unguarded, normalization-stable raw spelling only needs
+to know whether it intersects an edited span. Verify nonempty
+replacements, expansions, ASCII folds, overlapping aliases and late
+vetoes. Use the mixed input above to check transfer. Keep coordinates
+for guards, remapped raw spellings and position contracts.
