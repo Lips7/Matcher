@@ -202,13 +202,6 @@ impl Compiled {
             (group, None)
         } else {
             let group = &self.groups[0];
-            // Keep long Unicode rows on the source probe. ASCII rows
-            // may already have been ruled out without inspecting the index.
-            if text.len() >= crate::search::Impact::MIN_CHECK_BYTES
-                && group.source_prefix().is_some()
-            {
-                return false;
-            }
             let Some(index) = group.normalized.as_deref() else {
                 return false;
             };
@@ -246,6 +239,19 @@ impl Compiled {
             let _ = group.index.group_hits(text, hit);
             return true;
         };
+        // Keep the same collector across source and normalized scans.
+        // Only IDs can accept exact hits before ruling out relevant edits.
+        let goal = if positions {
+            Goal::Positions
+        } else {
+            Goal::Ids
+        };
+        if let Some((prefix, deferred)) = group.source_scan(text, goal)
+            && (prefix.visit(text, &mut hit).is_break()
+                || deferred.is_none_or(|impact| impact.clear(text)))
+        {
+            return true;
+        }
         if group.scan_aligned(index, text, &mut hit) {
             return true;
         }

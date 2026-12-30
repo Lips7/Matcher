@@ -2852,6 +2852,14 @@ fn source_alternatives_retry_only_missing_ids_and_keep_earliest_positions() {
             &format!("日历{pad}搜索"),
             &[(0, "日历"), (1, "搜索"), (2, "日历")],
         );
+        // Five source spellings promote Seen before an aligned alias
+        // and an expansion complete the missing rules. The two calendar
+        // alternatives start together, so the shorter source interval wins.
+        check_proofs(
+            &m,
+            &format!("播放明天查询导航现在{pad}搜索㏠历表"),
+            &[(0, "播放"), (1, "搜索"), (2, "㏠历")],
+        );
         check_proofs(&m, &format!("日历{pad}"), &[(0, "日历"), (2, "日历")]);
     }
 

@@ -114,3 +114,64 @@ Of 52 zh-medium rows, 51 reach the 128-byte source probe window.
 All are shorter than the 384-byte short collector limit. Holdout
 or-2 IDs rose from 1705 to 1770 instructions and positions rose from
 3085 to 3145. Test skipping collector setup before the source probe.
+
+## Reusing the collector for source probes
+
+After de4aec63, first delay scratch setup until a scan has been chosen.
+The Chinese paragraph disjoint position penalty narrowed to 1.4%.
+However, Chinese short direct IDs and positions rose 8.1/8.7% across
+six widths. Chinese commands against English banking paragraphs cost
+45.1/45.6% more CPU even with similar simulated ID work (320 to 323).
+Reject the build without attributing the timing difference to extra
+logical work. To reproduce the negative control add bank-medium-commands
+on both partitions and all four complete APIs.
+
+Instead, share the exact same source scan decision with exhaustive
+queries. The prefix index, normalized scanner and projected index all
+use the same spelling ordinals. For positions preflight the input
+before delivering any exact proof. For alternative IDs the original
+text can already prove membership. Stop on a complete set, or test
+whether edits could introduce further spellings. If necessary continue
+the normalized scan with the same spelling and rule sets. No fallback
+into the general complete query is needed. The regression test covers
+five exact spellings, an equal-width alias and a later expansion in
+one row.
+
+### Single collector results
+
+Against the same fff79d70 baseline, using the original 96-cell panel
+with default direct width. CPU / elapsed change in percent.
+
+| Source | Direct IDs | Direct positions | Disjoint IDs | Disjoint positions | Shared IDs | Shared positions |
+| --- | --- | --- | --- | --- | --- | --- |
+| zh-short | +2.1/+3.8 | +0.8/+0.8 | -29.4/-29.5 | -44.9/-47.7 | -28.1/-29.2 | -44.1/-44.0 |
+| bank-short | -0.2/-0.5 | -0.4/+0.3 | -13.8/-13.5 | -32.6/-32.9 | -12.8/-12.5 | -30.7/-30.9 |
+| zh-medium | -12.5/-13.0 | -11.0/-10.9 | -11.7/-11.9 | -19.3/-19.3 | -9.3/-9.4 | -22.6/-22.6 |
+| en-medium | +0.1/-0.3 | +3.9/+4.0 | -4.1/-4.0 | -5.8/-6.2 | -19.0/-18.6 | -11.4/-11.3 |
+
+All 24 zh-medium cells fell in CPU cost in both orders. Holdout direct
+IDs/positions changed from 2807/2888 to 2468/2470 simulated instructions,
+two-rule OR from 1705/3085 to 1514/2539 and shared-64 from 3457/3956
+to 3190/3101. The direct zh-short control rose from 556/555 to 565/564.
+The en-medium direct position timing increase came with only two extra
+simulated instructions (10917 to 10919). The profile executable's .text
+section grew 1,088 bytes over de4aec63, 1.99% over the baseline.
+
+Repeat direct at 4, 8, 16, 26, 64 and 256 words on a separate pinned CPU
+after an initial control shared a CPU with another pair. Across widths,
+CPU / elapsed for IDs then positions changed +1.8/+1.8% and +0.4/+0.5%
+on zh-short, -1.7/-1.7% and -0.7/-1.3% on bank-short, -8.4/-8.3% and
+-8.6/-8.7% on zh-medium, -0.4/-1.1% and -1.3/-2.2% on en-medium.
+The bank-medium commands negative control rose 2.3/2.3% and 2.2/1.4%.
+
+In the separately pinned batch panel, shared-64 CPU changed
+-21.2/-40.3% on zh-short, -11.2/-28.2% on bank-short, -7.3/-18.2%
+on zh-medium and -16.5/-9.4% on en-medium for IDs/positions. Direct
+batch zh-short IDs rose 4.6%. Complete article CPU ranged from -2.5%
+to +3.2%. Sparse Chinese direct find varied again (-20.6%), outside
+the changed collector. Avoid treating this as a witness speedup.
+
+Next compare existing batch row evidence against these single-row
+collectors. Test whether one reusable row index suffices for alternatives
+without losing ID early exit, suffix hits, or first source intervals.
+Include direct short rows and mixed scripts as controls.

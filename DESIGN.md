@@ -255,6 +255,9 @@ are nonempty separators, so exact source ranges suffice. For ID queries
 with alternatives the scanner may first deliver stable source hits. Only
 an incomplete set needs the edit check and a possible normalized retry.
 Positions require the check first because an edit may yield an earlier hit.
+Short rows use the same source scan decision and feed the selected
+collector directly. All three scans share spelling ordinals, so the
+source probe need not restart the query or discard completed ID proofs.
 The ordinary index stays in end order for projection and deletion scopes.
 See [the source probe comparison](scripts/perf/normalized-starts.md#source-probes-for-complete-results).
 

@@ -53,6 +53,19 @@ impl Group {
                 return Stream::Separate;
             }
         }
+        if let Some((prefix, deferred)) = self.source_scan(text, goal) {
+            return Stream::Source(prefix, deferred);
+        }
+        self.stream_dfa(text, goal)
+            .map_or(Stream::Separate, Stream::Single)
+    }
+
+    #[inline]
+    pub(super) fn source_scan(
+        &self,
+        text: &str,
+        goal: Goal,
+    ) -> Option<(&crate::search::InStartOrder, Option<&crate::search::Impact>)> {
         // A source scan is complete if no edit can supply a dictionary
         // character. Leave unbounded inputs to the tiled scanner.
         if (crate::search::Impact::MIN_CHECK_BYTES..=crate::views::CACHE_BYTES)
@@ -63,14 +76,13 @@ impl Group {
             // Several spellings can satisfy one rule. The source may
             // settle all IDs long before the end of the document.
             if matches!(goal, Goal::Ids) && !self.single_posting_literals() {
-                return Stream::Source(prefix, Some(impact));
+                return Some((prefix, Some(impact)));
             }
             if impact.clear(text) {
-                return Stream::Source(prefix, None);
+                return Some((prefix, None));
             }
         }
-        self.stream_dfa(text, goal)
-            .map_or(Stream::Separate, Stream::Single)
+        None
     }
 
     #[inline]
