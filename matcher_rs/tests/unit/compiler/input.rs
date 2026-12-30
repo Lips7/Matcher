@@ -2249,3 +2249,58 @@ fn complete_scans_keep_aliases_across_the_byte_lane_threshold() {
         }
     }
 }
+
+#[test]
+fn normalized_masks_keep_late_vetoes_and_replay_expansions() {
+    for direct in [false, true] {
+        let mut b = Matcher::builder()
+            .add_expression(1, P::NORMALIZE, "σ猫&犬~会社")
+            .add_expression(2, P::NORMALIZE, "犬株&社猫~雨")
+            .add_expression(3, P::NORMALIZE, "猫~犬");
+        if direct {
+            for (i, k) in ["雪", "雲", "風", "星", "岸"].into_iter().enumerate() {
+                b = b.add_literal(10 + i as u32, P::NORMALIZE, k);
+            }
+        }
+        let mut m = b.build().unwrap();
+        let docs = [
+            "Σ猫犬",
+            "Σ猫犬㍿",
+            "犬㍿猫",
+            "犬㍿猫雨",
+            "雪Σ猫犬㍿",
+            "犬株社猫",
+            "猫犬",
+            "猫",
+            "a",
+            "",
+        ];
+        let snapshot = |m: &Matcher| {
+            docs.map(|s| {
+                let mut ids = m.match_ids(s);
+                ids.sort_unstable();
+                assert_eq!(m.is_match(s), !ids.is_empty());
+                if let Some(id) = m.find_any(s) {
+                    assert!(ids.contains(&id));
+                } else {
+                    assert!(ids.is_empty());
+                }
+                ids
+            })
+        };
+        let actual = snapshot(&m);
+        assert_eq!(actual[0], [1]);
+        assert!(actual[1].is_empty());
+        assert_eq!(actual[2], [2]);
+        let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+        assert!(group.local_masks().is_some());
+        assert!(
+            Arc::get_mut(&mut group.dictionary)
+                .unwrap()
+                .normalized
+                .take()
+                .is_some()
+        );
+        assert_eq!(actual, snapshot(&m));
+    }
+}

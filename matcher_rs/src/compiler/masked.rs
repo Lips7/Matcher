@@ -13,11 +13,23 @@ pub(crate) struct RuleMasks {
 impl RuleMasks {
     #[inline]
     pub(crate) fn prove(&self, index: &Index, view: &str, witness: bool) -> u64 {
+        self.scan(index, view, witness, None)
+            .expect("ordinary view")
+    }
+
+    #[inline]
+    pub(crate) fn scan(
+        &self,
+        index: &Index,
+        view: &str,
+        witness: bool,
+        normalized: Option<&crate::search::Normalized>,
+    ) -> Option<u64> {
         let mut masks = self.initial;
         // A witness needs one final rule. To finish a full query early,
         // every rule must be final, which is possible here without vetoes.
         let early = self.no_veto != 0 && (witness || self.no_veto == !masks[3]);
-        let found = index.group_ids(view, early, |term| {
+        let mut visit = |term: usize| {
             let hit = self.patterns[term];
             masks[0] |= hit[0];
             masks[1] |= hit[1];
@@ -33,11 +45,20 @@ impl RuleMasks {
                 }
             }
             ControlFlow::Continue(())
-        });
-        match found {
+        };
+        let found = if let Some(scalar) = normalized {
+            match scalar.scan(index, view, |id, _| visit(id)) {
+                ControlFlow::Break(bits) => return Some(bits),
+                ControlFlow::Continue(Some(_)) => return None,
+                ControlFlow::Continue(None) => ControlFlow::Continue(()),
+            }
+        } else {
+            index.group_ids(view, early, visit)
+        };
+        Some(match found {
             ControlFlow::Break(proved) => proved,
             ControlFlow::Continue(()) => masks[0] & masks[1] & masks[2] & !masks[3],
-        }
+        })
     }
 
     // All indexed words survive the transform. A complete raw scan

@@ -597,3 +597,42 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
     }
     check_batch_proofs(&m, &rows);
 }
+
+#[test]
+fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
+    let m = [
+        "abcd", "bc", "ab", "day", "cat", "ear", "dog", "fee", "abc", "go", "tea", "口abc", "bar",
+        "far", "key", "hello", "hill", "alpha", "zoo", "ice", "low", "cash", "beta", "sky", "plan",
+        "rate", "hot", "time", "ago", "mark", "gear", "word",
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(Matcher::builder(), |b, (i, k)| {
+        b.add_literal(i as u32 + 10, Transform::NORMALIZE, k)
+    })
+    .add_literal(1, Transform::NORMALIZE, "AB")
+    .build()
+    .unwrap();
+    let late = format!("{}ABC", ".".repeat(384));
+    let docs = [
+        "ABCD",
+        "口ABC",
+        "ab",
+        "“aBcD”",
+        "ＡＢＣＤ",
+        "fee",
+        "ﬀee",
+        "",
+        "no",
+        "🍒",
+        &late,
+        "BC",
+        "Alpha",
+    ];
+    for n in [7, 8, 63, 64, 65, 137] {
+        let rows: Vec<_> = docs.iter().copied().cycle().take(n).collect();
+        let result = m.batch_find(&rows);
+        assert_eq!(result, rows.iter().map(|s| m.find(s)).collect::<Vec<_>>());
+        assert_eq!(m.compiled.aligned_literal_first(&rows).is_some(), n >= 63);
+    }
+}

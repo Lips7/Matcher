@@ -33,16 +33,24 @@ impl Compiled {
         };
         let masks = group.local_masks()?;
         let buffer = &mut scratch.projection.text;
-        let view = group.search_pipeline(text).apply_with(text, buffer);
-        let proved = masks.prove(&group.index, &view, witness);
-        buffer.recycle(view);
+        let proved = group
+            .normalized_index(text)
+            .and_then(|index| masks.scan(&group.index, text, witness, Some(index)))
+            .unwrap_or_else(|| {
+                let view = group.search_pipeline(text).apply_with(text, buffer);
+                let proved = masks.prove(&group.index, &view, witness);
+                buffer.recycle(view);
+                proved
+            });
         let rules = self.general_rules();
         Some(mask_rules(group, proved).map(move |id| rules[id].id()))
     }
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
         let rules = self.general_rules();
-        if let Some(group) = self.direct_majority() {
+        if let Some(group) = self.direct_majority()
+            && group.normalized_index(text).is_none()
+        {
             // A direct raw hit survives scalar transforms if the dictionary
             // is stable. Only a complete identity scan may prove absence.
             let hit = if group.stable_terms {

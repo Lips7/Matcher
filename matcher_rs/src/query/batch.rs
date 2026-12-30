@@ -69,6 +69,52 @@ fn eligible<'a, const SHORT_ROWS: usize>(
 }
 
 impl Compiled {
+    // With one literal view the DFA can settle the earliest source span.
+    // Multiple subscribers of the same pattern tie on both endpoints.
+    fn aligned_literal_first(&self, texts: &[&str]) -> Option<Vec<Option<Match>>> {
+        if texts.len() < MIN_BATCH || !self.literal_queries() {
+            return None;
+        }
+        let [group] = self.groups.as_slice() else {
+            return None;
+        };
+        if group.pipeline != crate::Transform::NONE
+            && !(group.pipeline == crate::Transform::NORMALIZE && group.ascii_folded)
+        {
+            return None;
+        }
+        let batch = group.index.batch_dfa()?;
+        texts
+            .iter()
+            .filter(|text| (1..MIN_EVIDENCE_BYTES).contains(&text.len()))
+            .nth(MIN_BATCH - 1)?;
+        let rules = self.general_rules();
+        let mut output = vec![None; texts.len()];
+        const TILE: usize = 64;
+        for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
+            let mut active = [""; TILE];
+            for (i, &text) in rows.iter().enumerate() {
+                // Preserve the original row number. A projected row has
+                // its own fallback and cannot be revisited by the DFA.
+                if text.len() < MIN_EVIDENCE_BYTES
+                    && (!group.ascii_folded || crate::views::only_ascii_case_changes(text))
+                {
+                    active[i] = text;
+                } else {
+                    slots[i] = self.find(text);
+                }
+            }
+            batch.earliest(&active[..rows.len()], |i, hit| {
+                slots[i] = Some(Match {
+                    id: rules[group.first_subscriber(hit.pattern).0].id(),
+                    start: hit.start,
+                    end: hit.end,
+                });
+            });
+        }
+        Some(output)
+    }
+
     // Only one self-contained expression dictionary can settle every rule.
     // Preserve the early exit when a direct hit can settle the first proof.
     fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
@@ -240,6 +286,9 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+        if let Some(output) = compiled.aligned_literal_first(texts) {
+            return output;
+        }
         let Some(plan) = compiled.proof_rows(texts) else {
             return texts.iter().map(|text| compiled.find(text)).collect();
         };

@@ -625,6 +625,9 @@ A [self-contained mask](matcher_rs/src/compiler/masked.rs) can settle a small
 group without preparing shared evidence. When every term survives the
 transform, a raw hit may already prove a rule without vetoes. A potential
 veto still needs the transformed view unless the input was unchanged.
+For a single normalized group the scalar trie can feed term IDs directly
+into the same mask. A final witness may stop early. If an expansion needs
+projection, discard the partial mask and replay on the complete view.
 
 A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
 deletion-tolerant rules together. A hit across a deletion proves only the
@@ -653,7 +656,10 @@ document. [Search](matcher_rs/src/search/batch.rs) owns DFA state and
 interleaves independent scans. For eligible literal batches with at least
 four nonempty short rows, `batch_find` follows the first matching state only
 while a later match could start earlier. Refilling a lane resets its state
-and retains the same transition table.
+and retains the same transition table. A single general literal group
+can also use this scan with eight short rows when its dictionary accepts
+raw bytes or folds ASCII case. Rows needing further normalization and
+long rows use individual searches and keep their original output slots.
 
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the
@@ -740,6 +746,8 @@ The opt-in [evidence suite](matcher_rs/benches/suite/evidence.rs) keeps
 documents and vocabulary fixed while changing the rule structure. Compare
 direct words, conjunctions with vetoes, a mixture with counts, and mostly
 direct rules. These four shapes alternate raw and normalized spellings.
+The `normalized-direct`, `normalized-links` and `normalized-mostly`
+controls apply normalization to every rule in their respective shapes.
 Two further shapes reuse fixed normalized dictionaries on every input.
 `commands` uses only the Chinese vocabulary, so ASCII documents measure
 whole-group rejection. `bilingual` adds the banking vocabulary and

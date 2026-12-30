@@ -9,6 +9,8 @@ const COMMANDS: &str = "播放 音乐 明天 天气 查询 附近 导航 闹钟 
 const PROSE: &str = "the and he you in of on not with she who have as his this but my her that at from one has be for it";
 
 fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
+    let normalized = shape.starts_with("normalized-");
+    let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
     words
         .iter()
@@ -17,7 +19,7 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
             // Fixed rotations supply distinct partners without consulting the text.
             let b = words[(i + 7) % words.len()];
             let c = words[(i + 13) % words.len()];
-            let transform = if i % 2 == 0 {
+            let transform = if !normalized && i % 2 == 0 {
                 Transform::NONE
             } else {
                 Transform::NORMALIZE
@@ -63,6 +65,9 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "mostly",
             "commands",
             "bilingual",
+            "normalized-direct",
+            "normalized-links",
+            "normalized-mostly",
         ] {
             let case = format!("{name}-{shape}");
             if !runner.selected(suite, &case) {

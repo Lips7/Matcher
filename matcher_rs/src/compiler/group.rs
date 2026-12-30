@@ -319,7 +319,8 @@ impl Group {
                 && crate::views::NORMALIZE_NONEMPTY
             {
                 normalized = crate::search::Normalized::shared(&index, false);
-            } else if matches!(source.plan, EvaluationPlan::Literals)
+            } else if (matches!(source.plan, EvaluationPlan::Literals)
+                || (masks.is_some() && rules.len() == source.rules.len()))
                 && literals.len() > 1
                 && pipeline == Transform::NORMALIZE
                 && !ascii_folded
