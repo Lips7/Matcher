@@ -52,3 +52,19 @@ stays unresolved. A shared direction alone cannot establish significance.
   [short aligned answers](aligned-answers.md).
 * Chinese medium normalized direct batch_find rose about 8% CPU
   across the partitions. The corresponding batch API overall fell 2%.
+
+## Follow-up on batch_find
+
+Compare 7fecb302 to 823f269b with the same procedure at 9 ms.
+
+```bash
+first=(evidence{,-holdout}/{zh-medium,en-medium,zh-short,bank-short}-normalized-{direct,shared-or-256}/{batch_find,find})
+```
+
+Chinese medium direct uses the single-row find fallback for every row.
+The normalized dictionary has no folded ASCII batch DFA here. CPU rose
+2.9% batch and 2.7% single. Wall rose 3.3% and 2.8%. On holdout,
+single find went from 1119 to 996 simulated instructions per row.
+The shared-256 control moved +0.2% batch and -5.3% single CPU.
+English medium direct fell 16.1% batch and 24.7% single. Test the
+single-query start filter before changing batch dispatch.
