@@ -17,7 +17,8 @@ impl Group {
         self.unguarded && self.uncounted
     }
 
-    // Keep the buffered DFA for denser full blocks.
+    // Keep the buffered DFA for denser full blocks. The positional proof
+    // horizon is only valid in the absence of this start-order plan.
     #[inline]
     pub(crate) fn independent_starts(&self, text: &str) -> Option<&crate::search::Quads> {
         self.quads

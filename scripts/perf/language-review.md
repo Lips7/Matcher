@@ -399,3 +399,30 @@ agreed at each size. Dense find and balanced find_all cost 13.07% and
 these losses. Keep the result contracts separate when evaluating batch
 changes. The [packed proof path](fanout.md) reduces ID evidence after a
 row is delivered and leaves range delivery alone.
+
+## Mixed dictionary folding
+
+The 52 distinct terms in the bilingual fixture combine Chinese commands
+and English banking words. A term containing no ASCII letter prevents
+the entire dictionary from using ASCII folding. Check both partitions
+with all eight document groups and the bilingual dictionary, using
+is_match, find, match_ids_into, find_all_into, batch_match_ids and
+batch_find_all. Use swapped binaries, three process pairs, four blocks
+and four milliseconds per block. Results below are CPU cost changes
+against 3e075d75, with independent signature checks for all 96 cells.
+
+* Removing the per-term ASCII requirement and counting only alphabetic
+  ASCII starts cut bank-short cost by 23–53%. However this displaced
+  the scalar normalization index. Chinese long is_match cost rose
+  1310% and find rose 1081%. Chinese short queries also regressed.
+* Restricting admission to a single normalized literal dictionary with
+  at least four distinct ASCII letter starts and retaining normalized
+  labels recovered most of the loss. Bank-short still saved 22–52%.
+  Long Chinese find_all_into and match_ids_into saved 38% and 31%.
+  However Chinese long is_match cost 16% more, find cost 12% more
+  and medium Chinese match_ids_into cost 13% more.
+
+Keep the existing admission criteria pending an alternative that can
+reuse scalar labels without penalizing common non-ASCII queries.
+These tests use a mixed dictionary. They do not establish performance
+on code-switched documents.

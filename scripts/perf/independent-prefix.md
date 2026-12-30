@@ -22,7 +22,7 @@ at 辰 stopped the scan before a shorter alternative ending at 辛. Both
 find and find_all returned bytes 0..36 instead of 0..24. The regression
 test short_alternative_after_long_overlap_improves_finish exercises
 5, 8 and 16 spellings. The initial fix disabled the cutoff for prefix scans.
-The revised bound uses the maximum view end E across all first proofs,
+A subsequent experiment used the maximum view end E across all first proofs,
 including any earlier long spelling. At an end >= E + maximum word
 length, that word starts at or beyond E. A start-ordered scanner can
 only report later starts. An end-ordered scanner has the same lower
@@ -142,6 +142,13 @@ changing only query/position.rs from 8f3abf65. Run both partitions
 with raw-only-requires and normalized-requires on all eight document
 groups for find and find_all_into (five milliseconds per block).
 The 64 cases changed CPU / elapsed -0.5/+0.9% for find and +0.2/+0.8%
-for find_all_into. Medium CPU increased about 1% on both. Retain the
-common correctness condition to avoid tying result logic to backend
-selection. These measurements do not establish a general speedup.
+for find_all_into. Medium CPU increased about 1% on both. The common condition did not establish a general speedup.
+
+Revert the bound experiment from 3e075d75. In an isolated comparison
+with the same driver, four pairs and 9 ms blocks, long English raw IDs
+cost 4.1% more CPU and 4.0% more elapsed. The ID path does not read the
+position cutoff. Callgrind on the holdout measured 150068 vs 150069
+instructions per long document and 8846.52 vs 8846.49 on paragraphs,
+with matching result signatures. The timings are binary-specific and
+do not establish extra algorithmic work. Keep the existing exclusion
+of start-ordered plans and the two positive-only benchmark shapes.

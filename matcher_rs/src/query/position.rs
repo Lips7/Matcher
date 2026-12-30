@@ -1338,7 +1338,11 @@ impl Compiled {
         scratch: &mut Scratch,
         veto: Option<&str>,
     ) -> ControlFlow<()> {
-        let direct = self.direct_proofs() || veto.is_some();
+        // The proof horizon is valid for end-ordered hits only.
+        let direct = veto.is_some()
+            || (self.direct_proofs()
+                && !matches!(group.index, crate::search::Index::Prefix(_))
+                && group.independent_starts(view.text()).is_none());
         let mut resolve = pipeline.source_ranges(text);
         let scan = group.independent_evidence(
             view.text(),
@@ -1381,7 +1385,6 @@ impl Scratch {
         self.positions.clear();
         let mut remaining = group.distinct_conditions - usize::from(veto);
         self.patterns.begin(0);
-        let mut latest = 0;
         let mut stop_at = usize::MAX;
         move |pattern, span| {
             if span.end >= stop_at {
@@ -1408,14 +1411,9 @@ impl Scratch {
                     pending -= 1;
                 }
                 if direct && progress == Progress::Reached {
-                    // Prefix probes report starts in order. The last new
-                    // proof can end before an earlier, longer spelling.
-                    latest = latest.max(span.end);
                     remaining -= 1;
                     if remaining == 0 {
-                        // At this end even the longest word starts at or
-                        // after every proof, in either traversal order.
-                        stop_at = latest.saturating_add(group.index.max_pattern_len());
+                        stop_at = span.end.saturating_add(group.index.max_pattern_len());
                     }
                 }
                 ControlFlow::Continue(())
