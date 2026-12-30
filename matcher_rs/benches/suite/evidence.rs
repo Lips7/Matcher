@@ -26,13 +26,20 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let words: Vec<_> = words.split_whitespace().collect();
     // Overlapping pairs keep two subscribers per spelling as the
     // vocabulary grows. Neither the pairings nor fanout depend on hits.
-    if shape == "shared-or" {
+    if matches!(shape, "shared-or" | "reversed-or") {
         return words
             .iter()
             .enumerate()
             .map(|(i, word)| {
                 let next = words[(i + 1) % words.len()];
-                (Transform::NORMALIZE, i as u32, format!("{word}|{next}"))
+                // The compiler sorts by public ID. Reverse the IDs, keeping
+                // exactly the same spelling pairs and subscriber fanout.
+                let id = if shape == "reversed-or" {
+                    words.len() - 1 - i
+                } else {
+                    i
+                };
+                (Transform::NORMALIZE, id as u32, format!("{word}|{next}"))
             })
             .collect();
     }
@@ -232,7 +239,9 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "raw-only-or-25",
             "normalized-shared-or-16",
             "normalized-shared-or-64",
+            "normalized-shared-or-65",
             "normalized-shared-or-256",
+            "normalized-reversed-or-256",
             "normalized-links-8",
             "normalized-links-16",
             "normalized-links-32",
@@ -339,6 +348,7 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .or_else(|| shape.strip_prefix("range-"))
                 .or_else(|| shape.strip_prefix("normalized-direct-"))
                 .or_else(|| shape.strip_prefix("normalized-shared-or-"))
+                .or_else(|| shape.strip_prefix("normalized-reversed-or-"))
                 .or_else(|| shape.strip_prefix("normalized-links-"))
                 .or_else(|| shape.strip_prefix("raw-only-all-range-"))
             {
