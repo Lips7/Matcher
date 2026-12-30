@@ -737,6 +737,15 @@ existing source-range scanner. It retains prefix evidence and resumes
 with overlap at the first edit requiring projection. Keep the local anchor
 plan when present because it can omit the shared target table.
 
+For an unguarded, presence-only group with at most 64 spellings, the
+compiler checks whether each spelling has exactly one target and its
+fact ID equals the spelling ID. In that case the mask can also settle
+positions on short aligned inputs. Save the first source span once per
+spelling. After applying all vetoes, only surviving rules need the
+minimum start and maximum end of their positive terms. A required
+projection discards this local result before any emission and retries
+the usual position path. See [position masks](scripts/perf/position-masks.md).
+
 When neither group has a local anchor, an unguarded spelling can
 feed both scopes in one pass if its distinct facts after sharing stay
 below the anchor threshold. Many subscribers can consume a single

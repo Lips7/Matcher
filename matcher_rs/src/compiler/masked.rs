@@ -9,6 +9,8 @@ use crate::{
 type EdgeMasks = [[u64; 4]; 4];
 
 pub(crate) struct RuleMasks {
+    // Each spelling is the sole source of the fact with the same index.
+    pub(crate) direct_positions: bool,
     // Indexed by pattern ID. The fourth lane contains all veto subscribers.
     patterns: Vec<[u64; 4]>,
     initial: [u64; 4],
@@ -365,6 +367,51 @@ impl Proof {
 }
 
 impl RuleMasks {
+    pub(crate) fn positions(
+        &self,
+        group: &super::Group,
+        text: &str,
+        spans: &mut [(u16, u16); 64],
+    ) -> Option<u64> {
+        let labels = if group.pipeline == crate::Transform::NONE
+            || (group.ascii_folded && group.fold_preserves_spans(text))
+        {
+            None
+        } else {
+            Some(group.normalized_index(text)?)
+        };
+        let mut proof = Proof::new(self);
+        let mut remaining = self.patterns.len();
+        let visit = |p: usize, span: std::ops::Range<usize>| {
+            let bit = 1u64 << p;
+            if proof.delivered & bit != 0 {
+                return ControlFlow::Continue(());
+            }
+            proof.delivered |= bit;
+            spans[p] = (span.start as u16, span.end as u16);
+            proof.merge(self.patterns[p], u64::MAX)?;
+            remaining -= 1;
+            if remaining == 0 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        };
+        if let Some(labels) = labels {
+            // A width-changing edit can add a hit or a veto. No partial
+            // proof escapes when we retry with a projected view.
+            if matches!(
+                labels.scan(&group.index, text, visit),
+                ControlFlow::Continue(Some(_))
+            ) {
+                return None;
+            }
+        } else {
+            let _ = group.independent_evidence(text, self.no_veto != 0, visit);
+        }
+        Some(proof.proved())
+    }
+
     #[inline]
     pub(crate) fn scan_view(
         &self,
@@ -587,6 +634,7 @@ impl RuleMasks {
             patterns.push(masks);
         }
         Some(RuleMasks {
+            direct_positions: false,
             twice,
             edges: edges.into_boxed_slice(),
             patterns,

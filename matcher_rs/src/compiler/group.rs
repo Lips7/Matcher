@@ -387,6 +387,18 @@ impl Group {
                 normalized = crate::search::Normalized::shared(&index, true)
                     .or_else(|| crate::search::Normalized::build(&literals));
             }
+            if let Some(plan) = &mut masks {
+                plan.direct_positions = !joint
+                    && rules.len() == source.rules.len()
+                    && unguarded
+                    && uncounted
+                    && evidence.len() == literals.len()
+                    && evidence.len() <= 64
+                    && evidence
+                        .iter()
+                        .enumerate()
+                        .all(|(p, row)| row.len() == 1 && row[0].fact == p);
+            }
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),

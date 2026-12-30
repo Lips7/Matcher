@@ -1051,6 +1051,14 @@ impl Compiled {
         scratch: &mut Scratch,
         mut emit: impl FnMut(Match),
     ) {
+        if text.len() < crate::search::MIN_BLOCK_BYTES
+            && let [group] = self.groups.as_slice()
+            && let Some(masks) = group.local_masks()
+            && masks.direct_positions
+            && self.emit_masked_positions(group, masks, text, &mut emit)
+        {
+            return;
+        }
         // Joined and raw scans have no competing views. Keep the shared
         // projection setup and its buffers in the multi-view path.
         scratch.ranges.clear();
@@ -1093,6 +1101,37 @@ impl Compiled {
             }
         }
         self.emit_positions(scratch, emit);
+    }
+
+    #[inline(never)]
+    fn emit_masked_positions(
+        &self,
+        group: &Group,
+        masks: &crate::compiler::RuleMasks,
+        text: &str,
+        mut emit: impl FnMut(Match),
+    ) -> bool {
+        const { assert!(crate::search::MIN_BLOCK_BYTES <= u16::MAX as usize) };
+        let mut spans = [(0u16, 0u16); 64];
+        let Some(proved) = masks.positions(group, text, &mut spans) else {
+            return false;
+        };
+        let rules = self.general_rules();
+        for id in super::evaluate::mask_rules(group, proved) {
+            let rule = &rules[id];
+            let mut start = u16::MAX;
+            let mut end = 0;
+            for &fact in &self.facts.conditions(rules, id)[..rule.positive] {
+                start = start.min(spans[fact].0);
+                end = end.max(spans[fact].1);
+            }
+            emit(Match {
+                id: rule.id(),
+                start: start as usize,
+                end: end as usize,
+            });
+        }
+        true
     }
 
     pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {

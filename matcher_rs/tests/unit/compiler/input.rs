@@ -2658,3 +2658,46 @@ fn short_alternative_after_long_overlap_improves_finish() {
         check_proofs(&matcher, text, &[(0, "甲乙丙丁戊己庚辛")]);
     }
 }
+
+#[test]
+fn direct_position_masks_keep_shared_conditions_and_late_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(90, P::NORMALIZE, "猫&犬~会社")
+        .add_expression(2, P::NORMALIZE, "猫&山")
+        .add_expression(99, P::NORMALIZE, "猫&山")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    let masks = group.local_masks().unwrap();
+    assert!(masks.direct_positions);
+    let mut spans = [(0, 0); 64];
+    assert!(masks.positions(group, "猫犬山", &mut spans).is_some());
+    assert!(masks.positions(group, "猫犬山㍿", &mut spans).is_none());
+    check_proofs(&m, "猫犬山", &[(2, "猫犬山"), (90, "猫犬"), (99, "猫犬山")]);
+    check_proofs(&m, "猫犬山㍿", &[(2, "猫犬山"), (99, "猫犬山")]);
+    check_proofs(
+        &m,
+        &format!("猫犬山{}㍿", "水".repeat(1200)),
+        &[(2, "猫犬山"), (99, "猫犬山")],
+    );
+}
+
+#[test]
+fn direct_position_masks_preserve_first_spans_at_capacity() {
+    for size in [64, 65] {
+        let mut b = Matcher::builder();
+        for i in 1..size {
+            b = b.add_expression(i, P::NONE, format!("common&x{i:02}"));
+        }
+        let m = b.build().unwrap();
+        let g = &m.compiled.groups[0];
+        assert_eq!(g.local_masks().unwrap().direct_positions, size == 64);
+        check_proofs(&m, "x63 common x63", &[(63, "x63 common")]);
+    }
+    let m = Matcher::builder()
+        .add_expression(3, P::NONE, "a&b")
+        .add_expression(7, P::NONE, "a&c")
+        .build()
+        .unwrap();
+    check_proofs(&m, &"abc".repeat(1300), &[(3, "ab"), (7, "abc")]);
+}
