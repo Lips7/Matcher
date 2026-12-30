@@ -193,3 +193,22 @@ Development has 90 positive and 156 empty rows, holdout 78 and 170.
 Run the three 1024 orders on each subset with 7 ms blocks. The
 out-of-line visitor cost 6.9–12.0% more CPU on empty IDs. The inlined
 visitor saved 3.9–5.2% on empty IDs and 11.0–13.5% on positive IDs.
+
+### Isolated rerun at 99a60bd4
+
+Repeat orders at 6 ms per block without concurrent compilers or
+other benchmarks. Figures are percent changes against 6795500d.
+Use CPU and elapsed time per input row, weighted by baseline cost
+within each corpus. The panel is specific to single-subscriber pairs.
+
+| Source | ID CPU | ID wall | Position CPU | Position wall |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese short | -8.6 | -8.6 | -9.8 | -9.8 |
+| Banking short | -6.7 | -6.6 | -13.2 | -13.1 |
+| Chinese medium | -13.4 | -13.5 | -14.2 | -14.2 |
+| English medium | -26.5 | -26.5 | -23.1 | -22.9 |
+
+A separate 7 ms ID control used shared-or-64 and scattered-or-256/1024
+with the same sources and partitions. English medium scattered-1024
+cost 4.4% more CPU. The other eleven controls ranged from -3.5% to
++1.7%. Shared spellings still need the general subscriber walk.
