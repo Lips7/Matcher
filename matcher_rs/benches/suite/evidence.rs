@@ -14,13 +14,22 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
-    words
-        .iter()
-        .enumerate()
-        .map(|(i, a)| {
+    // Change subscriber fanout without adding spellings. Each full turn
+    // keeps the same primary terms and varies the two partners.
+    let (shape, size) = match shape {
+        "links-64" => ("links", 64),
+        "links-65" => ("links", 65),
+        "links-128" => ("links", 128),
+        "links-256" => ("links", 256),
+        _ => (shape, words.len()),
+    };
+    (0..size)
+        .map(|i| {
+            let a = words[i % words.len()];
+            let turn = i / words.len();
             // Fixed rotations supply distinct partners without consulting the text.
-            let b = words[(i + 7) % words.len()];
-            let c = words[(i + 13) % words.len()];
+            let b = words[(i + 7 + turn) % words.len()];
+            let c = words[(i + 13 + turn) % words.len()];
             let transform = if compact && i % 2 == 0 {
                 Transform::NORMALIZE | Transform::DELETE
             } else if !normalized && i % 2 == 0 {
@@ -29,7 +38,12 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
                 Transform::NORMALIZE
             };
             let rule = match (shape, i % 4) {
-                ("links", _) | ("mostly", 0) | ("mixed", 1) => format!("{a}&{b}~{c}"),
+                ("one-count", _) if i == 1 => format!("{a}{{2,}}&{b}~{c}"),
+                ("one-triple", _) if i == 1 => format!("{a}{{3,}}&{b}~{c}"),
+                ("one-guard", _) if i == 1 => format!(r"\b{a}\b&{b}~{c}"),
+                ("one-count" | "one-triple" | "one-guard" | "links", _)
+                | ("mostly", 0)
+                | ("mixed", 1) => format!("{a}&{b}~{c}"),
                 ("mixed", 2) => format!("{a}~{b}"),
                 ("mixed", 3) => format!("{a}{{2,}}"),
                 _ => a.to_string(),
@@ -56,6 +70,20 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "direct",
             "links",
             "mixed",
+            "one-count",
+            "one-triple",
+            "one-guard",
+            "links-64",
+            "links-65",
+            "links-128",
+            "links-256",
+            "wide-63",
+            "wide-64",
+            "wide-65",
+            "wide-127",
+            "wide-128",
+            "wide-129",
+            "wide-256",
             "mostly",
             "commands",
             "bilingual",
@@ -86,7 +114,22 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             grouped.iter().map(String::as_str).collect()
         };
         for (shape, case) in cases {
-            let rules = if matches!(shape, "commands" | "bilingual") {
+            let rules = if let Some(size) = shape.strip_prefix("wide-") {
+                // Hold fanout at three while crossing rule word boundaries.
+                // Keep the frequent core and grow a distinct dictionary tail.
+                let size: usize = size.parse().unwrap();
+                let lang = if file.starts_with("zh-") { "zh" } else { "en" };
+                let tail = data.read(&format!("{lang}-1024.txt"));
+                let mut seen = std::collections::BTreeSet::new();
+                let vocabulary: Vec<_> = words
+                    .split_whitespace()
+                    .chain(tail.split_whitespace())
+                    .filter(|word| seen.insert(*word))
+                    .take(size)
+                    .collect();
+                assert_eq!(vocabulary.len(), size);
+                rules(&vocabulary.join(" "), "links")
+            } else if matches!(shape, "commands" | "bilingual") {
                 COMMANDS
                     .split_whitespace()
                     .chain(BANK.split_whitespace().filter(|_| shape == "bilingual"))
