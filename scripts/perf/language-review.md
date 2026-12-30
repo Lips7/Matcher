@@ -524,3 +524,33 @@ The simulated backend does not reproduce VBMI execution.
 | zh-short | +3.2% | +2.1% | +2.0% | +4.5% |
 | zh-medium | +2.1% | +1.5% | +0.5% | +1.4% |
 | zh-long | +0.04% | -0.02% | +0.01% | +0.01% |
+
+### Native checks
+
+Two 168-cell runs used both partitions, seven document sources and
+six APIs. The cross-build comparison used 9471f158 and f43d1f95
+with the ordinary bilingual dictionary and normalized-direct as a
+control. The same-executable comparison used the seven bilingual
+sources plus the seven synthetic cases above. Signatures matched.
+The entries below are CPU / elapsed changes in percent for the
+same-executable bilingual comparison at equal document frequency.
+
+| Source | is_match | find | match_ids_into | find_all_into | batch_match_ids | batch_find_all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| bank-short | -50.1/-50.3 | -35.4/-39.6 | -26.3/-27.1 | -20.8/-20.8 | -49.9/-54.8 | -56.0/-56.0 |
+| en-medium | -15.5/-15.7 | -21.2/-24.4 | -14.0/-14.0 | -15.6/-14.9 | -38.3/-42.5 | -27.4/-27.7 |
+| zh-short | +1.6/+1.7 | -0.6/+0.4 | -0.9/+1.6 | +1.9/+2.0 | -5.5/-7.6 | +1.5/+1.6 |
+| zh-medium | +3.3/+4.1 | +1.3/+0.9 | +0.3/+2.0 | +2.1/+2.0 | +2.9/+2.6 | +0.6/+1.0 |
+| zh-long | -0.3/+0.5 | 0.0/+1.7 | -2.2/-2.9 | +1.0/+1.9 | +1.1/+1.5 | -0.1/+0.6 |
+
+Cross-build bank-short CPU fell 21.7–50.3% for single queries and
+51.1–52.9% for complete batch queries. Chinese paragraph CPU rose
+3.0–11.8%. Even normalized-direct, which cannot select the subset on
+that source, moved -1.6% to +7.5%. The same-executable control helps
+isolate routing but does not explain away all cross-build variation.
+
+The benefit is conditional on whole rows being ASCII. Alternating
+documents saved 38.9–39.3% CPU on complete batch queries in the
+same executable. Short woven documents instead changed -1.6% to
++5.1%. A next experiment should share input classification with the
+scalar fallback and measure its cost on entirely non-ASCII batches.
