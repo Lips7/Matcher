@@ -1349,14 +1349,9 @@ impl Compiled {
         let scan = group.independent_evidence(
             view.text(),
             direct,
-            scratch.position_hits(
-                group,
-                view.text(),
-                text.len(),
-                direct,
-                veto.is_some(),
-                |span| view.original(span, &mut resolve),
-            ),
+            scratch.position_hits(group, view.text(), direct, veto.is_some(), |span| {
+                view.original(span, &mut resolve)
+            }),
         );
         view.recycle(scratch);
         if let ControlFlow::Break(pending) = scan
@@ -1379,18 +1374,16 @@ impl Compiled {
 }
 
 impl Scratch {
-    // Shared by a single view and a source-aligned raw batch row. A hit
-    // may count toward a route limit only if all its spellings are exact.
+    // Shared by a single view and a source-aligned raw batch row.
+    // The per-view position state also tells us when a spelling is done.
     pub(super) fn position_hits<'a>(
         &'a mut self,
         group: &'a Group,
         view: &'a str,
-        source_len: usize,
         direct: bool,
         veto: bool,
         mut original: impl FnMut(Range<usize>) -> Range<usize> + 'a,
     ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<Option<usize>> + 'a {
-        let facts = self.begin_group(group, source_len);
         self.positions.clear();
         let mut remaining = group.distinct_conditions - usize::from(veto);
         self.patterns.begin(0);
@@ -1401,14 +1394,13 @@ impl Scratch {
             }
             // A fixed term's later occurrences cannot start earlier.
             // Other alternatives can still improve an already met bound.
-            if facts != 0 && self.saturated(group, pattern) {
+            if self.patterns.contains(pattern) {
                 return ControlFlow::Continue(());
             }
-            // A single unguarded target with threshold one needs no
-            // further source ranges from this pattern in this view.
-            if group.first_hit_suffices(pattern) && !self.patterns.mark_growing(pattern) {
-                return ControlFlow::Continue(());
-            }
+            // Only retire this spelling after one occurrence passes all
+            // guards. Subscribers can reach their thresholds on different
+            // hits, and other spellings can still improve the first span.
+            let mut pending = group.targets[pattern].len();
             // All accepted conditions for this hit have the same source span.
             let mut source = None;
             group.dispatch(view, pattern, &span, |segment| {
@@ -1417,6 +1409,9 @@ impl Scratch {
                 }
                 let source = source.get_or_insert_with(|| original(span.clone()));
                 let crossed = self.record_position(segment, source);
+                if segment.threshold == 1 || crossed || self.position_settled(segment.fact) {
+                    pending -= 1;
+                }
                 if direct && crossed {
                     remaining -= 1;
                     if remaining == 0 {
@@ -1424,7 +1419,11 @@ impl Scratch {
                     }
                 }
                 ControlFlow::Continue(())
-            })
+            })?;
+            if pending == 0 {
+                self.patterns.mark_growing(pattern);
+            }
+            ControlFlow::Continue(())
         }
     }
 

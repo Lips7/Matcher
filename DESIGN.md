@@ -156,6 +156,12 @@ projects only the unprocessed suffix and its overlap. Longer inputs
 keep independent early exits. Only stable raw words use the uppercase
 shortcut.
 
+Ordinary expression position scans retire a spelling in the current
+view once an occurrence passes every subscriber's guard and each
+required count has been reached. The existing position state and
+per-view bitmap suffice. Other spellings remain eligible to improve
+a fact's first span. See [retirement measurements](scripts/perf/retirement.md).
+
 Complete mixed literal queries can retire each spelling independently.
 When the first 64 bytes contain non-ASCII data and the input is shorter
 than a block, an available normalized scalar index delivers source spans

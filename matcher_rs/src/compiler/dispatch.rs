@@ -99,10 +99,6 @@ impl Group {
         self.rules[self.postings(pattern)[0].target]
     }
 
-    pub(crate) fn first_hit_suffices(&self, pattern: usize) -> bool {
-        matches!(&self.targets[pattern], super::Items::One(e) if e.threshold == 1 && e.guard == UNCONDITIONAL)
-    }
-
     #[inline]
     pub(crate) fn dispatch<B>(
         &self,

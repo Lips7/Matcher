@@ -312,3 +312,12 @@ the Chinese paragraph cost remains a limitation relative to 5148b969.
 The measured work does not explain the timing difference. Revisit
 this control when changing the scalar scanner. Avoid language-specific
 routing or changing an algorithm on the basis of timing alone.
+
+Directly compare d72d3652 to ac9928f6 on the 48 position cells in
+[independent counts](independent-counts.md) (one-triple, all-range,
+counted-edges and mixed-edges). This measures both changes together.
+Short, medium and long find CPU / wall changed -38.3/-38.4%,
+-14.3/-14.3% and -0.8/-0.4%. For find_all_into these were
+-44.1/-44.1%, -15.5/-15.7% and -1.2/-0.5%. Across all documents,
+find changed -1.6/-1.3% and find_all_into -2.1/-1.5%. The long
+Chinese control rose 6.0/6.1% for find and 1.6/1.4% for find_all_into.

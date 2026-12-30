@@ -610,3 +610,72 @@ fn guarded_row_ordinals_above_a_word_never_alias_lower_rows() {
     text.push_str(" x001");
     check_ids(&c, &text, &(2..=17).collect::<Vec<_>>());
 }
+
+#[test]
+fn position_delivery_retires_only_after_all_subscribers_accept() {
+    let c = Compiled::build(vec![
+        rule(1, Transform::NONE, "cat{2,}~deny"),
+        rule(2, Transform::NONE, r"\bcat\b{3,}~stop"),
+        rule(3, Transform::NONE, "cat{4,}~gone"),
+    ])
+    .unwrap();
+    let group = &c.groups[0];
+    let mut scratch = Scratch::new();
+    // The first two occurrences contribute only to unguarded counts.
+    // The fifth completes the last guard. Further matches need no mapping.
+    for tail in ["", " deny"] {
+        let text = format!("scat cats cat cat cat {}{tail}", "cat ".repeat(64));
+        let mut mapped = 0;
+        scratch.ranges.clear();
+        let result = group.independent_evidence(
+            &text,
+            false,
+            scratch.position_hits(group, &text, false, false, |span| {
+                mapped += 1;
+                span
+            }),
+        );
+        assert_eq!(result, ControlFlow::Continue(()));
+        assert_eq!(mapped, 5 + usize::from(!tail.is_empty()));
+        scratch.finish_positions();
+        let mut hits = Vec::new();
+        c.emit_positions(&scratch, |m| hits.push((m.id, m.start, m.end)));
+        hits.sort_unstable();
+        let mut expected = vec![(2, 10, 21), (3, 1, 17)];
+        if tail.is_empty() {
+            expected.insert(0, (1, 1, 8));
+        }
+        assert_eq!(hits, expected);
+    }
+}
+
+#[test]
+fn retiring_a_spelling_preserves_other_starts_and_edge_classes() {
+    let c = Compiled::build(vec![
+        rule(1, Transform::NONE, "a|baaaa{2,}~x"),
+        rule(2, Transform::NONE, "dog~no"),
+    ])
+    .unwrap();
+    let hit = c.find("baaaa").unwrap();
+    assert_eq!((hit.id, hit.start, hit.end), (1, 0, 5));
+
+    let c = Compiled::build(vec![
+        rule(1, Transform::NONE, r"\ba{2}~x"),
+        rule(2, Transform::NONE, r"a\b{2,}~y"),
+        rule(3, Transform::NONE, r"\ba\b~z"),
+    ])
+    .unwrap();
+    let mut scratch = Scratch::new();
+    let mut hits = Vec::new();
+    for (text, first) in [("aX Xa a", true), ("aX Xa a a", false), ("aX Xa a", true)] {
+        hits.clear();
+        c.all_positions(text, &mut scratch, &mut hits);
+        let mut spans: Vec<_> = hits.iter().map(|h| (h.id, h.start, h.end)).collect();
+        spans.sort_unstable();
+        let mut expected = vec![(2, 4, 7), (3, 6, 7)];
+        if first {
+            expected.insert(0, (1, 0, 7));
+        }
+        assert_eq!(spans, expected);
+    }
+}

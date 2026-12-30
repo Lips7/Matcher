@@ -284,7 +284,6 @@ impl Compiled {
             let _ = row.visit(scratch.position_hits(
                 group,
                 text,
-                text.len(),
                 self.direct_proofs(),
                 false,
                 std::convert::identity,
