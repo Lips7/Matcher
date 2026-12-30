@@ -1,0 +1,89 @@
+# Rechecking archived decisions on Chinese and English
+
+Use single queries first. Report short texts, ordinary paragraphs and long
+documents separately. Language is a workload dimension. A sparse dictionary
+can lose on any language, so include both high and low hit rates. Preserve
+the same correctness requirements for every script.
+
+## Archived measurements
+
+The numbers below are CPU cost changes in percent, single / batch.
+Negative means less time. These are historical fixture mixes, with no
+claim about production language shares.
+
+| Trial | All Chinese and English | Excluding English case templates | Case templates alone |
+|---|---:|---:|---:|
+| adaptive11 | −8.00 / −7.76 | +0.85 / −0.08 | −18.64 / −19.14 |
+| links15 | −1.62 / −1.25 | −1.66 / −1.64 | −1.56 / −0.66 |
+
+To reproduce, take the 180 selectors per mode starting with
+`external/en-` or `external/zh-` in
+`5a5f5d43:validation/costs/weights.tsv`. For each panel read only its
+assigned cells from `<panel>-<trial>.tsv` in
+`989173b5:validation/choice/runs` or `76ba9be6:validation/heads/runs`.
+A cell may also appear in a different panel. Verify CPU, units and proof.
+Use `native_report.read` and `cost_mix(replay=False)` with frozen per-pass
+cost equal to ns times units. The 36 case selectors contain `-case`.
+
+- The adaptive state log cost +9.89 / +9.14 on sparse French, German and
+  Spanish book dictionaries (round 11, `validation/density/strata.txt`).
+  Short blocks could enter the dense log without observing any hits.
+- Packing pattern, width and suffix link together in links15 raised a
+  similar concern. Sixteen sparse Boolean controls rose +15.57 / +11.16
+  despite bypassing the table (round 15, `validation/analysis/after/README.md`).
+  Attribution to the table is weak.
+- The dispatch24 preflight decision used only Arabic, Hebrew, Hindi and
+  Russian. Both orders regressed by 3–4% on average, with no measurement
+  of Chinese or English in `41c490fe:research/certify/cases.tsv`.
+- Regressions did not automatically veto changes. Round 11 adopted
+  views11 despite two Japanese runs above +7%. The horizon prefix trials
+  also lost on English or medium inputs. See `989173b5:validation/README.md`
+  and `d43214a7:validation/{architect/REVIEW,critical/END}.md`.
+
+## Fresh trials against 14aadda7
+
+Each candidate ran alone. Use the archived adaptive11 and links15 patches in
+`validation/analysis`, adapting the latter to the current dictionary
+constructor and projected evidence callback. Apply dispatch24 from
+`research/dispatch/dispatch24-all.patch` separately.
+
+Use `native_pair.py` with 3 pairs, 4 blocks and 5 ms per slot on
+`evidence{,-holdout}/{bank-medium,zh-medium,en-medium,en-long}-{mixed,links,mostly}`.
+The table combines single `match_ids_into` and `find_all_into` by baseline
+per-document CPU cost. The second number swaps binary order and uses
+4 pairs of 4 blocks at 7 ms on a second pinned CPU. Orient both results
+as candidate relative to baseline, using the first run's baseline weights.
+
+| Trial | English banking | Chinese paragraph | English prose | English long |
+|---|---:|---:|---:|---:|
+| adaptive11 | +13.01 / +14.94 | +18.57 / +19.67 | −10.43 / −8.46 | −6.45 / −1.14 |
+| adaptive11 with observed density only | −1.57 / −2.50 | +0.54 / +0.23 | +0.22 / +1.70 | −2.69 / −2.20 |
+| links15 | −1.99 / −0.58 | −1.50 / 0.00 | +1.41 / +2.08 | −1.11 / +0.48 |
+
+The density variant calls `buffered_ends` first at every length. Only a
+full lane or an average of at least one accepting end per 16 bytes can
+then select the dense log. It eliminates the large paragraph losses.
+The strongest remaining signal was `en-long-links/is_match` (conjunctions
+with vetoes), about 32% lower CPU in both orders. The development fixture
+fell from 244,804 to 150,349 instructions per document. Long mixed and
+mostly-direct Boolean queries did not share that gain. Keep the existing
+scanner until the extra state buffer and SIMD paths pay off more broadly.
+
+On an additional sparse English check, the banking dictionary searched
+groups of five sentences from UD English GUM and EWT test sets (r2.17,
+256 distinct sentences per partition after skipping the first 256).
+Adaptive11 cost +19.57%, links15 −1.02%. On the pinned Chinese mixed
+paragraph fixture, Callgrind instructions per document for `find_all_into`
+went from 6,154 to 6,676 and 6,140 respectively. On long English mixed
+prose they went from 208,826 to 190,131 and 203,018. Instruction counts
+alone would overstate the benefit of both trials.
+
+The dispatch24 preflight also ran on both evidence partitions with
+`{zh-short,zh-medium,en-medium}-{mixed,links,mostly,normalized-links}`,
+3 pairs of 4 blocks at 6 ms. Complete single queries cost +1.05%,
++1.60% and +2.47% respectively. For six Chinese `find_all_into` samples
+(short mixed and links, medium mixed, links, mostly and normalized-links),
+instructions moved by at most 0.1 per document. Synthetic Han compound
+dictionaries with 32 and 2,048 rules changed by two and zero instructions
+respectively. These paths give no evidence of work removed. They cannot
+establish a penalty on inputs that actually switch scanners.

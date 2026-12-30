@@ -125,6 +125,14 @@ projects only the unprocessed suffix and its overlap. Longer inputs
 keep independent early exits. Only stable raw words use the uppercase
 shortcut.
 
+Complete mixed literal queries can retire each spelling independently.
+When the first 64 bytes contain non-ASCII data and the input is shorter
+than a block, an available normalized scalar index delivers source spans
+directly. If an edit breaks alignment, replay the projected view from the
+start with the same set of retired postings. This preserves hits crossing
+the edit without counting a prefix twice. A failed raw spelling check
+leaves that posting live for a later exact occurrence.
+
 For short inputs the folded automaton can also prove a witness on
 the source. Each transformed key must be stable. Raw subscribers
 check the original spelling and raw boundaries. Transformed guards
