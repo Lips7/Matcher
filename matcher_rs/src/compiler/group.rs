@@ -355,15 +355,18 @@ impl Group {
                     normalized = crate::search::Normalized::build_stable(&literals);
                 }
             } else if (matches!(source.plan, EvaluationPlan::Literals)
-                || (!joint && unguarded && masks.is_some() && rules.len() == source.rules.len()))
+                || (!joint
+                    && ((unguarded && masks.is_some()) || (independent && masks.is_none()))
+                    && rules.len() == source.rules.len()))
                 && literals.len() > 1
                 && pipeline == Transform::NORMALIZE
                 && !ascii_folded
                 && literals.iter().any(|word| !word.is_ascii())
                 && crate::views::NORMALIZE_NONEMPTY
             {
-                // Direct witnesses need no source ranges or raw-key checks.
-                // Fold equal-width aliases into scalar transitions.
+                // In a single normalized view equal-width aliases preserve
+                // source spans. Counted rules also preserve occurrence order.
+                // Guarded local masks still require a prepared view.
                 normalized = crate::search::Normalized::shared(&index, true)
                     .or_else(|| crate::search::Normalized::build(&literals));
             }

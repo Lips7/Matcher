@@ -846,7 +846,7 @@ impl DenseBlocks {
 
     // Select a row once per occurrence. A fact subscribed through two
     // matching alternatives still has only one bit in the selected row.
-    fn classified<const RETIRE: bool>(
+    fn classified<const RETIRE: bool, const NORMALIZED: bool>(
         &self,
         plan: &Thresholds,
         text: &str,
@@ -857,7 +857,12 @@ impl DenseBlocks {
         move |p, span| {
             let (first, guarded) = plan.classes[p];
             let offset = if guarded {
-                boundary::class(text, &span).trailing_zeros() as usize
+                if NORMALIZED {
+                    boundary::normalized_class(text, &span)
+                } else {
+                    boundary::class(text, &span)
+                }
+                .trailing_zeros() as usize
             } else {
                 0
             };
@@ -871,7 +876,7 @@ impl DenseBlocks {
         let plan = self.counts.as_deref().expect("counted input plan");
         let mut counts = [0; 64];
         if !plan.classes.is_empty() {
-            let _ = row.visit(self.classified::<false>(plan, text, &mut proof, &mut counts));
+            let _ = row.visit(self.classified::<false, false>(plan, text, &mut proof, &mut counts));
         } else {
             let mut hit = self.counted_ids::<false>(plan, &mut proof, &mut counts);
             let _ = row.visit(|p, _| hit(p));
@@ -888,6 +893,26 @@ impl DenseBlocks {
     ) -> Row {
         if group.pipeline.is_empty() {
             return self.projected_view(group, text);
+        }
+        // A width-changing substitution can interrupt this scan. Keep its
+        // counters local so the projected retry starts with no evidence.
+        if let Some(index) = group.normalized_index(text) {
+            let mut proof = self.initial;
+            let plan = self.counts.as_deref().expect("counted input plan");
+            let mut counts = [0; 64];
+            let complete = if plan.classes.is_empty() {
+                let mut visit = self.counted_ids::<false>(plan, &mut proof, &mut counts);
+                index.scan(&group.index, text, |p, _| visit(p))
+            } else {
+                index.scan(
+                    &group.index,
+                    text,
+                    self.classified::<false, true>(plan, text, &mut proof, &mut counts),
+                )
+            };
+            if matches!(complete, ControlFlow::Continue(None)) {
+                return proof;
+            }
         }
         let view = group.search_pipeline(text).apply_with(text, buffer);
         let proof = self.projected_view(group, &view);
@@ -919,7 +944,7 @@ impl DenseBlocks {
             let _ = group.independent_evidence(
                 view,
                 false,
-                self.classified::<RETIRE>(plan, view, &mut proof, &mut counts),
+                self.classified::<RETIRE, false>(plan, view, &mut proof, &mut counts),
             );
         }
         proof

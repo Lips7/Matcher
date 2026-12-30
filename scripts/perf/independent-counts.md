@@ -204,3 +204,86 @@ plus normalized-links with is_match and match_ids_into. Position CPU
 changed +0.8%, batch ID CPU -29.9%, unguarded CPU -0.1% and -0.6%.
 Wall time on the unguarded Boolean control rose 10.7% while compilation
 was running concurrently. Treat exact timing magnitudes as uncertain.
+
+## Normalized scalar labels with counts
+
+The original single-view label plan depends on whether the dictionary
+can use a presence mask. Try decoupling the scanner from the proof
+format for independent expressions with complete targets. Preserve the
+ordering constraints for alternatives with thresholds. A guarded local
+presence mask still consumes a prepared view.
+
+A packed ID scan keeps its counters private. A substitution that breaks
+source alignment invalidates that attempt and the ordinary projected
+scan starts with the initial row. Positions already support resuming
+at a projection barrier and retaining the prefix. Require a nonempty
+expression target table. Review found that checking only for the absence
+of anchors also admitted pure literals. Two normalized literals, 猫 and
+狗, reproduced an out-of-bounds access in the experimental scanner.
+Both scalar and batch position tests cover this case. A separate test
+requires two occurrences of 猫株 across 猫株 猫㍿ and rejects 猫株 ㍿ to
+check the projection seam without relying on another optimized matcher.
+
+Use both executable orders as above, with the following 96 cells.
+
+```bash
+cells=(evidence-holdout/{zh-short,bank-short,zh-medium,en-medium,zh-long,en-long}-normalized-{one-triple,all-range,counted-edges,mixed-edges}/{is_match,match_ids_into,find,find_all_into})
+```
+
+The exploratory comparison with 4fcbdb02 confirmed less work in
+single-view queries. The table uses the five-pass minus one-pass
+Callgrind procedure. For each API the three columns represent
+one-triple, counted-edges and mixed-edges. All signatures agreed.
+
+| Source | API | One triple | Counted edges | Mixed edges |
+| --- | --- | --- | --- | --- |
+| zh-short | match_ids_into | 1135 to 686 | 1472 to 732 | 1461 to 718 |
+| zh-medium | match_ids_into | 4684 to 3807 | 5362 to 4240 | 5234 to 4094 |
+| en-medium | match_ids_into | 8312 to 8324 | 11313 to 11325 | 10334 to 10346 |
+| zh-short | find_all_into | 1687 to 735 | 1992 to 776 | 1961 to 717 |
+| zh-medium | find_all_into | 5986 to 4471 | 6536 to 4909 | 6196 to 4328 |
+| en-medium | find_all_into | 14584 to 14586 | 21823 to 21829 | 15909 to 15915 |
+
+For the initial prototype, long Chinese ID and Boolean timings rose
+5.0% and 6.0% CPU. All eight long Chinese articles exceed 4096 bytes,
+so none use scalar labels. Against 4fcbdb02, a rerun with the literal
+guard and independent witness change added 9–14 instructions to
+124969–246328 per ID query on the eight long Chinese and English
+cells (under 0.01%). The result signatures matched. The timing
+difference alone gives no evidence for changing the block plan.
+
+After the literal fix and the raw witness change, repeat the panel
+against d72d3652. The scanner preference subsequently moved out of
+the literals module. Each pair is CPU / elapsed cost change in percent.
+
+| Source | is_match | match_ids_into | find | find_all_into |
+| --- | --- | --- | --- | --- |
+| zh-short | -42.3/-44.0 | -58.1/-61.8 | -55.7/-59.1 | -67.3/-71.4 |
+| bank-short | +0.1/+2.3 | -0.3/+0.1 | +0.6/+0.6 | +0.7/+2.4 |
+| zh-medium | -17.6/-20.9 | -20.5/-26.4 | -26.4/-29.4 | -29.5/-30.2 |
+| en-medium | +1.0/-0.6 | +1.9/+1.9 | +1.3/+1.7 | -1.4/-3.2 |
+| zh-long | +2.5/+11.5 | +2.3/+1.1 | +2.1/+0.6 | +0.9/-1.7 |
+| en-long | +4.4/+5.6 | -0.3/-0.1 | -1.7/+7.4 | +12.4/+12.8 |
+
+This panel ran alongside compilation and cross tests. In particular,
+the forward en-long counted-edges find_all_into cell had an 86% CPU
+MAD. The whole panel weighted by document cost showed a 7.9% CPU
+increase for find_all_into, with substantial uncertainty. Report a
+separate long-input check before drawing conclusions from this run.
+
+Check retained allocations separately with the memory bench (dev
+profile, no debug symbols). Run build and match_ids_into separately
+on zh-short, zh-long and bank-short, with one-triple, counted-edges
+and mixed-edges. Net construction bytes rose by 138632 per matcher
+in the six Chinese cases and stayed unchanged in all three ASCII
+dictionaries. The extra storage includes 65536 two-byte labels.
+First-query allocation was unchanged for these Chinese cases, and
+reusing the output buffer did not allocate.
+
+A dedicated 24-cell long check against d72d3652 with the final
+preference helper used 10 ms blocks on one CPU. Chinese and English
+find_all_into changed -3.7/-3.1% and -1.0/-0.6%. The earlier large
+increase did not reproduce. The eight position instruction counts
+differed by at most six per document. ID cost changed +1.5/+1.4% and
++1.3/+1.6%, and Boolean cost +2.1/+2.7% and +0.5/+1.0%. Keep the
+existing long-input scanner and record the small dispatch cost.

@@ -478,6 +478,15 @@ impl Compiled {
 }
 
 impl Group {
+    pub(crate) fn normalized_index(&self, text: &str) -> Option<&crate::search::Normalized> {
+        // DELETE companions share this dictionary but still need deletion.
+        if self.pipeline != Transform::NORMALIZE {
+            return None;
+        }
+        let index = self.normalized.as_ref()?;
+        crate::search::Normalized::preferred(text).then_some(index)
+    }
+
     #[inline]
     pub(crate) fn search_pipeline(&self, text: &str) -> Transform {
         self.pipeline_for(text, None)

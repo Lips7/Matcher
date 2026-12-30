@@ -206,6 +206,13 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
+Independent normalized expressions with complete target tables can
+also use these labels for positions and packed counts. Each guarded
+count checks its neighbors in the normalized alphabet. A projection
+barrier discards the temporary count row before retrying the whole
+view. Positions keep their prefix and resume across the edit.
+See [independent counts](scripts/perf/independent-counts.md).
+
 The same labels support `find`, `match_ids` and `find_all`. For `find`,
 the first report may come from a suffix. Follow the live prefix until
 its start can no longer beat the current winner. A relevant edit during

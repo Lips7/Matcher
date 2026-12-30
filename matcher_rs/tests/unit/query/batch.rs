@@ -1045,3 +1045,104 @@ fn asymmetric_views_agree_with_independent_rule_scans() {
         }
     }
 }
+
+#[test]
+fn counted_labels_keep_source_spans_and_normalized_neighbors() {
+    let t = Transform::NORMALIZE;
+    for guarded in [false, true] {
+        let first = if guarded {
+            r"\b猫\b{2}~deny"
+        } else {
+            "猫{2}~deny"
+        };
+        let m = Matcher::builder()
+            .add_expression(3, t, first)
+            .add_expression(7, t, "会社{2,}~禁止")
+            .add_expression(8, t, "猫猫{2,}~停")
+            .build()
+            .unwrap();
+        let (group, _) = m.compiled.counted_index().unwrap();
+        assert!(group.normalized.is_some());
+        let separate = [(3, first), (7, "会社{2,}~禁止"), (8, "猫猫{2,}~停")].map(|(id, expr)| {
+            Matcher::builder()
+                .add_expression(id, t, expr)
+                .build()
+                .unwrap()
+        });
+        let mut docs = Vec::new();
+        for n in [0, 9, 22, 60, 1400] {
+            let pad = "雪".repeat(n);
+            for suffix in [
+                "猫 猫",
+                "猫 猫 猫",
+                "猫Ａ 猫",
+                "猫猫猫",
+                "猫 猫 ＤＥＮＹ",
+                "会社㍿",
+                "㍿会社禁止",
+                "猫 猫㍿ 猫",
+                "猫™猫 猫",
+                "猫 猫 ㍿会社",
+            ] {
+                let text = format!("雪 {pad} {suffix}");
+                let mut hits = m.find_all(&text);
+                let mut expected: Vec<_> =
+                    separate.iter().flat_map(|r| r.find_all(&text)).collect();
+                hits.sort_by_key(|h| (h.start, h.end, h.id));
+                expected.sort_by_key(|h| (h.start, h.end, h.id));
+                assert_eq!(hits, expected, "{suffix}");
+                assert_eq!(m.find(&text), expected.first().copied());
+                let mut ids = m.match_ids(&text);
+                ids.sort_unstable();
+                let mut wanted: Vec<_> = expected.iter().map(|h| h.id).collect();
+                wanted.sort_unstable();
+                assert_eq!(ids, wanted, "{suffix}");
+                assert_eq!(m.is_match(&text), !ids.is_empty());
+                docs.push(text);
+            }
+        }
+        check_batch_proofs(&m, &docs.iter().map(String::as_str).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn normalized_literal_positions_without_expression_targets() {
+    let m = Matcher::builder()
+        .add_literal(1, Transform::NORMALIZE, "猫")
+        .add_literal(2, Transform::NORMALIZE, "狗")
+        .build()
+        .unwrap();
+    let docs = ["猫狗", "狗猫", "雪", "猫狗猫"];
+    for (row, text) in m.batch_find_all(&docs).iter().zip(docs) {
+        let hits = m.find_all(text);
+        assert_eq!(hits.len(), if text == "雪" { 0 } else { 2 });
+        assert_eq!(*row, hits);
+        for hit in hits {
+            assert_eq!(
+                &text[hit.start..hit.end],
+                if hit.id == 1 { "猫" } else { "狗" }
+            );
+        }
+    }
+}
+
+#[test]
+fn counted_labels_resume_crossing_an_expansion_once() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, "猫株{2,}~停")
+        .add_expression(2, Transform::NORMALIZE, "雪{2,}~雨")
+        .build()
+        .unwrap();
+    let (group, _) = m.compiled.counted_index().unwrap();
+    let text = "猫株 猫㍿";
+    assert!(group.normalized_index(text).is_some());
+    let hit = m.find(text).unwrap();
+    assert_eq!((hit.id, hit.start, hit.end), (1, 0, text.len()));
+    assert_eq!(m.match_ids(text), [1]);
+    assert_eq!(m.find_all(text), [hit]);
+    for miss in ["猫株 ㍿", "猫株 猫㍿停"] {
+        assert_eq!(m.find(miss), None);
+        assert!(m.match_ids(miss).is_empty());
+        assert!(!m.is_match(miss));
+    }
+}

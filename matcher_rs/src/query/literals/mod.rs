@@ -18,12 +18,6 @@ use crate::{
 
 const PREFIX_BYTES: usize = 64;
 
-fn prefer_scalar_labels(text: &str) -> bool {
-    // Leave ASCII prefix filters and block-sized byte scans in place.
-    text.len() < crate::search::MIN_BLOCK_BYTES
-        && !text.as_bytes()[..text.len().min(PREFIX_BYTES)].is_ascii()
-}
-
 impl Transform {
     // Literal queries run outside the general evaluator's scratch borrow.
     pub(crate) fn with_literal_view<R>(self, text: &str, visit: impl FnOnce(&str) -> R) -> R {
@@ -80,7 +74,7 @@ impl FoldedLiterals {
             // Prefix labels preserve source offsets. If an edit requires
             // projection, keep postings already delivered on the prefix.
             if let Some(index) = &self.normalized
-                && prefer_scalar_labels(text)
+                && crate::search::Normalized::preferred(text)
                 && !matches!(
                     index.scan(&self.index, text, |id, span| deliver(id, span, None)),
                     ControlFlow::Continue(Some(_))
@@ -213,18 +207,6 @@ impl Compiled {
 }
 
 impl Group {
-    pub(in crate::query) fn normalized_index(
-        &self,
-        text: &str,
-    ) -> Option<&crate::search::Normalized> {
-        // DELETE companions share this dictionary but still need deletion.
-        if self.pipeline != Transform::NORMALIZE {
-            return None;
-        }
-        let index = self.normalized.as_ref()?;
-        prefer_scalar_labels(text).then_some(index)
-    }
-
     // Retain the byte filter or parallel lanes for a compact alphabet
     // when normalization cannot introduce or remove a match.
     // A scalar projection barrier asks the caller to retry with a view.

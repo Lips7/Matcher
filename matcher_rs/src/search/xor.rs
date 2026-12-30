@@ -558,6 +558,12 @@ pub(crate) enum Normalized {
 const PROJECT: u16 = u16::MAX;
 
 impl Normalized {
+    pub(crate) fn preferred(text: &str) -> bool {
+        // Leave ASCII prefix filters and block-sized byte scans in place.
+        const PREFIX: usize = 64;
+        text.len() < super::MIN_BLOCK_BYTES && !text.as_bytes()[..text.len().min(PREFIX)].is_ascii()
+    }
+
     pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
         Self::with_labels(words, true)
     }
