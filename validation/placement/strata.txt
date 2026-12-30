@@ -1,0 +1,143 @@
+scatter18
+ordinary            single  90  360  +1.14%  +1.01%  +3.29%  +5.37%  +1.87%  +3.19%   0   7  7.5% external/uk-long-rank0n192
+ordinary            batch   90  360  +0.73%  +0.68%  +2.30%  +1.15%  +1.10%  -0.63%   0   0  8.3% external/hy-long-rank0n192
+ordinary is_match   single  90   90  +0.73%  +0.45%  +5.34%  +4.52%  +2.58%  +1.92%   0   1 10.0% external/es-long-exceptions
+ordinary is_match   batch   90   90  +0.59%  +1.43%  +6.24% +15.98%  +2.92%  +8.96%   0   0 14.6% external/de-long-exceptions
+ordinary find       single  90   90  +2.10%  +1.72%  +3.92%  +7.15%  +2.70%  +4.71%   0   2  6.7% external/hy-long-rank0n192
+ordinary find       batch   90   90  +0.03%  -1.24%  +1.78%  +1.29%  +0.51%  -1.75%   0   0  9.4% external/hy-long-rank512n1024
+ordinary match_ids  single  90   90  +1.17%  +0.69%  +4.08%  +6.66%  +2.30%  +4.75%   0   1  9.8% external/uk-long-rank0n192
+ordinary match_ids  batch   90   90  +0.91%  +0.44%  +1.68%  -3.71%  +0.73%  -4.55%   0   0  9.5% external/hy-long-rank512n1024
+ordinary find_all   single  90   90  +0.58%  +1.18%  +1.61%  +2.83%  +0.54%  +0.77%   0   3  9.7% external/hy-long-rank0n192
+ordinary find_all   batch   90   90  +1.38%  +2.14%  +2.46%  +2.85%  +1.39%  +1.52%   0   0 10.7% external/hy-long-rank0n192
+ordinary short      single  30  120  -0.02%  -0.93%  -0.03%  -1.18%  +0.01%  -1.14%   0   1  7.1% external/hy-short-rank0n192
+ordinary short      batch   30  120  -0.68%  -0.42%  -0.35%  +0.18%  -0.33%  +0.08%   0   0  7.0% external/bg-short-rank0n192
+ordinary short witness single  30   30  +0.63%  -0.12%  +1.36%  +1.02%  +1.54%  +1.14%   0   1  7.5% external/de-short-choices
+ordinary short witness batch   30   30  -0.87%  +1.31%  -1.21%  +0.95%  -1.18%  +1.00%   0   0  6.8% external/hy-short-rank512n1024
+ordinary medium     single  30  120  -0.85%  -1.07%  -1.55%  -3.05%  -1.58%  -3.13%   0   0 16.2% external/hy-medium-rank0n192
+ordinary medium     batch   30  120  -1.20%  -2.10%  -1.91%  -5.91%  -1.92%  -6.06%   0   0 12.2% external/hy-medium-rank0n192
+ordinary medium witness single  30   30  -1.10%  -1.30%  -1.52%  -1.95%  -1.53%  -1.97%   0   0  9.0% external/hy-medium-rank512n1024
+ordinary medium witness batch   30   30  -0.47%  -1.60%  -0.65%  -1.32%  -0.65%  -1.37%   0   0  7.5% external/uk-medium-rank512n1024
+ordinary long       single  30  120  +4.37%  +5.16%  +3.95%  +6.55%  +3.78%  +6.94%   0   6  8.5% external/uk-long-rank0n192
+ordinary long       batch   30  120  +4.14%  +4.69%  +2.86%  +2.04%  +2.76%  +1.98%   0   0  9.4% external/hy-long-rank0n192
+ordinary long witness single  30   30  +2.69%  +2.81%  +7.40%  +6.45%  +7.40%  +6.42%   0   0 13.4% external/es-long-exceptions
+ordinary long witness batch   30   30  +3.16%  +4.68%  +8.46% +21.26%  +8.28% +22.51%   0   0 19.2% external/de-long-exceptions
+mixed case          single  99  396  +2.10%  +2.72%  +3.33%  +5.03%  +2.89%  +4.12%   2   2  5.1% external/sv-long-case512
+mixed case          batch   99  396  +1.54%  +2.25%  +3.82%  +5.01%  +2.79%  +3.39%   0   2  4.9% external/de-long-case512
+mixed case is_match single  99   99  +0.09%  +1.14%  -0.11%  -0.67%  -0.44%  +0.77%   0   0  3.9% external/ru-long-case512
+mixed case is_match batch   99   99  -0.14%  -0.08%  -0.56%  -1.96%  -0.45%  -0.90%   0   0  3.8% external/ru-long-case512
+mixed case find     single  99   99  +1.32%  +1.31%  +1.93%  +4.32%  +1.73%  +2.60%   0   1  3.7% external/pt-long-case128
+mixed case find     batch   99   99  +1.02%  -0.07%  +0.41%  -1.66%  +1.68%  -0.24%   0   0  6.6% external/de-long-case512
+mixed case match_ids single  99   99  +3.35%  +3.41%  +4.61%  +4.75%  +3.98%  +3.58%   2   1  5.8% external/sv-long-case512
+mixed case match_ids batch   99   99  +3.23%  +5.15%  +5.63%  +8.43%  +4.07%  +4.74%   0   2  5.4% external/ro-long-case512
+mixed case find_all single  99   99  +3.69%  +5.07%  +2.70%  +5.81%  +2.79%  +5.86%   0   0  5.1% external/sv-long-case512
+mixed case find_all batch   99   99  +2.10%  +4.13%  +3.43%  +4.49%  +2.48%  +4.44%   0   0  5.1% external/sv-long-case512
+mixed case short    single  33  132  -0.68%  -1.64%  -2.51%  -7.39%  -2.55%  -7.49%   2   0  7.9% external/ro-short-case512
+mixed case short    batch   33  132  -0.61%  +0.44%  -1.08%  -0.24%  -1.09%  -0.22%   0   0  6.4% external/ro-short-case512
+mixed case short witness single  33   33  -0.36%  +3.10%  -0.71%  +2.71%  -0.74%  +2.75%   0   0  6.4% external/nl-short-case24
+mixed case short witness batch   33   33  +0.24%  +2.71%  -0.14%  +2.79%  -0.17%  +2.58%   0   0  6.7% external/ru-short-case24
+mixed case medium   single  33  132  +3.19%  +4.97%  +3.94%  +6.18%  +3.94%  +6.18%   0   1  6.2% external/ro-medium-case512
+mixed case medium   batch   33  132  +1.55%  +1.90%  +1.64%  +0.85%  +1.64%  +0.85%   0   1  6.9% external/de-medium-case512
+mixed case medium witness single  33   33  -0.32%  +1.30%  -0.45%  +0.01%  -0.45%  +0.01%   0   0  6.0% external/sv-medium-case128
+mixed case medium witness batch   33   33  -0.53%  -1.99%  -0.67%  -3.78%  -0.67%  -3.78%   0   0  6.7% external/ru-medium-case24
+mixed case long     single  33  132  +3.85%  +4.97%  +3.42%  +5.32%  +3.31%  +5.62%   0   1  6.3% external/sv-long-case512
+mixed case long     batch   33  132  +3.73%  +4.45%  +4.41%  +6.10%  +4.26%  +6.06%   0   1  6.0% external/de-long-case512
+mixed case long witness single  33   33  +0.95%  -0.94%  +0.63%  -3.71%  +0.72%  -4.02%   0   0 10.4% external/ru-long-case512
+mixed case long witness batch   33   33  -0.13%  -0.89%  -0.73%  -3.22%  -0.79%  -4.04%   0   0  9.3% external/ru-long-case512
+natural             single 144  576  -1.56%  -1.57%  +1.31%  +2.13%  +0.60%  +1.11%   6   0  5.7% external/ko-long-head2048
+natural             batch  144  576  -1.53%  -1.65%  -1.07%  -0.90%  -1.24%  -1.38%   5   1  4.6% external/ru-long-head2048
+natural is_match    single 144  144  -2.43%  -4.65%  -2.94%  -6.76%  -2.78%  -6.53%   1   0  8.5% external/ru-long-tail512
+natural is_match    batch  144  144  -2.13%  -2.62%  -2.79%  -2.93%  -2.41%  -3.15%   1   0  6.8% external/ru-long-tail512
+natural find        single 144  144  -1.62%  -1.12%  -2.86%  -3.06%  -2.80%  -3.16%   2   0  4.0% external/el-long-tail2048
+natural find        batch  144  144  -1.89%  -2.16%  -2.38%  -2.55%  -2.00%  -2.68%   4   0  4.2% external/el-long-tail2048
+natural match_ids   single 144  144  -1.27%  -0.39%  +0.13%  +2.00%  -0.13%  +1.71%   3   0  7.2% external/ar-long-head2048
+natural match_ids   batch  144  144  -0.90%  +0.12%  -0.62%  +0.17%  -0.97%  -0.28%   0   0  6.3% external/ar-long-head2048
+natural find_all    single 144  144  -0.92%  -0.04%  +4.65%  +5.81%  +3.88%  +4.84%   0   0 10.2% external/ko-long-head2048
+natural find_all    batch  144  144  -1.21%  -1.93%  -0.68%  -0.85%  -0.82%  -1.21%   0   1  6.1% external/hi-long-head2048
+natural short       single  48  192  -1.53%  -2.53%  -3.83%  -7.30%  -3.17%  -5.95%   0   0 24.8% external/el-short-head2048
+natural short       batch   48  192  -0.78%  -1.21%  -0.20%  +0.03%  -0.34%  +0.06%   1   0  4.8% external/ar-short-head2048
+natural short witness single  48   48  -1.69%  -3.53%  -2.24%  -4.72%  -2.38%  -4.27%   0   0  5.1% external/zh-short-head2048
+natural short witness batch   48   48  -0.37%  -0.27%  +1.26%  +5.24%  +1.32%  +6.27%   0   0  7.1% external/zh-short-head128
+natural medium      single  48  192  -1.41%  -0.68%  -1.38%  -0.50%  -1.38%  -0.50%   1   0  7.5% external/ar-medium-head2048
+natural medium      batch   48  192  -2.16%  -2.14%  -2.34%  -3.40%  -2.34%  -3.40%   0   1  7.9% external/ar-medium-head2048
+natural medium witness single  48   48  -2.77%  -5.57%  -3.08%  -8.57%  -3.08%  -8.57%   0   0  6.2% external/ja-medium-head2048
+natural medium witness batch   48   48  -3.10%  -3.94%  -3.61%  -7.82%  -3.61%  -7.82%   0   0  6.9% external/el-medium-tail128
+natural long        single  48  192  -1.74%  -1.48%  +1.76%  +2.68%  +1.93%  +2.71%   5   0  6.5% external/ko-long-head2048
+natural long        batch   48  192  -1.65%  -1.60%  -0.92%  -0.59%  -0.85%  -0.61%   4   0  5.3% external/ru-long-head2048
+natural long witness single  48   48  -2.84%  -4.85%  -2.95%  -6.39%  -2.63%  -5.29%   1   0 11.7% external/ru-long-tail512
+natural long witness batch   48   48  -2.90%  -3.61%  -2.84%  -1.94%  -2.63%  -1.60%   1   0  9.4% external/ru-long-tail512
+software            single  25  100  -0.54%  -0.11%  +1.99%  +4.90%  +0.98%  +3.15%   0   2 16.3% external/held-jni-raw64
+software            batch   25  100  -0.67%  -0.19%  +0.71%  +0.73%  +0.67%  +1.01%   0   2 16.5% external/held-jni-control64
+software is_match   single  25   25  +0.26%  +1.17%  +1.19%  +0.82%  +0.18%  +0.21%   0   0 13.1% external/held-pyo-control64
+software is_match   batch   25   25  -0.80%  -4.26%  +0.29%  +0.96%  +1.09%  +4.68%   0   0 13.3% external/held-pyo-control64
+software find       single  25   25  -1.72%  -2.74%  -4.93%  -4.02%  -0.83%  -1.10%   0   0 21.5% external/held-jni-control64
+software find       batch   25   25  -1.82%  +2.88%  -6.51%  +0.69%  -1.95%  +2.01%   0   0 25.6% external/held-jni-raw64
+software match_ids  single  25   25  +0.05%  +0.85%  +4.27% +10.07%  +2.09%  +6.82%   0   1 20.3% external/held-jni-mix128
+software match_ids  batch   25   25  +0.20%  -2.90%  +5.51%  +2.47%  +2.48%  -1.00%   0   1 19.7% external/held-jni-mix128
+software find_all   single  25   25  -0.73%  +0.32%  +4.29%  +6.10%  +1.70%  +4.56%   0   1 16.8% external/held-jni-mix128
+software find_all   batch   25   25  -0.26%  +3.75%  +1.10%  -0.99%  +0.84%  +0.78%   0   1 17.2% external/held-jni-control64
+words               single  45  180  +0.32%  +1.11%  +0.85%  +2.35%  +1.10%  +2.78%   1   0 12.4% external/ka-long-rank0n192
+words               batch   45  180  -0.15%  -1.54%  +0.27%  -1.16%  +0.65%  -1.72%   2   0 11.7% external/ka-long-rank0n192
+words is_match      single  45   45  -0.77%  -0.50%  -0.89%  -0.78%  -0.79%  -0.43%   0   0  5.7% external/hy-long-rank512n1024
+words is_match      batch   45   45  -1.71%  -2.48%  -1.16%  -4.63%  -0.94%  -1.63%   1   0  5.2% external/hy-long-rank512n1024
+words find          single  45   45  +0.58%  +0.41%  +0.21%  +0.09%  +0.20%  -1.38%   0   0  4.9% external/hy-long-rank512n1024
+words find          batch   45   45  +0.02%  -0.86%  -0.23%  -2.62%  +0.05%  -0.71%   0   0  5.8% external/uk-long-rank512n1024
+words match_ids     single  45   45  -0.42%  +0.10%  -0.37%  -3.51%  +0.03%  -0.59%   0   0 13.4% external/ka-long-rank0n192
+words match_ids     batch   45   45  +0.57%  -2.29%  +0.47%  +0.08%  +0.61%  -1.79%   1   0 11.5% external/ur-long-rank0n192
+words find_all      single  45   45  +1.91%  +4.50%  +2.19%  +9.17%  +2.33%  +6.81%   1   0 11.8% external/ka-long-rank0n192
+words find_all      batch   45   45  +0.53%  -0.50%  +0.12%  -2.35%  +0.78%  -1.69%   0   0 13.4% external/ka-long-rank0n192
+words short         single  15   60  -0.77%  +0.24%  -0.56%  +1.93%  -0.44%  +2.53%   0   0 10.1% external/ka-short-rank0n192
+words short         batch   15   60  -0.73%  -3.35%  -1.03%  -5.65%  -0.56%  -7.01%   0   0 10.9% external/ka-short-rank0n192
+words short witness single  15   15  -1.02%  +0.43%  -0.56%  -1.40%  +0.59%  +2.71%   0   0 15.2% external/ka-short-rank0n192
+words short witness batch   15   15  -0.87%  -0.52%  -0.61%  -0.23%  -0.67%  +2.73%   0   0 11.4% external/uk-short-rank512n1024
+words medium        single  15   60  +1.31%  +0.51%  +1.47%  -1.29%  +1.47%  -1.55%   1   0 10.9% external/ka-medium-rank0n192
+words medium        batch   15   60  +0.73%  +0.91%  +2.70%  +1.20%  +2.76%  +1.19%   1   0 12.1% external/ka-medium-rank0n192
+words medium witness single  15   15  -0.37%  -2.74%  -1.24%  -2.45%  -1.79%  -3.53%   0   0 10.7% external/ka-medium-rank0n192
+words medium witness batch   15   15  -1.66%  -3.30%  -1.00%  -1.13%  -0.98%  -1.11%   1   0 10.9% external/ta-medium-rank512n1024
+words long          single  15   60  +0.44%  +2.59%  +0.81%  +2.93%  +1.10%  +5.40%   0   0 14.6% external/ka-long-rank0n192
+words long          batch   15   60  -0.45%  -2.12%  -0.07%  -1.37%  -0.46%  -2.67%   1   0 14.0% external/ka-long-rank0n192
+words long witness  single  15   15  -0.92%  +0.86%  -0.82%  +1.66%  -1.01%  +2.11%   0   0 16.5% external/hy-long-rank512n1024
+words long witness  batch   15   15  -2.60%  -3.60%  -1.77% -10.70%  -1.74% -15.08%   0   0 14.4% external/hy-long-rank512n1024
+prose frequent      single  27  108  +0.51%  +0.76%  -0.47%  -1.11%  -0.47%  -1.11%   0   1 22.3% external/books-de-long-r512
+prose frequent      batch   27  108  +1.22%  +0.13%  +2.22%  +5.78%  +2.22%  +5.78%   0   1 22.0% external/books-de-long-r512
+prose frequent is_match single  27   27  -0.66%  -1.23%  -0.51%  -0.89%  -0.51%  -0.89%   0   0  6.6% external/books-es-long-r512
+prose frequent is_match batch   27   27  -2.06%  -3.95%  -0.98%  -3.31%  -0.98%  -3.31%   0   0  9.7% external/books-de-long-r128
+prose frequent find single  27   27  +0.40%  +3.05%  +0.99%  +4.46%  +0.99%  +4.46%   0   0 23.2% external/books-de-long-r512
+prose frequent find batch   27   27  +1.77%  -1.23%  +1.33%  -1.27%  +1.33%  -1.27%   0   1 27.3% external/books-de-long-r512
+prose frequent match_ids single  27   27  +1.23%  -1.75%  -0.55%  -3.71%  -0.55%  -3.71%   0   0 20.7% external/books-de-long-r512
+prose frequent match_ids batch   27   27  +3.18%  +1.85%  +4.38%  +5.07%  +4.38%  +5.07%   0   0 19.7% external/books-de-long-r512
+prose frequent find_all single  27   27  +1.08%  +3.07%  -1.91%  -4.17%  -1.91%  -4.17%   0   1 23.9% external/books-de-long-r512
+prose frequent find_all batch   27   27  +2.07%  +4.01%  +1.24% +12.68%  +1.24% +12.68%   0   0 20.1% external/books-de-long-r512
+prose frequent short single   9   36  -1.72%  -2.24%  -0.70%  -0.21%  -0.70%  -0.21%   0   0 24.8% external/books-fr-short-r512
+prose frequent short batch    9   36  -0.88%  -1.81%  -0.44%  -3.31%  -0.44%  -3.31%   0   0 22.4% external/books-fr-short-r512
+prose frequent short witness single   9    9  -0.95%  +0.12%  -0.42%  +2.77%  -0.42%  +2.77%   0   0 25.2% external/books-es-short-r512
+prose frequent short witness batch    9    9  -3.19%  -6.29%  -2.05%  -5.68%  -2.05%  -5.68%   0   0 24.4% external/books-de-short-r512
+prose frequent medium single   9   36  +1.84%  +3.26%  +0.79%  +0.30%  +0.79%  +0.30%   0   1 23.9% external/books-de-medium-r512
+prose frequent medium batch    9   36  +1.49%  -1.04%  +2.52%  -7.30%  +2.52%  -7.30%   0   1 25.7% external/books-fr-medium-r512
+prose frequent medium witness single   9    9  -0.31%  -1.14%  -0.43%  -1.44%  -0.43%  -1.44%   0   0 19.0% external/books-fr-medium-r512
+prose frequent medium witness batch    9    9  -2.57%  -4.30%  -1.86%  -5.55%  -1.86%  -5.55%   0   0 21.2% external/books-fr-medium-r512
+prose frequent long single   9   36  +1.45%  +1.34%  -0.60%  -1.29%  -0.60%  -1.29%   0   0 25.1% external/books-de-long-r512
+prose frequent long batch    9   36  +3.09%  +3.30%  +2.25%  +7.67%  +2.25%  +7.67%   0   0 25.1% external/books-de-long-r512
+prose frequent long witness single   9    9  -0.71%  -2.65%  -0.60%  -2.53%  -0.60%  -2.53%   0   0 13.9% external/books-es-long-r512
+prose frequent long witness batch    9    9  -0.40%  -1.18%  -0.11%  -1.08%  -0.11%  -1.08%   0   0 18.5% external/books-de-long-r128
+prose rare          single  27  108  +4.10%  +4.76%  +6.25%  +5.89%  +6.25%  +5.89%   0   2 12.7% external/vocab-de-long-r512
+prose rare          batch   27  108  +3.74%  +5.09%  +5.19%  +4.83%  +5.19%  +4.83%   1   2 11.4% external/vocab-de-long-r24
+prose rare is_match single  27   27  +0.56%  +0.16%  +1.07%  -1.16%  +1.07%  -1.16%   0   0 16.4% external/vocab-de-long-r24
+prose rare is_match batch   27   27  -0.71%  -3.52%  -0.98%  -6.98%  -0.98%  -6.98%   1   0 14.5% external/vocab-de-long-r24
+prose rare find     single  27   27  +5.17%  +7.19%  +7.26%  +7.41%  +7.26%  +7.41%   0   1 15.1% external/vocab-de-long-r512
+prose rare find     batch   27   27  +5.41%  +5.81%  +9.54%  +8.31%  +9.54%  +8.31%   0   0 10.3% external/vocab-de-long-r512
+prose rare match_ids single  27   27  +5.53%  +3.24% +10.74% +10.34% +10.74% +10.34%   0   0 12.7% external/vocab-de-long-r128
+prose rare match_ids batch   27   27  +4.45%  +7.97%  +8.10% +11.20%  +8.10% +11.20%   0   1 14.3% external/vocab-es-long-r24
+prose rare find_all single  27   27  +5.24%  +8.65%  +9.57% +12.16%  +9.57% +12.16%   0   1 13.8% external/vocab-de-long-r24
+prose rare find_all batch   27   27  +5.93% +10.66%  +9.34% +17.53%  +9.34% +17.53%   0   1 10.6% external/vocab-de-long-r128
+prose rare short    single   9   36  -0.60%  -0.44%  -0.65%  -1.09%  -0.65%  -1.09%   0   0 11.9% external/vocab-es-short-r512
+prose rare short    batch    9   36  -1.16%  +0.43%  -2.05%  -2.36%  -2.05%  -2.36%   1   0 14.4% external/vocab-es-short-r512
+prose rare short witness single   9    9  -0.58%  +2.08%  -0.47%  +1.78%  -0.47%  +1.78%   0   0 14.5% external/vocab-es-short-r512
+prose rare short witness batch    9    9  -2.11%  -6.08%  -3.78% -10.76%  -3.78% -10.76%   1   0 22.5% external/vocab-es-short-r512
+prose rare medium   single   9   36  +5.48%  +7.89%  +4.84%  +8.18%  +4.84%  +8.18%   0   1 15.5% external/vocab-de-medium-r24
+prose rare medium   batch    9   36  +5.50%  +7.63%  +4.78%  +7.38%  +4.78%  +7.38%   0   1 14.9% external/vocab-de-medium-r24
+prose rare medium witness single   9    9  +1.34%  +0.31%  +0.40%  -0.00%  +0.40%  -0.00%   0   0 25.3% external/vocab-de-medium-r24
+prose rare medium witness batch    9    9  +0.72%  +2.09%  +0.88%  +4.06%  +0.88%  +4.06%   0   0 21.7% external/vocab-de-medium-r24
+prose rare long     single   9   36  +7.60%  +7.02%  +6.74%  +5.88%  +6.74%  +5.88%   0   1 15.0% external/vocab-de-long-r512
+prose rare long     batch    9   36  +7.06%  +7.37%  +5.53%  +4.80%  +5.53%  +4.80%   0   1 13.3% external/vocab-de-long-r24
+prose rare long witness single   9    9  +0.94%  -1.86%  +1.20%  -1.37%  +1.20%  -1.37%   0   0 18.8% external/vocab-de-long-r24
+prose rare long witness batch    9    9  -0.72%  -6.33%  -1.08%  -7.97%  -1.08%  -7.97%   0   0 16.4% external/vocab-de-long-r24

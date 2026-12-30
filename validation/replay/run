@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing
+. "$s/tool-env"; . "$s/business-results/env"
+cd "$O/eighteenth/replay"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+export MATCHER_DIAG_BINARY=$s/batchlab/profile-on-mode18
+export MATCHER_BENCH_DATA=$s/continuum/unstable/novel
+sha256sum --quiet -c preregistered
+until test -f ../mode18-verified.done;do
+ if grep -qsE '^error|FAILED' ../resume.log "$O/main/mode18.log" ../mode18-{zero,isolated}.log;then exit 1;fi
+ sleep 12
+done
+sha256sum "$MATCHER_DIAG_BINARY" >worker.sha256
+lane(){
+ local cpu=$1 name=$2;shift 2
+ local -a queries
+ if [[ "$name" == held-* ]];then
+  export MATCHER_BENCH_DATA=$O/eighteenth/sources/data
+  (cd ../sources;sha256sum --quiet -c generated.sha256)
+ fi
+ mapfile -t queries <"plans/$name.txt"
+ for v in "$@";do
+  if test -s "runs/$name-$v.tsv";then sha256sum --quiet -c "runs/$name-$v.sha256";continue;fi
+  d=$(mktemp -d pending.XXXXXXXX)
+  flock "$O/verified/cpu-$cpu.lock" python3 -B "$PYTHONPATH/native_pair.py" "./mode-${v:0:1}" "./mode-${v:1:1}" "$d/blocks.tsv" --cpu "$cpu" --pairs 2 --blocks 4 --ms 4 "${queries[@]}" >"$d/output"
+  sha256sum --quiet -c worker.sha256 preregistered
+  mv "$d/output" "runs/$name-$v.log"
+  mv "$d/blocks.tsv" "runs/$name-$v.tsv"
+  sha256sum "runs/$name-$v.tsv" >"runs/$name-$v.sha256"
+  rmdir "$d"
+ done
+ touch "$name.done"
+}
+(lane 0 novel-s 00 01 10;lane 0 held-git 10 01 00) &
+(lane 1 novel-hold-s 10 00 01;lane 1 held-gtk 00 10 01) &
+(lane 2 novel-b 01 10 00;lane 2 held-vim 01 00 10) &
+(lane 3 held-pyo 00 01 10) &
+(lane 4 novel-hold-b 00 10 01;lane 4 held-jni 01 10 00) &
+wait
+for k in plans/*.txt;do test -e "$(basename "$k" .txt).done";done
+sha256sum --quiet -c worker.sha256 preregistered runs/*.sha256
+python3 -B analyze.py >analyze.txt
+touch all.done

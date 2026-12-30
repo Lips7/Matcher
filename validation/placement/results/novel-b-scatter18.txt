@@ -1,0 +1,14 @@
+up novel-b +13.91% +40.69% external/ru-long-case128/batch_match_ids
+
+novel-b                          fix APIs      CPU     wall  low high
+batch                             36  144   +1.72%   +1.30%    0    1
+batch batch_find                  36   36   +0.07%   -2.66%    0    0
+batch batch_find_all              36   36   +2.80%   +3.95%    0    0
+batch batch_is_match              36   36   -0.22%   -3.30%    0    0
+batch batch_match_ids             36   36   +4.28%   +7.61%    0    1
+batch family case128              12   48   +2.26%   +0.91%    0    1
+batch family case24               12   48   +1.62%   +3.99%    0    0
+batch family case512              12   48   +1.26%   -0.95%    0    0
+batch length long                 12   48   +3.81%   +4.12%    0    1
+batch length medium               12   48   +1.33%   -0.03%    0    0
+batch length short                12   48   +0.05%   -0.14%    0    0

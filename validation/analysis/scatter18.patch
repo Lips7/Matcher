@@ -1,0 +1,45 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..2a0f4573 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -467,20 +467,27 @@ impl PlainBlocks<'_> {
+         hits.counts.fill(0);
+         let bytes = &self.bytes[start..end];
+         let (stride, width) = layout::<LANES>(bytes.len(), self.overlap);
+-        scan_lanes::<LANES, _, _>(self.dfa, bytes, self.overlap, |states, step| {
+-            for (lane, state) in states.iter().copied().enumerate() {
+-                // Only lane zero owns its prefix. Exclude bytes from the
+-                // previous block as well, including when the stride is zero.
+-                if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
+-                    continue;
+-                }
+-                let pos = start + lane * stride + step + 1;
+-                if pos > begin && !hits.record(state, lane, pos - begin) {
+-                    return ControlFlow::Break(());
++        // Keep ownership checks and log updates out of the transition loop.
++        scan_lanes::<LANES, _, _>(
++            self.dfa,
++            bytes,
++            self.overlap,
++            #[inline(never)]
++            |states, step| {
++                for (lane, state) in states.iter().copied().enumerate() {
++                    // Only lane zero owns its prefix. Exclude bytes from the
++                    // previous block as well, including when the stride is zero.
++                    if !self.dfa.is_match(state) || (lane != 0 && step < width - stride) {
++                        continue;
++                    }
++                    let pos = start + lane * stride + step + 1;
++                    if pos > begin && !hits.record(state, lane, pos - begin) {
++                        return ControlFlow::Break(());
++                    }
+                 }
+-            }
+-            ControlFlow::Continue(())
+-        })
++                ControlFlow::Continue(())
++            },
++        )
+         .is_continue()
+     }
+ }

@@ -1,0 +1,17 @@
+worker scope mode n cpu_fixed wall_fixed worst_drop best_drop worst_omitted largest_cell_share
+scatter18 all single 1548 +2.36% +4.45% +3.28% +1.82% natural-other 1.09%
+scatter18 short single 516 -1.04% -2.21% -0.79% -1.27% novel-hold-s 1.07%
+scatter18 medium single 516 +0.87% +2.40% +1.72% -0.32% natural-other 1.16%
+scatter18 long single 516 +2.66% +4.92% +3.65% +2.02% natural-other 1.28%
+scatter18 short_medium single 1032 +0.59% +1.72% +1.26% -0.39% natural-other 0.99%
+scatter18 complete single 774 +2.68% +4.89% +3.50% +2.25% natural-other 1.41%
+scatter18 witness single 387 -0.12% -0.60% +1.07% -2.07% natural-other 3.80%
+scatter18 other_than_case single 1152 +1.76% +3.34% +3.17% +0.71% natural-other 1.74%
+scatter18 all batch 1548 +1.81% +3.04% +2.96% +1.27% natural-other 1.06%
+scatter18 short batch 516 -0.79% +0.28% -0.59% -1.04% novel-hold-b 0.92%
+scatter18 medium batch 516 -0.16% +0.48% +0.34% -0.88% natural-other 1.09%
+scatter18 long batch 516 +2.17% +3.49% +3.47% +1.57% natural-other 1.24%
+scatter18 short_medium batch 1032 -0.24% +0.45% +0.15% -0.84% natural-other 0.94%
+scatter18 complete batch 774 +2.22% +3.67% +3.45% +1.60% natural-other 1.36%
+scatter18 witness batch 387 -0.14% +2.44% +1.16% -2.23% natural-other 3.68%
+scatter18 other_than_case batch 1152 +0.54% +1.03% +1.78% -0.57% natural-other 1.65%

@@ -1,0 +1,29 @@
+up confirm-eval +8.81% +8.87% external/fr-long-mixed/find_all_into
+up confirm-eval +10.01% +10.13% external/fr-long-mixed/find
+up confirm-eval +12.30% +27.06% external/nl-long-mixed/find
+up confirm-eval +8.29% +8.38% external/nl-long-mixed/find_all_into
+up confirm-eval +14.02% +16.66% external/it-long-mixed/find
+up confirm-eval +12.03% +7.14% external/fr-long-mixed/match_ids_into
+up confirm-eval +8.65% +10.80% external/it-long-mixed/match_ids_into
+up confirm-eval +10.05% +13.95% external/it-long-mixed/batch_find
+up confirm-eval +11.72% +11.74% external/nl-long-mixed/batch_match_ids
+up confirm-eval +12.69% +11.53% external/nl-long-mixed/batch_find
+
+confirm-eval                     fix APIs      CPU     wall  low high
+batch                              6   18   +4.04%   +2.77%    0    3
+batch batch_find                   6    6   +5.63%   +5.80%    0    2
+batch batch_find_all               6    6   +2.43%   -2.08%    0    0
+batch batch_match_ids              6    6   +4.06%   +4.76%    0    1
+batch family mixed                 3    9   +8.36%   +8.45%    0    3
+batch family mixed-small           3    9   -0.12%   -2.62%    0    0
+batch length long                  6   18   +4.04%   +2.77%    0    3
+single                            18   72   +0.88%   -0.33%    0    7
+single family mixed                9   36   +2.05%   +0.41%    0    7
+single family mixed-small          9   36   -0.28%   -1.07%    0    0
+single find                       18   18   +1.60%   +0.36%    0    3
+single find_all_into              18   18   -0.19%   -1.36%    0    2
+single is_match                   18   18   +0.02%   -1.72%    0    0
+single length long                 6   24   +3.57%   +2.41%    0    7
+single length medium               6   24   -1.06%   -3.13%    0    0
+single length short                6   24   +0.19%   -0.20%    0    0
+single match_ids_into             18   18   +2.09%   +1.42%    0    2

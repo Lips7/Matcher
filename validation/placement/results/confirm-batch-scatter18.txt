@@ -1,0 +1,16 @@
+up confirm-batch +9.55% +9.72% external/fr-long-mixed/batch_match_ids
+up confirm-batch +11.83% +31.41% external/nl-long-mixed/batch_match_ids
+up confirm-batch +16.79% +16.85% external/it-long-mixed/batch_find
+up confirm-batch +18.66% +30.96% external/it-long-mixed/batch_match_ids
+
+confirm-batch                    fix APIs      CPU     wall  low high
+batch                             18   72   +0.52%   +1.69%    1    4
+batch batch_find                  18   18   +2.74%   +4.24%    0    1
+batch batch_find_all              18   18   -0.61%   -1.11%    1    0
+batch batch_is_match              18   18   -1.40%   -1.12%    0    0
+batch batch_match_ids             18   18   +1.42%   +4.89%    0    3
+batch family mixed                 9   36   +1.40%   +3.23%    1    4
+batch family mixed-small           9   36   -0.34%   +0.17%    0    0
+batch length long                  6   24   +3.70%   +5.90%    0    4
+batch length medium                6   24   -1.07%   +0.59%    1    0
+batch length short                 6   24   -0.98%   -1.30%    0    0

@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;P=$O/main;B=$s/batchlab
+. "$s/tool-env";export CARGO_BUILD_JOBS=1
+dir=$1;name=$2;src=$O/$dir;target=validated-$name-target;root=$s/$target
+cd /workspace/Matcher
+test -s "$src/$name-all.patch";test ! -e "$P/$name";test ! -e "$root";test ! -e "$B/profile-on-$name"
+git worktree add -q --detach "$P/$name" 0cdf6f4f
+cd "$P/$name";git apply "$src/$name-all.patch";git add -N matcher_rs
+git diff --check
+cargo fmt -p matcher_rs -- --check
+git diff -- matcher_rs |cmp - "$src/$name-all.patch"
+export CARGO_TARGET_DIR=$root
+mkdir "$root"
+cp -a --reflink=auto "$s/review-target"/{release,debug} "$root/"
+cargo clean -p matcher_rs --profile bench
+cargo clean -p matcher_rs
+export MATCHER_DIAG_MODE=1
+nice -n7 cargo test --locked -p matcher_rs --lib >"$src/$name-isolated.log" 2>&1 || { tail -20 "$src/$name-isolated.log";exit 1; }
+grep -F "Compiling matcher_rs v1.0.0 ($P/$name/matcher_rs)" "$src/$name-isolated.log"
+grep '^test result: ok' "$src/$name-isolated.log"
+MATCHER_DIAG_MODE=0 nice -n7 cargo test --locked -p matcher_rs --lib >"$src/$name-zero.log" 2>&1
+nice -n7 bash "$P/build" "$name" "$target"
+git diff -- matcher_rs/src matcher_rs/tests |cmp - "$src/$name-all.patch"
+python3 - "$B/profile-on-$name.json" <<'PY'
+import json,sys
+compiled={r['target']['name']:r['fresh'] for r in map(json.loads,open(sys.argv[1])) if 'target' in r}
+assert not compiled['matcher_rs'] and not compiled['profile']
+PY
+touch "$src/$name-verified.done"
