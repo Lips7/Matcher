@@ -121,3 +121,122 @@ work before the final candidate loop. In particular, count how often
 position scans update a fact after both its start and its end are final.
 Keep counted terms and cross-view proofs separate from threshold-one
 terms in a single ordered view.
+
+## Shared position visitor
+
+Baseline `bbc77cbf`, visitor `0f3de640`. One untimed development pass through `find_all_into`
+counted first writes to threshold-one bounds and subsequent writes that
+improved neither endpoint. In en-medium-links 10,145 of 16,008 writes
+were redundant. Of 8,222 pattern occurrences, a 64-bit delivered set
+could skip 5,151. In en-medium-mixed 8,294 of 12,951 writes were
+redundant. Counted conditions received another 972 occurrences before
+saturation and 358 after. A full-length scan already retired 7,990 of
+8,222 occurrences in en-long-links. In zh-short-links only 6 of 222
+bound updates repeated. This argues for saving projection work as well
+as delivery work.
+
+Instrument `Bounds::add` before mutation by comparing both endpoints,
+and `SegmentPosition::record` by comparing the old count with its target.
+Count ordered spelling hits once before subscriber dispatch. Count a
+possible skip only after a previous occurrence passed every subscriber.
+Keep one word per document and ignore ordinals from 64 onwards.
+
+The aligned visitor combines raw verification, guards, count delivery
+and position recording. Stable scalar labels belong to the dictionary
+so counted and guarded rules can avoid projection as well. An extra
+scalar trie can now be built even when masks are unavailable. This
+increases construction cost and retained memory, including the BMP
+label table. No target-specific intrinsics changed.
+
+Callgrind Ir per document, rounded, on development positions. Send
+`5\n0\n` and `1\n0\n` to separate runs of the profile executable with
+`evidence/<fixture> find_all_into --paired`. Verify the proof and units.
+Divide the difference of instruction summaries by four times the units.
+
+| Fixture | Baseline | Shared visitor, mask labels only | Shared dictionary labels |
+|---|---:|---:|---:|
+| bank-medium-links | 7587 | 6431 | 6431 |
+| bank-medium-mostly | 10954 | 10955 | 10955 |
+| bank-medium-mixed | 7320 | 6250 | 6250 |
+| zh-medium-links | 6278 | 4759 | 4750 |
+| zh-medium-mostly | 10304 | 10304 | 10305 |
+| zh-medium-mixed | 6088 | 6095 | 4589 |
+| en-medium-links | 17942 | 13135 | 13135 |
+| en-medium-mostly | 20741 | 20742 | 20742 |
+| en-medium-mixed | 20451 | 12705 | 12705 |
+| en-long-links | 205506 | 205509 | 205508 |
+| en-long-mostly | 315252 | 315254 | 315251 |
+| en-long-mixed | 208028 | 208033 | 208031 |
+
+The earlier version with scalar labels only in the mask plan saved almost
+nothing on counted Chinese paragraphs. Moving labels to dictionary scope
+removed a quarter of those instructions. On English mixed paragraphs
+the main saving comes from sharing the aligned visitor. The long paths
+and mostly-direct controls saw very little change.
+
+As a separate batch trial, change 64 rows with 24 accepting ends each
+to 32 rows with 48 ends each. Keep the same stack budget. Compare on
+both partitions of `{bank-short,bank-medium,zh-short,zh-medium,en-medium}-{links,mixed,normalized-links}`
+with 4 pairs, 4 blocks and 6 ms. On the intermediate mask-only version,
+English paragraphs improved 9.4% for batch positions and 12.3% for
+batch first. Banking and Chinese short positions cost 2.5% and 2.7%
+more. Chinese short and medium batch IDs rose 8.2% and 17.5%.
+Keep the row count. An overflow policy should avoid rescanning dense
+rows without reducing parallelism for the rest of the tile.
+
+### Native costs of the shared visitor
+
+Use the same baseline, pinned inputs and UD data construction as above,
+with both partitions and the original dictionaries. For UD use CPU 3,
+4 pairs at 6 ms and only the two full-position methods. Use the following
+pinned command. Some compiler and test jobs ran concurrently. Values
+are percent CPU / wall change per document within each row, including
+both partitions and all three rotations.
+
+```bash
+python3 scripts/perf/native_pair.py "$base" "$visitor" "$out" \
+  --pairs 5 --blocks 4 --ms 8 --cpu 3 \
+  evidence{,-holdout}/{bank-short,bank-medium,zh-short,zh-medium,en-medium,en-long}-{links,mixed,mostly}/{find_all_into,batch_find_all,find}
+```
+
+| Documents | All positions | First | Batch positions | UD positions | UD batch positions |
+|---|---:|---:|---:|---:|---:|
+| bank-short | -8.6 / -6.4 | -3.4 / -3.9 | +1.0 / +3.6 | -7.4 / -7.5 | -1.9 / -2.1 |
+| bank-medium | -10.8 / -10.9 | -5.6 / -6.0 | -2.7 / -4.4 | -2.2 / -2.2 | -1.5 / -1.4 |
+| zh-short | -36.5 / -36.9 | -33.9 / -34.6 | -35.9 / -38.2 | -25.8 / -25.8 | -22.7 / -22.6 |
+| zh-medium | -15.9 / -16.0 | -14.3 / -14.3 | -15.0 / -14.9 | +0.7 / +0.5 | -0.4 / -0.4 |
+| en-medium | -22.1 / -22.1 | -13.1 / -13.1 | -17.0 / -17.0 | -11.7 / -11.8 | -7.4 / -7.4 |
+| en-long | -0.2 / -1.1 | +1.2 / +1.2 | -0.2 / -0.2 | -3.1 / -3.2 | -0.5 / -0.7 |
+
+### Controls and placement
+
+An additional 96 cells included `varied{,-holdout}/{ascii,han,mixed}-compound-{32,2048}/{find_all_into,is_match,match_ids_into}`
+and `evidence{,-holdout}/{bank-short,zh-short,zh-medium,en-medium,en-long}-{links,mixed}/{is_match,match_ids_into,batch_match_ids}`.
+Use 4 pairs, 4 blocks, 6 ms on CPU 1. Varied positions were +0.1% CPU,
+IDs −1.6% and Boolean +6.2%. English paragraph batch IDs rose 9.4%.
+Chinese short and medium IDs improved 41.0% and 11.6% but Boolean
+queries rose 7.6% and 12.7%. Investigate the largest upward move
+separately before attributing it to extra evidence work.
+
+Run `native_layout.py` on the visitor with the symbol substring
+`Rows>::walk::<true, core::option::Option<u64>`. Compare each of the four
+outputs with the same unpadded baseline for
+`evidence{,-holdout}/zh-{short,medium}-links/{is_match,match_ids_into}`
+on CPU 2 with 4 pairs of 4 blocks at 6 ms. The byte identity check
+failed. Inspecting the four 758-byte functions with `symbol_info` and
+`objdump -d` found one differing byte at offset 0x4e in the displacement
+of a RIP-relative load-address instruction. All four resolve to 0x23002.
+The relink moves other functions too.
+
+| Padding bytes | Entry mod 64 | Short Boolean | Medium Boolean | Medium IDs |
+|---:|---:|---:|---:|---:|
+| 0 | 16 | +13.2% | +26.7% | +26.0% |
+| 16 | 32 | −0.2% | −1.6% | +2.7% |
+| 32 | 48 | +1.0% | −5.3% | −2.2% |
+| 48 | 0 | +3.4% | −3.4% | −3.1% |
+
+On development Chinese medium links, Boolean Ir per document moved
+from 3,645 to 3,642. The default binary really did slow down here,
+but the sign changed with placement. Leave code padding out of the
+engine. Neither this control nor the position results explain every
+variation in unrelated APIs.

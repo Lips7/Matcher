@@ -240,3 +240,85 @@ remains unexplained. No additional position work was observed.
 Next test storing a remaining condition for binary position candidates while
 leaving ID lookup unchanged. Require a win across different vocabularies
 and levels of subscriber sharing before adopting another table.
+
+## Second archive audit
+
+Reweight performance only. Keep proof equality, source ranges, guards
+and occurrence counts mandatory for every script. In particular S2 in
+`archive/matcher-horizon:validation/scope-log/README.md` missed German matches. That experiment cannot
+be recovered by changing benchmark weights.
+
+### State logging
+
+In `989173b5:validation/README.md`, stream11 wrote a state for each byte
+and found accepting states in a second pass. On sparse French, German
+and Spanish books its single / batch CPU cost rose 12.70 / 13.10%.
+Combined11 included the adopted views11 change. Compare the two against
+the same baseline to isolate what the state log adds.
+
+Using the frozen Chinese and English weights above on the same revision
+of the archive, read stream11 from `validation/{wider,exposure}/runs`,
+views11 from `validation/{probe,exposure}/runs`, and combined11 from
+`validation/scanner/runs`. Select only panels with measurements. Combined
+lacks fresh-eval, fresh-batch and rules-batch. Values are percent CPU
+changes relative to 32351e04, with single / batch shown together.
+
+| Trial | All | Without case templates | Case templates |
+|---|---:|---:|---:|
+| stream11 | −7.60 / −6.57 | +3.83 / +1.27 | −21.32 / −18.17 |
+| views11 | −4.81 / −3.54 | −5.86 / −4.64 | −3.54 / −1.92 |
+| combined11, 156 / 108 cells | −12.35 / −12.19 | −1.61 / +1.16 | −23.01 / −21.78 |
+
+On the combined11 subset excluding templates, views11 alone achieved
+−5.18 / −0.12%. The English templates drive the ranking reversal.
+
+Apply `989173b5:validation/analysis/stream11.patch` to the shared position
+visitor revision `0f3de640` described in [positions.md](positions.md). Run this once
+on the pinned split and once on the UD split described there, with CPU 3
+for the second run. Both runs check the same result digests within pairs.
+
+```bash
+python3 scripts/perf/native_pair.py "$visitor" "$stream" "$out" \
+  --pairs 4 --blocks 4 --ms 6 --cpu 2 \
+  evidence{,-holdout}/{bank-medium,zh-medium,en-medium,en-long}-{mixed,links,mostly}/{is_match,match_ids_into,find_all_into,batch_find_all}
+```
+
+| Documents | Single positions, pinned / UD | Batch positions, pinned / UD | Single IDs, pinned / UD |
+|---|---:|---:|---:|
+| Banking paragraphs | +12.0 / +19.3 | +11.7 / +15.8 | +16.8 / +30.5 |
+| Chinese paragraphs | +8.6 / +33.7 | +9.8 / +34.8 | +12.4 / +25.7 |
+| English paragraphs | −8.7 / −13.4 | −7.0 / −7.3 | −8.1 / −20.2 |
+| English long | −12.2 / −7.8 | −11.4 / −8.3 | −5.5 / −10.0 |
+
+The banking dictionary stays fixed on UD English sentences. Even within
+English, unconditional dense logging trades prose gains for sparse losses.
+The same issue applies to interleaved batch results. Use the observed
+density results above when considering any future crossover policy.
+
+### Other candidates with language-sensitive decisions
+
+- `72148d77:validation/probes/README.md` reports two prefix projections.
+  BMI2 version 8 and portable version 9 saved 13.74% and 11.21% single
+  CPU in development. On eight further languages the savings shrank to
+  3.28% and 0.32%. Construction rose 20.05% and 22.56%. Neither accepts
+  an ASCII-leading key. I ported `validation/probes/9.patch` by retaining
+  the extra quads module declaration. A constructor counter immediately
+  after successful admission stayed at zero for `corpus-dev/zh-short-literal-{128,4096}`,
+  `corpus-dev/zh-long-literal-{1024,4096}` and `varied/han-literal-2048`.
+  The existing prefix index has first choice. No timing claim for either
+  projection follows from these controls. Version 8 remains untested here.
+- `908977da:validation/main/results/vocab-route-signal.txt` reports
+  9.08% lower CPU on 18 Arabic, Greek, Hebrew and Russian position
+  cells with some sparse paragraphs up 17–26%. The auxiliary byte DFA
+  requires exclusively two-byte initial scalars. Ordinary ASCII and
+  three-byte Han initials cannot enter this selector.
+- `d8e48f74:validation/unstable/README.md` measured merged and compact
+  dictionaries on Greek and Russian. The adopted third index had the
+  best overall single CPU (−26.70%) and witness CPU (−1.56%). Compact
+  saved 42.53% on builds but increased witness CPU by 12.96%. Retain
+  the separate early witness route for reused dictionaries.
+- Portuguese prompted a mask14 investigation. The independent Vim
+  English help repeats in `c4191998:validation/replay/extra.txt` also
+  rose over 90%. Similarly, `archive/matcher-ongoing-01:validation/diagnosis/diagnosis.md` records
+  handoff-trial gains on Korean and Japanese alongside a 9.50% Chinese
+  loss. Neither rejection depends solely on secondary languages.
