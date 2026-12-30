@@ -869,8 +869,19 @@ impl Compiled {
         // Every proof spans at least one occurrence. The earliest occurrence
         // already wins if its first subscriber is unconditional. Equal spans
         // share one pattern and subscribers follow ascending rule ID order.
-        if let Some(group) = self.direct_majority_identity(text) {
-            let hit = group.index.earliest_pattern(text)?;
+        if let Some(group) = self.direct_majority() {
+            // The scalar trie can prove both endpoints before a later edit.
+            // A projection barrier leaves the full proof plan in charge.
+            let hit = if let Some(index) = group.normalized_index(text) {
+                let Some(answer) = index.earliest(&group.index, text) else {
+                    return self.first_proof(text, scratch);
+                };
+                answer?
+            } else if group.search_pipeline(text) == Transform::NONE {
+                group.index.earliest_pattern(text)?
+            } else {
+                return self.first_proof(text, scratch);
+            };
             let (start, end) = (hit.start, hit.end);
             if let Some(id) = group.direct_hit(&self.facts, hit.pattern) {
                 return Some(Match {

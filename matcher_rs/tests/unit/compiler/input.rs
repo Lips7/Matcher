@@ -2413,3 +2413,42 @@ fn normalized_anchor_masks_use_the_local_position_plan() {
     assert_eq!(checked_positions(&m, "猫").len(), 1);
     assert!(checked_positions(&m, "猫雨").is_empty());
 }
+
+#[test]
+fn scalar_first_proofs_keep_earlier_competitors_and_projected_ties() {
+    let mut m = Matcher::builder()
+        .add_expression(1, P::NORMALIZE, "猫&犬~雨")
+        .add_expression(2, P::NORMALIZE, "北~风")
+        .add_literal(3, P::NORMALIZE, "南北会")
+        .add_literal(4, P::NORMALIZE, "北")
+        .add_literal(5, P::NORMALIZE, "会社")
+        .add_literal(6, P::NORMALIZE, "σ猫")
+        .add_literal(7, P::NORMALIZE, "犬")
+        .add_literal(8, P::NORMALIZE, "南北株式会社")
+        .build()
+        .unwrap();
+    let docs = [
+        ("南北会", Some(3)),
+        ("北风", Some(4)),
+        ("南北㍿", Some(8)),
+        ("㍿北", Some(5)),
+        ("猫犬", Some(1)),
+        ("猫犬雨", Some(7)),
+        ("Σ猫㍿", Some(6)),
+        ("犬㍿雨", Some(7)),
+        ("西", None),
+        ("北", Some(2)),
+    ];
+    let group = m.compiled.direct_majority().unwrap();
+    assert!(group.local_masks().is_some() && group.normalized.is_some());
+    let snapshot = |m: &Matcher| {
+        docs.map(|(s, id)| {
+            assert_eq!(m.find(s).map(|hit| hit.id), id, "{s}");
+            checked_positions(m, s)
+        })
+    };
+    let hits = snapshot(&m);
+    let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+    Arc::get_mut(&mut group.dictionary).unwrap().normalized = None;
+    assert_eq!(snapshot(&m), hits);
+}

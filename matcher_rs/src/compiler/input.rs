@@ -442,12 +442,6 @@ impl InputPlan {
 const MAX_IDENTITY_BYTES: usize = 64;
 
 impl Compiled {
-    // Other views can change offsets and require cross-group tie breaking.
-    pub(crate) fn direct_majority_identity(&self, text: &str) -> Option<&Group> {
-        self.direct_majority()
-            .filter(|group| group.search_pipeline(text) == Transform::NONE)
-    }
-
     pub(crate) fn direct_majority(&self) -> Option<&Group> {
         let [group] = self.groups.as_slice() else {
             return None;
