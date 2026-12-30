@@ -21,8 +21,13 @@ condition on a start-ordered stream. For a conjunction on
 at 辰 stopped the scan before a shorter alternative ending at 辛. Both
 find and find_all returned bytes 0..36 instead of 0..24. The regression
 test short_alternative_after_long_overlap_improves_finish exercises
-5, 8 and 16 spellings. Prefix scans now collect any remaining evidence
-without the end-based cutoff.
+5, 8 and 16 spellings. The initial fix disabled the cutoff for prefix scans.
+The revised bound uses the maximum view end E across all first proofs,
+including any earlier long spelling. At an end >= E + maximum word
+length, that word starts at or beyond E. A start-ordered scanner can
+only report later starts. An end-ordered scanner has the same lower
+bound for all later ends. A dense fallback resumes at the first
+unchecked start. Monotone source projection preserves these bounds.
 
 At five spellings the distinct-initial sample was capped at one.
 Consequently the compiler mistook a truncated sample for proof that
@@ -73,3 +78,70 @@ Replacing the ordinary DFA removes row interleaving on raw ranges.
 On zh-short that shape cost 20.9% and 22.8% more, while zh-medium
 cost 25.1% and 27.4% less. Test retaining an auxiliary DFA for short
 batch rows. Keep emulator results separate from native timing.
+
+## Preserving short batch scans
+
+For a single raw group eligible for proof rows, try a second DFA
+with the existing 1 MiB construction budget. Only unfiltered DFAs
+qualify. Rows below 128 bytes can interleave, other rows use the
+single-query path. This cutoff also applies to the aligned mask path
+when a batch contains both short and long documents.
+
+Against 0cfc6770, the first auxiliary DFA experiment covered 100 cells
+across both corpora, five document sizes, normalized links, raw ranges
+at 8, 26, 64 and 128 spellings and both complete batch APIs. At four
+milliseconds per block, zh-short CPU / elapsed changed -12.0/-11.4%
+for batch_find_all and -12.4/-12.6% for batch_match_ids. Other size
+groups were within 1% CPU. The final version also avoids constructing
+the auxiliary table for mixed views and direct-majority groups.
+
+## Narrower probes
+
+On the same x86 host, restrict Backend::detect in search/simd/x86.rs
+to the first supported backend with rows() == 32 in both builds.
+This isolates AVX2 probe selection, not the behavior of an AVX2-only
+processor. With the unrestricted prototype, medium raw range CPU rose
+14.3% at 128 spellings and 10.5% at 256. Admit at most 64 spellings
+on this backend. This is conservative, 96 still helped some cases.
+Leave 16-row plans alone.
+
+Repeat the width panel on evidence-holdout with three milliseconds
+per block against the original 64-row gate. In the 8 to 64 range,
+across the two complete single-query APIs, CPU fell 24.7–35.3% on
+short raw ranges and 20.9–58.3% on long raw ranges. Normalized links
+changed -1.3% to +0.7% on short messages and -43.0% to -11.9% on
+long documents. Inactive widths also moved in both directions,
+so small differences should not be attributed to the probe.
+
+## Combined check
+
+Compare ec881f60 to the bounded scanner with short row interleaving.
+Use both evidence partitions, normalized-links and raw-only-all-range
+at the original 26 spellings, four milliseconds per block, and six
+APIs. The 144 cells gave these cost-weighted CPU / elapsed changes.
+
+| API | zh-short | zh-medium | zh-long | zh-sparse | bank-short | en-long |
+| --- | --- | --- | --- | --- | --- | --- |
+| is_match | -16.8/-16.9 | -15.1/-15.1 | -31.8/-31.2 | -68.5/-69.4 | -0.8/-0.8 | +1.4/+1.4 |
+| find | -18.3/-18.4 | -17.9/-17.9 | -28.0/-28.3 | -64.8/-65.5 | +0.5/+0.5 | +0.3/+0.1 |
+| match_ids_into | -20.1/-20.4 | -15.0/-15.6 | -30.6/-30.7 | -65.6/-66.3 | +0.2/+0.2 | +3.4/+3.6 |
+| find_all_into | -20.4/-20.2 | -19.0/-18.8 | -29.0/-29.1 | -65.3/-65.6 | -0.3/-0.7 | -0.2/-0.9 |
+| batch_match_ids | +0.7/+1.6 | -7.2/-6.5 | -31.6/-31.6 | -66.5/-66.5 | +0.6/+0.4 | +0.8/+0.8 |
+| batch_find_all | -0.7/-0.8 | -13.9/-13.7 | -28.7/-28.8 | -64.7/-64.8 | -0.1/-0.2 | +0.2/+0.1 |
+
+The aggregate hides +5.3% CPU for short normalized is_match and
++5.7% for long English raw match_ids_into. English words do not use
+this continuation plan. Keep these as controls in the next run.
+
+Repeating those two controls with five pairs and 12 ms blocks gave
++1.9/-1.8% for short normalized is_match and +5.7/+5.8% for long
+English raw IDs. The latter is reproducible for this executable pair.
+
+For an isolated bound comparison use the same driver in both builds,
+changing only query/position.rs from 8f3abf65. Run both partitions
+with raw-only-requires and normalized-requires on all eight document
+groups for find and find_all_into (five milliseconds per block).
+The 64 cases changed CPU / elapsed -0.5/+0.9% for find and +0.2/+0.8%
+for find_all_into. Medium CPU increased about 1% on both. Retain the
+common correctness condition to avoid tying result logic to backend
+selection. These measurements do not establish a general speedup.

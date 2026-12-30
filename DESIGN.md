@@ -309,8 +309,14 @@ the initial part of the text before the first possible prefix.
 Standalone independent expressions can use the same start-ordered
 index when a continuation filter is available. It verifies the four
 continuation bytes of two leading three-byte scalars before comparing
-the complete spelling. Start order alone cannot justify a cutoff based
-on the last hit's end. See [independent prefix queries](scripts/perf/independent-prefix.md).
+the complete spelling. For direct position queries, track the largest
+end among the hits that first satisfied each condition. Once all are
+satisfied, an end at least one maximum spelling width beyond that
+bound cannot improve a result. Subsequent hits are also too late in
+either start or end order. For short raw batch rows, the compiler can
+retain an auxiliary dense DFA to interleave documents. The prefix
+scanner still handles longer rows in the same batch.
+See [independent prefix queries](scripts/perf/independent-prefix.md).
 
 A stable prefix dictionary can sometimes rule out the entire
 normalization pass. This requires nonempty replacements and no
@@ -640,7 +646,8 @@ It verifies candidates and resumes DFA scanning at the first untested start
 if too many survive. For words beginning with two three-byte UTF-8 scalars,
 the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
 pairs before checking the prefix tag. It considers up to 16 words per table row.
-On 64-row SIMD backends a six-byte prefix can use the existing twelve
+On SIMD backends with 64 rows (or 32 for up to 64 spellings),
+a six-byte prefix can use the existing twelve
 byte-pair probes on just the four continuation bytes. A real prefix
 survives every probe in the same bucket. Final verification includes the
 two lead bytes and the entire spelling. A dense run returns the first
