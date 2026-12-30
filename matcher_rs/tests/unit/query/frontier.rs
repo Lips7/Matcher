@@ -330,10 +330,20 @@ fn spelling_collisions_and_shared_positive_facts_keep_all_late_conditions() {
     ] {
         let text = format!("{head} {pad} {tail}");
         assert!(text.len() < super::MIN_INPUT);
+        // Finding an early winner can discard later, unrelated evidence.
+        // The next complete query must still see every filler rule.
+        let first = compiled.find(&text);
         let mut all = Vec::new();
         compiled.append_find_all(&text, &mut all);
+        let mut ids = Vec::new();
+        compiled.append_match_ids(&text, &mut ids);
+        for id in 4..words.len() as u32 {
+            assert!(ids.contains(&id));
+            assert!(all.iter().any(|hit| hit.id == id));
+        }
         let expected = all.into_iter().min_by_key(|m| (m.start, m.end, m.id));
         assert_eq!(expected.unwrap().id, winner, "{head} / {tail}");
+        assert_eq!(first, expected);
         assert_eq!(compiled.find(&text), expected);
     }
 }

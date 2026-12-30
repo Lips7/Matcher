@@ -238,6 +238,16 @@ needs at most one more literal lookup. Secondary spellings are interned
 by fact. The existing shortcuts handle single rules, single spellings
 and direct-majority dictionaries.
 
+For a joined DFA scan, a verified positive fact that proves a rule on
+its own bounds the start of the winning match. The scanner visits hits
+in order of projected end. Once the earliest possible source start of
+any remaining hit strictly exceeds that bound, every contender already
+has a positive occurrence. Keep scanning for its other conditions,
+vetoes and outstanding counts. A 63-bit spelling mask summarizes these
+dependencies. Collisions keep extra work alive. An empty mask ends the
+scan. Only `find` can discard this evidence. Complete results still need
+rules that start later.
+
 At 1,024 source bytes and above, the query can probe a 128-byte head.
 Each participating index supplies a lower bound for unseen starts.
 Subtract the maximum spelling width from the projected length, then
@@ -582,6 +592,14 @@ information to replay the last partial word without splitting an expansion.
 
 [Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
 facts, then checks their remaining counts and vetoes before accepting a proof.
+For complete literal results, a single active group with exactly one
+posting per rule can emit the first occurrence directly. When a raw and
+a normalized dictionary each have one spelling per rule, the compiler
+can index their normalized keys together. Equal keys retain independent
+postings. A raw posting checks the original source bytes before retiring,
+so a normalized alias or part of an expansion cannot hide a later exact
+match. Long inputs retain the existing tiled projection.
+
 Position queries retain the earliest source span for each fact and combine the
 spans needed by each rule. Positions use half-open source byte ranges. Ties in
 `find` are resolved by start, end, then rule ID. Long transformed literal
