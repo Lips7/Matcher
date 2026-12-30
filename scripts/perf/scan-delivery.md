@@ -135,3 +135,220 @@ English prose batches, all positions changed by −3.7% CPU, first by
 −3.1% and IDs by +2.7%. Short banking positions moved +3.8% while ID
 cost fell 0.5%. These small, mixed timing changes include unaffected
 callers. The tail work reduction needs independent confirmation.
+
+## When can the scanner skip ordering?
+
+A folded rule mask has no occurrence counters or boundary guards.
+Positive conditions and vetoes accumulate by OR. The proof can accept
+overlapping hits and process lanes in any order, provided it still
+checks raw subscribers against the corresponding source span. A folded
+hit alone cannot retire a spelling with a pending raw subscriber.
+
+The first trial kept independent prefix filters and passed the other
+eligible tagged ID scans directly to six overlapping DFA lanes. It sent
+every output and suffix directly to the existing mask visitor. Unlike
+`9473bf05:experiments/direct21.patch`, this consumer does not need an
+ownership test on the overlapping columns. This is safe only for an
+idempotent proof. The ordinary ordered paths still handle counts and
+positions.
+
+Measure the two partitions of `links` separately from other plans.
+The first screen uses the single command above. For reverse order use
+5 pairs at 6 ms on CPU 0 with the two ID and Boolean methods, adding
+bank-short and dropping zh-medium. Take the reciprocal of the combined
+cost ratio to orient it toward the candidate. For UD use forward order
+and 4 pairs at 7 ms on CPU 1. Include the same links, mixed and mostly
+rotations in both runs. The first screen had concurrent compiler and
+test jobs. Wall time diverged significantly on some cells.
+
+| Direct delivery, links | Pinned ID CPU | Reversed ID CPU | UD ID CPU |
+|---|---:|---:|---:|
+| Banking paragraphs | +24.8% | +30.9% | +41.4% |
+| English paragraphs | +5.4% | −1.3% | +4.1% |
+| English long | −35.4% | −40.6% | −12.9% |
+
+Callgrind Ir/document for development `match_ids_into` changed from
+5,108 to 5,164 on banking paragraphs, 9,730 to 8,353 on English
+paragraphs and 148,301 to 91,233 on English long. Fewer instructions
+on paragraphs did not consistently save CPU.
+
+### Equal-length controls
+
+Build another data directory from the same two sources. For each split,
+read each of the pinned and UD bank.txt files, split on whitespace,
+then join consecutive complete groups of 1,000 words and separately
+2,000 words with spaces. Keep one group per line, concatenating results
+in source order. Repeat with en-long.txt. Copy through zh-short.txt.
+Select `bank-short` to read each banking row verbatim despite its new
+length. Both dictionaries now see 5–13 KiB documents. This is a
+synthetic length control. The 1,000 and 2,000 word samples overlap.
+
+```bash
+MATCHER_BENCH_DATA="$long" python3 scripts/perf/native_pair.py \
+  "$base" "$candidate" "$out" --pairs 5 --blocks 4 --ms 7 --cpu 0 \
+  evidence{,-holdout}/{bank-short,en-long}-{links,mixed,mostly}/{match_ids_into,is_match}
+```
+
+Direct unordered delivery moved banking links by +39.9% CPU for IDs
+and +29.3% for Boolean queries. Prose moved −14.8% and −10.0%.
+Length alone is insufficient to choose the scanner.
+
+### Reuse evidence from buffered windows
+
+Restrict streaming to full, unfiltered DFA scans of at least 4,096
+bytes where the ordinary independent start plan is absent. Other
+queries keep the previous route. Process 384 bytes in the existing
+ordered scanner and deliver them to the actual proof. At 24 outputs
+or more (one per 16 bytes, as in the historical density control),
+allow direct delivery on the rest. The count includes aliases and
+suffixes. Retain one maximum pattern width minus one byte at the cut.
+All scan offsets remain relative to the original input.
+
+On development links, ID instructions per document for banking
+paragraphs, English paragraphs and English long were 5,110, 9,732
+and 95,029. On native pinned links, ID CPU changed by −0.7%, +1.4%
+and −32.8%. The reverse-order check gave −2.4%, +1.2% and −30.0%.
+On UD prose long it saved 15.7%.
+
+Check for misleading prefixes with two additional inputs.
+
+1. For a diagnostic pair, take the dev long groups above, adding
+   exactly 384 bytes at the beginning of every row. Use 23 occurrences
+   of `card ` for banking and `it ` for prose, padded with periods on
+   the right. Use the same bodies and 24 occurrences for holdout.
+   Run links only with 6 pairs at 8 ms. The sparse banking body went
+   from −0.2% to +46.5% ID CPU. The busy prose body went from +1.6%
+   to −16.3%. This pair isolates the decision boundary. It does not
+   estimate the frequency of such headers.
+2. Use the Rust sources in the locked dependencies aho-corasick 1.1.5
+   for dev and serde_json 1.0.157 for holdout. Sort `src/**/*.rs` by
+   path and join each file's whitespace-separated tokens with spaces,
+   retaining files of at least 4,096 bytes. Put the same 24 / 23 files
+   into both bank.txt and en-long.txt. Repeat the long command on CPU 3.
+   On this input a single prefix made prose-dictionary IDs cost 8.9%
+   more and Boolean queries 8.0% more. The banking dictionary moved
+   +0.7% and +0.6%.
+
+A second version processes the final 384 bytes too if the first
+window qualifies. Both windows must qualify for direct delivery.
+The middle scan overlaps both cuts. A veto from the trailing window
+can finish a proof before the middle is read.
+
+### Selected schedule at 7feeb267
+
+On the development links ID tests, instructions per document moved to
+5,110 on banking paragraphs, 9,732 on English paragraphs and 83,000
+on long English prose. The comparable baseline was 5,108, 9,730 and
+148,301. The two windows can sometimes prove all vetoes early.
+
+The reverse controls below use 6 pairs of 4 blocks at 8 ms on CPU 2,
+running the candidate first and taking the reciprocal of the cost
+ratio. They use only links and the two methods shown. The second
+long-text directory and source code were measured after the original
+high-contention screens. An unrelated single-job compilation could
+still run on another core. Percentages are CPU / wall changes.
+
+| Documents and dictionary | IDs | Boolean |
+|---|---:|---:|
+| Long groups, banking | −0.2 / −0.2 | +1.0 / +1.4 |
+| Long groups, prose | −13.0 / −13.0 | −10.7 / −10.4 |
+| Rust sources, banking | −0.7 / −0.7 | −0.3 / −0.1 |
+| Rust sources, prose | +5.3 / +5.4 | +6.6 / +6.8 |
+
+The UD forward check on long English links measured −15.5% CPU for
+IDs and −8.8% for Boolean queries. The initial source screen measured
++3.3% / +3.4% CPU with the prose dictionary. The source regression
+persists in both orders. Keep this tradeoff visible. No code checks
+for a language, corpus, file type or particular vocabulary.
+
+The 24-event banking header diagnostic cost +1.1% ID CPU and +0.7%
+Boolean on CPU 3. Repeating the same 384-byte header at the end too
+(5 pairs, 4 blocks, 8 ms, CPU 0) cost +32.2% and +33.9%. Two dense
+ends can still mispredict a sparse middle. Treat this as a counterexample
+to perfect classification. Do not tune another cutoff to this synthetic
+case. A future design could reassess delivery using evidence from
+successive blocks, provided it avoids extra scans and reduces total cost
+on independently sourced documents with changing density.
+
+## Reproduce per-method totals
+
+Use a paired TSV with the baseline first. The last output column gives
+the largest share of baseline CPU in that group. Include `links` only for
+the isolated mask comparisons, or `links mixed mostly` for all rotations.
+This is a descriptive cost estimate. It does not measure significance.
+
+```bash
+PYTHONPATH=scripts/perf python3 - "$out" links mixed mostly <<'PY'
+from collections import defaultdict
+from pathlib import Path
+import sys
+from native_report import cost_mix, read
+
+cost = {}
+samples = read(Path(sys.argv[1]), baselines=cost)
+groups = defaultdict(dict)
+for cell, pairs in samples.items():
+    suite, case, api = cell.split("/")
+    if suite not in {"evidence", "evidence-holdout"}:
+        raise ValueError(cell)
+    family, size, shape = case.split("-", 2)
+    if shape in sys.argv[2:]:
+        groups[family + "-" + size, api][cell] = pairs
+for (docs, api), cells in sorted(groups.items()):
+    cpu, wall, _, share = cost_mix(cells, cost, replay=False)
+    print(docs, api, len(cells), f"{cpu:+.1%}", f"{wall:+.1%}", f"{share:.1%}")
+PY
+```
+
+### Two-window measurements
+
+With two windows, the corresponding development ID instruction counts
+were 5,110, 9,732 and 83,000. On long English links the original order
+measured −31.9% / −32.0% CPU / wall for IDs and −33.6% / −33.7% for
+Boolean queries. The reverse order gave −33.7% and −35.8% CPU.
+These results apply to the conjunction and veto rotation. Other
+rotations take different paths.
+
+The tables below report percent CPU / wall changes per document.
+The three rotations are included in each table.
+
+### From adfd6567 to 7feeb267
+
+```bash
+python3 scripts/perf/native_pair.py "$base" "$candidate" "$out" \
+  --pairs 5 --blocks 4 --ms 8 --cpu 2 \
+  evidence{,-holdout}/{en-long,en-medium,bank-short,bank-medium,zh-short,zh-medium}-{links,mixed,mostly}/{match_ids_into,is_match,find_all_into}
+```
+
+| Documents | is_match | match_ids_into | find_all_into |
+|---|---:|---:|---:|
+| bank-short | +1.1 / +1.1 | -0.6 / -0.6 | -0.5 / -0.5 |
+| zh-short | +0.5 / +0.4 | -0.5 / -0.6 | -0.4 / -0.4 |
+| bank-medium | +0.7 / +0.7 | -0.1 / -0.8 | +0.4 / +0.4 |
+| zh-medium | -0.0 / +0.0 | -1.3 / -0.5 | -1.3 / -1.1 |
+| en-medium | +0.8 / +0.7 | -3.1 / -3.1 | -0.3 / -0.6 |
+| en-long | -33.2 / -33.2 | -7.1 / -7.2 | +0.7 / +0.6 |
+
+### From c85ef090 to 7feeb267
+
+Use a temporary export of `c85ef090` and replace only its
+`matcher_rs/benches` with that directory from `adfd6567`. The old
+revision predates the evidence harness. Compile with the same locked
+bench profile. Set `MATCHER_BENCH_DATA` to the absolute path of the
+same pinned directory for both programs. Some runs overlapped with
+the incremental comparison on another CPU.
+
+```bash
+python3 scripts/perf/native_pair.py "$base" "$candidate" "$out" \
+  --pairs 4 --blocks 4 --ms 6 --cpu 1 \
+  evidence{,-holdout}/{bank-short,bank-medium,zh-short,zh-medium,en-medium,en-long}-{links,mixed,mostly}/{is_match,match_ids_into,find_all_into,batch_match_ids,batch_find_all}
+```
+
+| Documents | is_match | match_ids_into | find_all_into | batch_match_ids | batch_find_all |
+|---|---:|---:|---:|---:|---:|
+| bank-short | -20.0 / -19.8 | -25.6 / -25.7 | -38.3 / -38.3 | -35.6 / -35.6 | -41.3 / -41.3 |
+| zh-short | -4.6 / -4.6 | -40.4 / -40.3 | -45.5 / -45.5 | -38.6 / -38.6 | -44.4 / -44.4 |
+| bank-medium | -15.7 / -15.6 | -26.9 / -26.8 | -36.7 / -36.7 | -35.6 / -35.6 | -35.5 / -35.5 |
+| zh-medium | -21.7 / -21.7 | -37.6 / -37.6 | -41.7 / -41.7 | -36.1 / -36.6 | -39.2 / -39.3 |
+| en-medium | +1.9 / +2.9 | -18.3 / -17.2 | -42.1 / -42.8 | -16.7 / -17.1 | -36.8 / -36.9 |
+| en-long | -59.0 / -59.0 | -37.1 / -37.1 | -39.3 / -39.3 | -37.1 / -37.2 | -40.2 / -40.2 |
