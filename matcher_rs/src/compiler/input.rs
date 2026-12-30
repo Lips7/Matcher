@@ -95,6 +95,7 @@ pub(super) struct InputViews {
     bits: u16,
     merged: Group,
     folded: Option<Box<FoldedLiterals>>,
+    compact_literals: bool,
     ascii: Option<Box<[Group]>>,
     reduced: Option<ReducedViews>,
     // Changes that would invalidate the shared compact scan.
@@ -419,6 +420,15 @@ impl InputPlan {
         Self::Identity(Box::new(InputViews {
             join_check: joined_check(&merged, source),
             folded: FoldedLiterals::build(groups, source),
+            // The ordinary group already indexes both sets of subscribers.
+            // Only a single spelling per rule can retire on its first valid end.
+            compact_literals: crate::views::NORMALIZE_NONEMPTY
+                && matches!(groups, [ordinary, compact]
+                    if ordinary.pipeline == Transform::NORMALIZE
+                        && compact.pipeline == crate::views::ASCII_STAGES
+                        && ordinary.rules.len() == rules.len()
+                        && ordinary.single_posting_literals())
+                && deletion_marks(parsed) == Some(0),
             bits,
             merged,
             ascii,
@@ -489,24 +499,29 @@ fn delete_inert(text: &str, mask: Option<u16>) -> bool {
     )
 }
 
+impl InputViews {
+    // Preserve the tiled scan for long inputs and reduced plans that
+    // already eliminate one or both scanners for ASCII input.
+    fn merge_literals(&self, text: &str) -> bool {
+        text.len() <= crate::views::CACHE_BYTES
+            && !(self.ascii.as_deref().is_some_and(|groups| groups.len() < 2) && text.is_ascii())
+    }
+}
+
 impl Compiled {
     pub(crate) fn folded_literals(&self, text: &str) -> Option<&FoldedLiterals> {
         let InputPlan::Identity(views) = &self.input else {
             return None;
         };
         let folded = views.folded.as_deref()?;
-        // Preserve the tiled scan for long inputs and reduced plans that
-        // already eliminate one or both scanners for ASCII input.
-        if text.len() > crate::views::CACHE_BYTES
-            || (views
-                .ascii
-                .as_deref()
-                .is_some_and(|groups| groups.len() < 2)
-                && text.is_ascii())
-        {
+        views.merge_literals(text).then_some(folded)
+    }
+
+    pub(crate) fn compact_literals(&self, text: &str) -> Option<&Group> {
+        let InputPlan::Identity(views) = &self.input else {
             return None;
-        }
-        Some(folded)
+        };
+        (views.compact_literals && views.merge_literals(text)).then(|| &self.groups[0])
     }
 
     pub(crate) fn combined_index(&self) -> Option<&Group> {

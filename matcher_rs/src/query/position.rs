@@ -60,6 +60,50 @@ enum PositionView<'a, 'b> {
 }
 
 impl PositionView<'_, '_> {
+    fn compact<'a>(
+        pipeline: Transform,
+        source: &'a str,
+        scratch: &mut Scratch,
+        positions: bool,
+        covers: &mut bool,
+    ) -> PositionView<'a, 'a> {
+        if let Some((flat, offsets)) = scratch.projection.compact_offsets(pipeline, source) {
+            PositionView::Packed(flat, offsets)
+        } else if positions {
+            PositionView::Full(Projected::compact_normalized(
+                pipeline,
+                source,
+                &mut scratch.projection,
+                covers,
+            ))
+        } else {
+            PositionView::Deferred(pipeline.compact_with_gaps(
+                source,
+                &mut scratch.projection.text,
+                covers,
+                |gap| scratch.gaps.insert(gap),
+            ))
+        }
+    }
+
+    fn gap_test<'a>(
+        &'a self,
+        gaps: &'a super::scratch::Gaps,
+    ) -> impl FnMut(&Range<usize>) -> bool + 'a {
+        let mut projected_gaps = match self {
+            PositionView::Full(p) => Some(p.gap_test()),
+            _ => None,
+        };
+        let mut id_gaps = gaps.gap_test();
+        move |span: &Range<usize>| match self {
+            PositionView::Packed(_, offsets) => {
+                usize::from(offsets[span.end - 1] - offsets[span.start]) + 1 != span.len()
+            }
+            PositionView::Deferred(_) => id_gaps(span),
+            _ => projected_gaps.as_mut().is_some_and(|test| test(span)),
+        }
+    }
+
     fn text(&self) -> &str {
         match self {
             Self::Packed(text, _) => text,
@@ -118,6 +162,53 @@ const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
 const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
 
 impl Compiled {
+    // Compact hits that cross a deletion can retire only DELETE subscribers.
+    // A later contiguous hit may still be the first proof for the same key.
+    fn compact_positions(
+        &self,
+        group: &Group,
+        text: &str,
+        scratch: &mut Scratch,
+        output: &mut Vec<Match>,
+    ) -> bool {
+        let pipeline = crate::views::ASCII_STAGES;
+        let mut covers = true;
+        let view = PositionView::compact(pipeline, text, scratch, true, &mut covers);
+        // A deleted expansion such as ™ → tm can hide an earlier
+        // ordinary hit. Decide coverage before publishing any result.
+        if covers {
+            let mut crosses = view.gap_test(&scratch.gaps);
+            let rules = self.general_rules();
+            let mut remaining = rules.len();
+            let mut seen = super::Seen::new(remaining, &mut scratch.patterns);
+            let _ = group.index.group_hits(view.text(), |pattern, span| {
+                let gap = crosses(&span);
+                let mut source = None;
+                for id in group.pattern_rules(pattern) {
+                    let rule = &rules[id.0];
+                    if (!gap || rule.allows_deletions()) && seen.insert(id.0) {
+                        let range = source.get_or_insert_with(|| {
+                            view.original(span.clone(), &mut |_| unreachable!())
+                        });
+                        output.push(Match {
+                            id: rule.id(),
+                            start: range.start,
+                            end: range.end,
+                        });
+                        remaining -= 1;
+                        if remaining == 0 {
+                            return ControlFlow::Break(());
+                        }
+                    }
+                }
+                ControlFlow::Continue(())
+            });
+        }
+        view.recycle(scratch);
+        scratch.gaps.clear();
+        covers
+    }
+
     #[inline(always)]
     pub(super) fn joined_proofs(
         &self,
@@ -669,24 +760,8 @@ impl Compiled {
                 } else {
                     pipeline.compact_text(source, &mut scratch.projection.text, &mut covers)
                 })
-            } else if let Some((flat, offsets)) =
-                scratch.projection.compact_offsets(pipeline, source)
-            {
-                PositionView::Packed(flat, offsets)
-            } else if positions || head {
-                PositionView::Full(Projected::compact_normalized(
-                    pipeline,
-                    source,
-                    &mut scratch.projection,
-                    &mut covers,
-                ))
             } else {
-                PositionView::Deferred(pipeline.compact_with_gaps(
-                    source,
-                    &mut scratch.projection.text,
-                    &mut covers,
-                    |gap| scratch.gaps.insert(gap),
-                ))
+                PositionView::compact(pipeline, source, scratch, positions || head, &mut covers)
             };
             // A remaining ordinary scan may supply an earlier proof.
             if positions && !covers {
@@ -733,11 +808,7 @@ impl Compiled {
             return self.presence_ids(group, flat, scratch, WITNESS);
         }
         let mut first = matches!(goal, Goal::First);
-        let mut projected_gaps = match view {
-            PositionView::Full(p) => Some(p.gap_test()),
-            _ => None,
-        };
-        let mut id_gaps = scratch.gaps.gap_test();
+        let mut crosses = view.gap_test(&scratch.gaps);
         scratch.patterns.begin(0);
         group.index.evidence(view.text(), WITNESS, |pattern, span| {
             // A contiguous hit settles both scopes. Until then the
@@ -746,13 +817,7 @@ impl Compiled {
             if scratch.patterns.contains(key) {
                 return ControlFlow::Continue(());
             }
-            let gap = match view {
-                PositionView::Packed(_, offsets) => {
-                    usize::from(offsets[span.end - 1] - offsets[span.start]) + 1 != span.len()
-                }
-                PositionView::Deferred(_) => id_gaps(&span),
-                _ => projected_gaps.as_mut().is_some_and(|test| test(&span)),
-            };
+            let gap = crosses(&span);
             if !scratch.patterns.mark_growing(key + usize::from(gap)) {
                 return ControlFlow::Continue(());
             }
@@ -860,6 +925,11 @@ impl Compiled {
     }
 
     pub(crate) fn all_positions(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<Match>) {
+        if let Some(group) = self.compact_literals(text)
+            && self.compact_positions(group, text, scratch, output)
+        {
+            return;
+        }
         self.visit_proofs::<true>(text, scratch, |hit| output.push(hit));
     }
 

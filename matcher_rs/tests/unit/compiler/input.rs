@@ -2213,6 +2213,59 @@ fn normalized_projection_retries_preserve_seen_patterns_and_companion_ranges() {
 }
 
 #[test]
+fn compact_literals_keep_the_first_valid_hit_per_subscriber() {
+    let n = P::NORMALIZE;
+    let d = n | P::DELETE;
+    let mut m = Matcher::builder()
+        .add_literal(1, n, "银行")
+        .add_literal(2, d, "银行")
+        .add_literal(3, n, "card")
+        .add_literal(4, d, "ＣＡＲＤ")
+        .add_literal(5, n, "tm")
+        .add_literal(6, d, "卡片")
+        .add_literal(7, d, "Ｃard")
+        .build()
+        .unwrap();
+    let long = "银-行 C-ARD ".repeat(86) + "银行 card";
+    let docs = [
+        "银-行银行",
+        "C-ARDcard",
+        "银行ＣＡＲＤ",
+        "CARD",
+        "no match",
+        "卡™片tm",
+        "银-行银行 C-ARD card tm 卡-片",
+        &long,
+        "银-行卡片ⓒard™",
+        "c--a-rd c-a-r-d CARD™",
+        "银行银行银行",
+        "----",
+    ];
+    assert!(m.compiled.compact_literals(docs[0]).is_some());
+    let actual = docs.map(|s| checked_positions(&m, s));
+    let spans = |i: usize| {
+        actual[i]
+            .iter()
+            .map(|h| (h.id, h.start, h.end))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(spans(0), [(1, 7, 13), (2, 0, 7)]);
+    assert_eq!(spans(1), [(3, 5, 9), (4, 0, 5), (7, 0, 5)]);
+    assert_eq!(spans(5), [(5, 3, 6), (6, 0, 9)]);
+    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    assert_eq!(actual, docs.map(|s| checked_positions(&m, s)));
+
+    for rule in ["c-ard", "card|ar"] {
+        let m = Matcher::builder()
+            .add_expression(1, n, rule)
+            .add_literal(2, d, "card")
+            .build()
+            .unwrap();
+        assert!(m.compiled.compact_literals("C-ARD").is_none());
+    }
+}
+
+#[test]
 fn complete_scans_keep_aliases_across_the_byte_lane_threshold() {
     // Exercise both a broad alphabet and an index with a lead filter.
     for keys in [

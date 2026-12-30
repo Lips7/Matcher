@@ -636,6 +636,13 @@ IDs. An ordinary scan still runs when a deleted scalar can contribute evidence,
 as when ™ normalizes to tm. A split witness prefix retains enough source
 information to replay the last partial word without splitting an expansion.
 
+For `find_all`, two literal groups can reuse the ordinary dictionary on
+a compact view if it contains every rule exactly once and no key needs a
+deleted character. Check coverage before emitting any hits. Retire each
+subscriber separately so a gapped hit can precede a contiguous hit for
+the same key. ID queries keep their existing scans, which can skip
+repeated terms without inspecting gaps or reconstructing positions.
+
 [Query execution](matcher_rs/src/query/mod.rs) nominates rules from shared
 facts, then checks their remaining counts and vetoes before accepting a proof.
 For complete literal results, a single active group with exactly one
@@ -748,6 +755,7 @@ direct words, conjunctions with vetoes, a mixture with counts, and mostly
 direct rules. These four shapes alternate raw and normalized spellings.
 The `normalized-direct`, `normalized-links` and `normalized-mostly`
 controls apply normalization to every rule in their respective shapes.
+`compact-direct` also enables deletion on alternating normalized words.
 Two further shapes reuse fixed normalized dictionaries on every input.
 `commands` uses only the Chinese vocabulary, so ASCII documents measure
 whole-group rejection. `bilingual` adds the banking vocabulary and
@@ -763,6 +771,14 @@ The generated combinations test matching mechanics, not the accuracy of
 a classifier. Use `--focus evidence --holdout` to change the documents
 without changing the dictionaries. Compare each shape to itself between
 builds since the shapes return different answers.
+
+For Chinese and English comparisons, report short messages and paragraphs
+separately, with single queries before batches. Compare Chinese commands
+and English banking messages at both lengths and check English prose for
+a change in vocabulary. Give each language equal weight in the absence of
+traffic estimates. Keep each language visible so an improvement in one
+cannot hide a regression in the other. Other scripts check portability
+and Unicode behavior. All scripts have the same correctness requirements.
 
 The opt-in [varied suite](matcher_rs/benches/suite/varied.rs) crosses four
 alphabets (ASCII, Cyrillic, Han and mixed Unicode), three rule families

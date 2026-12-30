@@ -64,6 +64,10 @@ pub(crate) struct CompiledRule {
 }
 
 impl CompiledRule {
+    pub(crate) fn allows_deletions(&self) -> bool {
+        self.transform.contains(Transform::DELETE)
+    }
+
     #[inline]
     pub(crate) fn id(&self) -> RuleId {
         self.id
