@@ -230,7 +230,13 @@ These results are specific to the linked conditions. Positions use
 | English paragraphs | −0.4 / −0.3 | −10.1 / −10.1 | +1.2 / +1.2 | −57.1 / −57.2 | −4.0 / −3.9 |
 | English long | −39.3 / −39.4 | −14.4 / −13.8 | −39.8 / −39.4 | −13.7 / −13.7 | −0.6 / −0.6 |
 
-Next compare the position controls in both orders with simulated work.
-Test storing a remaining condition for binary position candidates while
+Reversing the binaries on CPU 2 with the same timing settings across
+medium links, mostly and mixed positions gave approximately +1.4%,
++0.5% and −2.0% candidate CPU for banking, Chinese and English links.
+Callgrind reported identical development instructions per document in
+both binaries (7,821, 6,433 and 18,671). The small native difference
+remains unexplained. No additional position work was observed.
+
+Next test storing a remaining condition for binary position candidates while
 leaving ID lookup unchanged. Require a win across different vocabularies
 and levels of subscriber sharing before adopting another table.
