@@ -625,6 +625,23 @@ impl Normalized {
         }
     }
 
+    pub(crate) fn skip(&self, index: &super::Index, starts: &super::Impact, text: &str) -> usize {
+        let (trie, labels) = self.parts(index);
+        starts.skip(text, |suffix| {
+            let mut chars = suffix.chars();
+            let label = scalar_label::<true>(labels, chars.next().unwrap());
+            // Root edges are numbered 1..=initials. A longer word needs
+            // another participating scalar immediately after this one.
+            label == PROJECT
+                || (label != 0
+                    && u32::from(label) <= trie.initials
+                    && (trie.nodes[label as usize].output != NONE
+                        || chars
+                            .next()
+                            .is_some_and(|c| scalar_label::<true>(labels, c) != 0)))
+        })
+    }
+
     pub(crate) fn earliest(&self, index: &super::Index, text: &str) -> Option<Option<Hit>> {
         let (trie, labels) = self.parts(index);
         trie.earliest_labels::<true>(labels, text)

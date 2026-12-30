@@ -89,6 +89,27 @@ mod fixed {
     }
 }
 
+impl Backend {
+    // Bound candidate verification on dense inputs. Err gives the first
+    // unchecked start for the ordinary scanner. Continue gives the tail.
+    #[inline]
+    pub(super) fn scan_sparse<B>(
+        self,
+        probe: &impl Probe,
+        bytes: &[u8],
+        mut visit: impl FnMut(usize) -> ControlFlow<B>,
+    ) -> ControlFlow<Result<B, usize>, usize> {
+        let mut work = 0;
+        self.scan(probe, bytes, |at, _| {
+            if work > 6 + at / 12 {
+                return ControlFlow::Break(Err(at));
+            }
+            work += 1;
+            visit(at).map_break(Ok)
+        })
+    }
+}
+
 // VBMI uses x - 2*y. Doubling bytes directly avoids widening
 // multiplication and leaves room for a sixth independent pair.
 pub(super) const VBMI_MULTIPLIER: u8 = (-2i8) as u8;

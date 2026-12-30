@@ -124,16 +124,9 @@ impl Continuations {
     pub(super) fn scan<B>(
         &self,
         bytes: &[u8],
-        mut hit: impl FnMut(usize) -> ControlFlow<B>,
+        hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B, usize> {
-        let mut work = 0;
-        match self.backend.scan(self, bytes, |at, _| {
-            if work > 6 + at / 12 {
-                return ControlFlow::Break(Err(at));
-            }
-            work += 1;
-            hit(at).map_break(Ok)
-        }) {
+        match self.backend.scan_sparse(self, bytes, hit) {
             ControlFlow::Continue(end) | ControlFlow::Break(Err(end)) => ControlFlow::Continue(end),
             ControlFlow::Break(Ok(value)) => ControlFlow::Break(value),
         }
@@ -318,14 +311,9 @@ impl Quads {
         // Stop at the first unvisited start if candidates are too dense.
         // Counts retain earlier hits. The ordinary scanner resumes on a
         // scalar boundary and offsets all reports back to this view.
-        let mut work = 0usize;
-        let result = self.backend.scan(&self.filter, bytes, |i, _| {
-            if work > 6 + i / 12 {
-                return ControlFlow::Break(Err(i));
-            }
-            work += 1;
-            check(i, hit).map_break(Ok)
-        });
+        let result = self
+            .backend
+            .scan_sparse(&self.filter, bytes, |i| check(i, hit));
         match result {
             ControlFlow::Break(Ok(value)) => return ControlFlow::Break(value),
             ControlFlow::Break(Err(start)) => {

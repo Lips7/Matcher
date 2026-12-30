@@ -388,6 +388,16 @@ impl Group {
                     None
                 },
                 raw_words,
+                starts: if normalized.is_some()
+                    && matches!(source.plan, EvaluationPlan::Literals)
+                    && !joint
+                    && pipeline == Transform::NORMALIZE
+                    && crate::views::NORMALIZE_NONEMPTY
+                {
+                    crate::search::Impact::starts(&literals)
+                } else {
+                    None
+                },
                 normalized,
                 distinct_conditions,
                 unguarded,

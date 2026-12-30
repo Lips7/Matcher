@@ -478,6 +478,21 @@ impl Compiled {
 }
 
 impl Group {
+    pub(crate) fn normalized_literal_start(
+        &self,
+        text: &str,
+    ) -> Option<(&crate::search::Normalized, usize)> {
+        let index = self.normalized_prefix_index(text)?;
+        let offset = if text.len() >= crate::search::MIN_BLOCK_BYTES
+            && let Some(starts) = &self.starts
+        {
+            index.skip(&self.index, starts, text)
+        } else {
+            0
+        };
+        Some((index, offset))
+    }
+
     pub(crate) fn normalized_index(&self, text: &str) -> Option<&crate::search::Normalized> {
         if text.len() >= crate::search::MIN_BLOCK_BYTES {
             return None;

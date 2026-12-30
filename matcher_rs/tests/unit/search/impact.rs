@@ -59,3 +59,33 @@ fn empty_preimage_and_unsupported_keys() {
         assert!(probe.clear("丽㍿Ａα"));
     }
 }
+
+#[test]
+fn normalized_starts_cover_expansions_aliases_and_the_last_scalar() {
+    let words = ["会社", "見学", "丽", "猫"];
+    let Some(probe) = Impact::starts(&words) else {
+        assert!(simd::Backend::detect().is_none_or(|b| b.rows() < 32));
+        return;
+    };
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let backends = simd::Backend::supported();
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let backends = std::iter::once(probe.backend);
+    for backend in backends {
+        let scan = Impact { backend, ..*probe };
+        for n in 0..128 {
+            let text = format!("{}猫", " ".repeat(n));
+            assert!(scan.skip(&text, |_| true) <= n);
+        }
+        for n in 128..260 {
+            let pad = " ".repeat(n);
+            for key in ["猫", "㍿", "会", "見", "⾒", "丽"] {
+                let text = format!("{pad}{key}");
+                assert_eq!(scan.skip(&text, |_| true), n, "{key} at {n}");
+            }
+            assert_eq!(scan.skip(&pad, |_| true), n);
+        }
+    }
+    assert!(Impact::starts(&["one", "two"]).is_none());
+    assert!(Impact::starts(&["α", "猫"]).is_none());
+}

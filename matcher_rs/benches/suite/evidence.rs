@@ -147,6 +147,11 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "bilingual",
             "compact-direct",
             "normalized-direct",
+            "normalized-direct-4",
+            "normalized-direct-8",
+            "normalized-direct-16",
+            "normalized-direct-64",
+            "normalized-direct-256",
             "normalized-links",
             "normalized-one-triple",
             "normalized-all-range",
@@ -216,6 +221,7 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             } else if let Some(size) = shape
                 .strip_prefix("wide-")
                 .or_else(|| shape.strip_prefix("range-"))
+                .or_else(|| shape.strip_prefix("normalized-direct-"))
             {
                 // Range dictionaries reserve the first word as a shared condition.
                 // Keep the frequent core and grow a distinct dictionary tail.
@@ -233,7 +239,9 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 assert_eq!(vocabulary.len(), size);
                 rules(
                     &vocabulary.join(" "),
-                    if shape.starts_with("wide-") {
+                    if shape.starts_with("normalized-direct-") {
+                        "normalized-direct"
+                    } else if shape.starts_with("wide-") {
                         "links"
                     } else {
                         shape

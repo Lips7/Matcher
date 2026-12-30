@@ -326,12 +326,11 @@ impl Compiled {
                 );
                 continue;
             }
-            if let Some(answer) = group
-                .normalized_prefix_index(text)
-                .and_then(|index| index.earliest(&group.index, text))
+            if let Some((index, offset)) = group.normalized_literal_start(text)
+                && let Some(answer) = index.earliest(&group.index, &text[offset..])
             {
                 if let Some(hit) = answer {
-                    consider(hit.pattern, hit.start..hit.end);
+                    consider(hit.pattern, offset + hit.start..offset + hit.end);
                 }
                 continue;
             }

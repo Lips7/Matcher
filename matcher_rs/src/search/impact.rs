@@ -1,5 +1,4 @@
-//! A negative three-byte probe certifies that normalization cannot
-//! contribute a character to this stable prefix dictionary.
+//! Three-byte probes for input scalars and their normalization preimages.
 use super::simd;
 use std::ops::ControlFlow;
 
@@ -15,16 +14,34 @@ impl Impact {
     pub(super) fn build(text: &str) -> Option<Box<Self>> {
         // Keep the ordinary preflight on the narrower backends.
         let backend = simd::Backend::detect().filter(|b| b.rows() >= 32)?;
+        Self::compile(backend, text.chars(), false)
+    }
+
+    // A match must begin at an initial or within an edit that emits one.
+    // An edit elsewhere in the word is handled by the scalar scan.
+    pub(crate) fn starts(words: &[&str]) -> Option<Box<Self>> {
+        let backend = simd::Backend::detect()?;
+        Self::compile(backend, words.iter().filter_map(|w| w.chars().next()), true)
+    }
+
+    fn compile(
+        backend: simd::Backend,
+        symbols: impl Iterator<Item = char>,
+        include_symbols: bool,
+    ) -> Option<Box<Self>> {
         let mut alphabet = vec![0u64; 1024];
-        for c in text.chars() {
+        let mut keys = Vec::new();
+        for c in symbols {
             *alphabet.get_mut(c as usize / 64)? |= 1 << (c as usize % 64);
+            if include_symbols {
+                keys.push(*c.encode_utf8(&mut [0; 4]).as_bytes().first_chunk::<3>()?);
+            }
         }
         let present = |c: char| {
             alphabet
                 .get(c as usize / 64)
                 .is_some_and(|word| word & (1 << (c as usize % 64)) != 0)
         };
-        let mut keys = Vec::new();
         for (c, value) in crate::views::normalization_keys() {
             if value.chars().any(present) {
                 // A four-byte source key may overmatch on its first three
@@ -32,6 +49,10 @@ impl Impact {
                 let mut buf = [0; 4];
                 keys.push(*c.encode_utf8(&mut buf).as_bytes().first_chunk::<3>()?);
             }
+        }
+        if include_symbols {
+            keys.sort_unstable();
+            keys.dedup();
         }
         // Reserve one bit per lead. Use spare bits on singleton pairs so
         // that a rare key need not admit an entire 64-character region.
@@ -60,6 +81,26 @@ impl Impact {
             tables,
             empty: keys.is_empty(),
         }))
+    }
+
+    // Every key begins with a UTF-8 lead byte in E0..F4. Even a
+    // collision has high nibble E or F, so a candidate starts a scalar.
+    pub(crate) fn skip(&self, text: &str, accept: impl Fn(&str) -> bool) -> usize {
+        let scan = self
+            .backend
+            .scan_sparse(&self.tables, text.as_bytes(), |i| {
+                if accept(&text[i..]) {
+                    ControlFlow::Break(i)
+                } else {
+                    ControlFlow::Continue(())
+                }
+            });
+        match scan {
+            ControlFlow::Break(Ok(start) | Err(start)) => start,
+            // Short buffers can be entirely unprobed on narrow backends.
+            ControlFlow::Continue(end) if end + 2 < text.len() => 0,
+            ControlFlow::Continue(_) => text.len(),
+        }
     }
 
     pub(crate) fn clear(&self, text: &str) -> bool {

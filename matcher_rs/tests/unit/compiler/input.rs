@@ -2589,3 +2589,37 @@ fn normalized_literal_witness_and_leftmost_cross_block_cuts() {
         check_proofs(&m, &format!("{pad}{tail}"), &[]);
     }
 }
+
+#[test]
+fn normalized_long_literals_keep_earlier_prefixes_and_crossing_edits() {
+    let matcher = Matcher::builder()
+        .add_literal(0, P::NORMALIZE, "猫株式会社")
+        .add_literal(1, P::NORMALIZE, "会社")
+        .add_literal(2, P::NORMALIZE, "猫見学")
+        .add_literal(3, P::NORMALIZE, "丽")
+        .add_literal(4, P::NORMALIZE, "犬")
+        .build()
+        .unwrap();
+    let dense = "猫空".repeat(800);
+    let sparse = "空甲".repeat(800);
+    let group = &matcher.compiled.groups[0];
+    if group.starts.is_some() {
+        let (_, offset) = group.normalized_literal_start(&sparse).unwrap();
+        assert_eq!(offset, sparse.len());
+        let (_, offset) = group.normalized_literal_start(&dense).unwrap();
+        assert!(offset > 0 && offset < dense.len());
+    }
+    for n in 0..64 {
+        let prefix = if n % 2 == 0 { &sparse } else { &dense };
+        let pad = format!("{prefix}{}", " ".repeat(n));
+        for (suffix, expected) in [
+            ("猫㍿", &[(0, "猫㍿"), (1, "㍿")][..]),
+            ("猫⾒学", &[(2, "猫⾒学")][..]),
+            ("丽", &[(3, "丽")][..]),
+            ("犬", &[(4, "犬")][..]),
+            ("会", &[][..]),
+        ] {
+            check_proofs(&matcher, &format!("{pad}{suffix}"), expected);
+        }
+    }
+}
