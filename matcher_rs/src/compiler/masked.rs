@@ -526,6 +526,43 @@ pub(crate) struct DenseBlocks {
     initial: Row,
     transformed: Row,
     patterns: Vec<Row>,
+    counts: Option<Box<Thresholds>>,
+}
+
+#[derive(Default)]
+struct Thresholds {
+    by_pattern: Vec<u64>,
+    raw: u64,
+    // A fact can appear under several spellings and serve either polarity.
+    steps: Vec<(u32, Row)>,
+}
+
+impl Thresholds {
+    #[inline]
+    fn advance(
+        &self,
+        proof: &mut Row,
+        counts: &mut [u32; 64],
+        live: &mut u64,
+        pattern: usize,
+        exact: bool,
+    ) -> bool {
+        let mut pending =
+            self.by_pattern[pattern] & *live & if exact { u64::MAX } else { !self.raw };
+        while pending != 0 {
+            let id = pending.trailing_zeros() as usize;
+            pending &= pending - 1;
+            let (limit, row) = &self.steps[id];
+            counts[id] += 1;
+            if counts[id] == *limit {
+                *live &= !(1 << id);
+                for (word, bits) in proof.iter_mut().zip(row) {
+                    *word |= *bits;
+                }
+            }
+        }
+        self.by_pattern[pattern] & *live == 0
+    }
 }
 
 impl DenseBlocks {
@@ -535,9 +572,9 @@ impl DenseBlocks {
         hits: &[super::facts::BlockHit],
         initial: &[u64],
     ) -> Option<Box<Self>> {
-        if rules.len() <= 64
+        if (rules.len() <= 64 && group.uncounted)
+            || matches!(group.plan, super::GroupPlan::Tagged(_))
             || initial.len() > 8
-            || !group.presence_only
             || group.pipeline != crate::Transform::NORMALIZE
             || (!group.ascii_folded && !group.raw_words.is_empty())
         {
@@ -547,6 +584,7 @@ impl DenseBlocks {
             initial: [0; 8],
             transformed: [0; 8],
             patterns: Vec::with_capacity(group.targets.len()),
+            counts: (!group.uncounted).then(Box::default),
         });
         plan.initial[..initial.len()].copy_from_slice(initial);
         for (id, rule) in rules.iter().enumerate() {
@@ -554,9 +592,31 @@ impl DenseBlocks {
                 plan.transformed[id / 16] |= 15 << (4 * (id % 16));
             }
         }
+        let mut ids = std::collections::BTreeMap::new();
         for targets in &group.targets {
-            let mut row = [0; 8];
+            let mut direct = [0; 8];
+            let mut pending = 0;
             for target in targets.iter() {
+                if target.guard != UNCONDITIONAL {
+                    return None;
+                }
+                let row = if target.threshold == 1 {
+                    &mut direct
+                } else {
+                    let counts = plan.counts.as_mut()?;
+                    let id = *ids.entry(target.fact).or_insert_with(|| {
+                        counts.steps.push((target.threshold, [0; 8]));
+                        counts.steps.len() - 1
+                    });
+                    if id >= 64 {
+                        return None;
+                    }
+                    pending |= 1u64 << id;
+                    if target.scope == super::Scope::Raw {
+                        counts.raw |= 1u64 << id;
+                    }
+                    &mut counts.steps[id].1
+                };
                 let mut hit = hits[target.fact];
                 loop {
                     row[hit.word] |= hit.bits;
@@ -566,17 +626,62 @@ impl DenseBlocks {
                     hit = hits[hit.next];
                 }
             }
-            plan.patterns.push(row);
+            plan.patterns.push(direct);
+            if let Some(counts) = &mut plan.counts {
+                counts.by_pattern.push(pending);
+            }
         }
         Some(plan)
     }
 
-    pub(crate) fn initial(&self) -> Row {
-        self.initial
+    pub(crate) fn row(
+        &self,
+        group: &super::Group,
+        text: &str,
+        row: crate::search::RowEvidence<'_>,
+    ) -> Row {
+        let mut proof = self.initial;
+        if let Some(plan) = &self.counts {
+            let _ = row.visit(self.counted(plan, group, text, &mut proof));
+        } else {
+            let _ = row.visit(|p, span| {
+                self.record(group, &mut proof, text, p, span);
+                ControlFlow::<()>::Continue(())
+            });
+        }
+        proof
+    }
+
+    // Count each occurrence once, including suffixes. Only retire a
+    // spelling when both scopes and all of its thresholds are settled.
+    fn counted(
+        &self,
+        plan: &Thresholds,
+        group: &super::Group,
+        text: &str,
+        proof: &mut Row,
+    ) -> impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()> {
+        let mut counts = [0; 64];
+        let mut live = u64::MAX;
+        let mut seen = [0u64; 8];
+        move |p, span| {
+            let bit = 1u64 << (p % 64);
+            let slot = seen.get_mut(p / 64);
+            if !matches!(slot, Some(ref word) if **word & bit != 0) {
+                let exact = self.record(group, proof, text, p, span);
+                if plan.advance(proof, &mut counts, &mut live, p, exact)
+                    && exact
+                    && let Some(word) = slot
+                {
+                    *word |= bit;
+                }
+            }
+            ControlFlow::Continue(())
+        }
     }
 
     #[inline]
-    pub(crate) fn record(
+    fn record(
         &self,
         group: &super::Group,
         proof: &mut Row,
@@ -601,6 +706,14 @@ impl DenseBlocks {
             if !crate::views::only_ascii_case_changes(text) {
                 return None;
             }
+            if let Some(plan) = &self.counts {
+                let _ = group.independent_evidence(
+                    text,
+                    false,
+                    self.counted(plan, group, text, &mut proof),
+                );
+                return Some(proof);
+            }
             // Cache complete deliveries only. Further ordinals are safe
             // to replay because these rows have no counted subscribers.
             let mut seen = [0u64; 8];
@@ -616,31 +729,53 @@ impl DenseBlocks {
                 ControlFlow::Continue(())
             });
         } else {
-            let mut visit = |pattern: usize| {
-                for (slot, hit) in proof.iter_mut().zip(self.patterns[pattern]) {
+            let deliver = |proof: &mut Row, p: usize| {
+                for (slot, hit) in proof.iter_mut().zip(self.patterns[p]) {
                     *slot |= hit;
                 }
-                ControlFlow::<()>::Continue(())
             };
-            if text.len() < crate::search::MIN_BLOCK_BYTES
-                && let Some(labels) = group.normalized.as_deref()
-            {
-                if let ControlFlow::Continue(Some(_)) =
-                    labels.scan(&group.index, text, |p, _| visit(p))
-                {
-                    return None;
-                }
+            // Choose once per document. Presence-only dictionaries avoid
+            // clearing counters and testing for them on every occurrence.
+            if let Some(plan) = &self.counts {
+                let mut counts = [0; 64];
+                let mut live = u64::MAX;
+                Self::scan_exact(group, text, |p| {
+                    deliver(&mut proof, p);
+                    plan.advance(&mut proof, &mut counts, &mut live, p, true);
+                    ControlFlow::Continue(())
+                })?;
             } else {
-                if crate::views::may_change(
-                    text,
-                    group.normalization_check.unwrap_or(group.pipeline.bits()),
-                ) {
-                    return None;
-                }
-                let _ = group.index.group_ids(text, false, visit);
+                Self::scan_exact(group, text, |p| {
+                    deliver(&mut proof, p);
+                    ControlFlow::Continue(())
+                })?;
             }
         }
         Some(proof)
+    }
+
+    fn scan_exact(
+        group: &super::Group,
+        text: &str,
+        mut visit: impl FnMut(usize) -> ControlFlow<()>,
+    ) -> Option<()> {
+        if text.len() < crate::search::MIN_BLOCK_BYTES
+            && let Some(labels) = group.normalized.as_deref()
+        {
+            if let ControlFlow::Continue(Some(_)) = labels.scan(&group.index, text, |p, _| visit(p))
+            {
+                return None;
+            }
+        } else {
+            if crate::views::may_change(
+                text,
+                group.normalization_check.unwrap_or(group.pipeline.bits()),
+            ) {
+                return None;
+            }
+            let _ = group.index.group_ids(text, false, visit);
+        }
+        Some(())
     }
 }
 

@@ -1,4 +1,4 @@
-//! Cross the same vocabulary and documents with four rule structures.
+//! Cross the same vocabulary and documents with different rule structures.
 //! Also query fixed normalized dictionaries across all sources.
 //! Only the documents change in the holdout partition.
 use super::{Dictionary, RuleKind, Runner, corpus};
@@ -17,6 +17,8 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     // Change subscriber fanout without adding spellings. Each full turn
     // keeps the same primary terms and varies the two partners.
     let (shape, size) = match shape {
+        "range-33" => ("tail-range", 33),
+        "range-129" => ("tail-range", 129),
         "links-64" => ("links", 64),
         "links-65" => ("links", 65),
         "links-128" => ("links", 128),
@@ -37,7 +39,14 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
             } else {
                 Transform::NORMALIZE
             };
+            let veto = words[3 + i % (words.len() - 3)];
             let rule = match (shape, i % 4) {
+                // Keep most terms private and one shared across both scopes.
+                ("tail-range", _) => format!("{}{{2,4}}&{}~skip{i:03}", words[i + 1], words[0]),
+                ("alternatives", 0) => format!("{}|{}~{veto}", words[0], words[1]),
+                ("alternatives", 2) => format!("{}|{}~{veto}", words[0], words[2]),
+                ("alternatives", _) => format!("{}~{veto}", words[0]),
+                ("bounded", _) => format!("{a}{{1,2}}~{c}"),
                 ("one-count", _) if i == 1 => format!("{a}{{2,}}&{b}~{c}"),
                 ("raw-triple", _) if i == 0 => format!("{a}{{3,}}&{b}~{c}"),
                 ("last-triple", _) if i + 1 == size => format!("{a}{{3,}}&{b}~{c}"),
@@ -87,6 +96,10 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "some-range",
             "all-range",
             "one-guard",
+            "range-33",
+            "range-129",
+            "alternatives",
+            "bounded",
             "links-64",
             "links-65",
             "links-128",
@@ -128,10 +141,14 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             grouped.iter().map(String::as_str).collect()
         };
         for (shape, case) in cases {
-            let rules = if let Some(size) = shape.strip_prefix("wide-") {
-                // Hold fanout at three while crossing rule word boundaries.
+            let rules = if let Some(size) = shape
+                .strip_prefix("wide-")
+                .or_else(|| shape.strip_prefix("range-"))
+            {
+                // Range dictionaries reserve the first word as a shared condition.
                 // Keep the frequent core and grow a distinct dictionary tail.
-                let size: usize = size.parse().unwrap();
+                let size =
+                    size.parse::<usize>().unwrap() + usize::from(shape.starts_with("range-"));
                 let lang = if file.starts_with("zh-") { "zh" } else { "en" };
                 let tail = data.read(&format!("{lang}-1024.txt"));
                 let mut seen = std::collections::BTreeSet::new();
@@ -142,7 +159,14 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                     .take(size)
                     .collect();
                 assert_eq!(vocabulary.len(), size);
-                rules(&vocabulary.join(" "), "links")
+                rules(
+                    &vocabulary.join(" "),
+                    if shape.starts_with("wide-") {
+                        "links"
+                    } else {
+                        shape
+                    },
+                )
             } else if matches!(shape, "commands" | "bilingual") {
                 COMMANDS
                     .split_whitespace()

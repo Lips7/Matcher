@@ -228,11 +228,7 @@ impl Compiled {
             // The shared scan already skips rows without evidence. Accumulate
             // one proof at a time outside the transition loop.
             if let Some(dense) = dense {
-                let mut proof = dense.initial();
-                let _ = row.visit(|pattern, span| {
-                    dense.record(group, &mut proof, text, pattern, span);
-                    std::ops::ControlFlow::<()>::Continue(())
-                });
+                let proof = dense.row(group, text, row);
                 let rules = self.general_rules();
                 super::evaluate::emit_dense(&proof, |id| emit(slot, rules[id].id(), 0, 0));
                 return;

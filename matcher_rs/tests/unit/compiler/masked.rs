@@ -1026,3 +1026,188 @@ fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
         assert_eq!(row, expected);
     }
 }
+
+#[test]
+fn dense_counts_preserve_raw_scope_and_late_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "PIN{3,}~stop")
+        .add_expression(2, Transform::NORMALIZE, "pin{1,2}&card~deny")
+        .add_expression(3, Transform::NORMALIZE, "pin{3,}&card~void")
+        .build()
+        .unwrap();
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    let resumed = format!("{}PIN PIN PIN card", "pin ".repeat(24));
+    let late = format!("{resumed} stop void");
+    let cases = [
+        ("pin PIN card", &[2][..]),
+        ("PIN pin PIN card", &[3]),
+        ("PIN PIN PIN card", &[1, 3]),
+        ("PIN PIN PIN card STOP", &[1, 3]),
+        ("ＰＩＮ PIN PIN card", &[3]),
+        ("PIN PIN PIN card stop", &[3]),
+        ("", &[]),
+        (&resumed, &[1, 3]),
+        (&late, &[]),
+    ];
+    let rows = cases
+        .iter()
+        .cycle()
+        .take(127)
+        .map(|p| p.0)
+        .collect::<Vec<_>>();
+    let mut batch = Vec::new();
+    m.batch_match_ids_into(&rows, &mut batch);
+    for (row, (doc, expected)) in batch.iter_mut().zip(cases.iter().cycle()) {
+        row.sort_unstable();
+        assert_eq!(row, expected, "{doc}");
+        let mut ids = m.match_ids(doc);
+        ids.sort_unstable();
+        assert_eq!(&ids, expected, "{doc}");
+    }
+}
+
+#[test]
+fn dense_counts_handle_overlap_and_scalar_edits() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "猫|黑猫{3,}~雪")
+        .add_expression(2, Transform::NORMALIZE, "猫{3}&会社")
+        .build()
+        .unwrap();
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    for pad in [0, 383, 4096, 8192] {
+        let doc = format!("{}黑猫猫", " ".repeat(pad));
+        assert_eq!(m.match_ids(&doc), [1]);
+        for suffix in ["㍿", "会社"] {
+            assert_eq!(m.match_ids(&format!("{doc}猫雪{suffix}")), [2]);
+            assert_eq!(m.match_ids(&format!("{doc}猫猫{suffix}")), [1]);
+        }
+    }
+}
+
+#[test]
+fn dense_counts_bound_distinct_facts() {
+    for n in [63, 64, 65] {
+        let mut builder = Matcher::builder();
+        for i in 0..n {
+            let t = if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            builder = builder.add_expression(i, t, format!("a{i:03}{{3,}}~v{i:03}"));
+        }
+        let m = builder.build().unwrap();
+        assert_eq!(
+            m.compiled
+                .facts
+                .masks
+                .as_ref()
+                .is_some_and(|b| b.dense.is_some()),
+            n <= 64
+        );
+        let last = n - 1;
+        let doc = format!("a{last:03} ").repeat(3);
+        assert_eq!(m.match_ids(&doc), [last]);
+        assert!(m.match_ids(&format!("{doc} v{last:03}")).is_empty());
+    }
+}
+
+#[test]
+fn dense_counts_cross_both_limits_at_batch_refill() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "PIN{24}&card~void")
+        .add_expression(2, Transform::NORMALIZE, "pin{24}&card~deny")
+        .build()
+        .unwrap();
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    let docs = (23..=25)
+        .map(|n| format!("{}card", "PIN ".repeat(n)))
+        .collect::<Vec<_>>();
+    let texts = docs
+        .iter()
+        .cycle()
+        .take(97)
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let mut ids = Vec::new();
+    m.batch_match_ids_into(&texts, &mut ids);
+    assert_eq!(ids.len(), texts.len());
+    for (i, (row, text)) in ids.iter_mut().zip(texts).enumerate() {
+        let expected = if i % 3 == 1 { &[1, 2][..] } else { &[] };
+        row.sort_unstable();
+        assert_eq!(row, expected);
+        let mut single = m.match_ids(text);
+        single.sort_unstable();
+        assert_eq!(single, expected);
+    }
+}
+
+#[test]
+fn shared_terms_can_join_without_dense_counts() {
+    for size in [33, 129] {
+        let mut builder = Matcher::builder();
+        for i in 0..size {
+            let t = if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            builder = builder.add_expression(i, t, format!("p{i:03}{{2,4}}&x~q{i:03}"));
+        }
+        let m = builder.build().unwrap();
+        assert!(m.compiled.combined_index().is_some());
+        assert!(
+            !m.compiled
+                .facts
+                .masks
+                .as_ref()
+                .is_some_and(|b| b.dense.is_some())
+        );
+        for n in [1, 2, 4, 5] {
+            let text = format!("X {}", "p000 P001 ".repeat(n));
+            let expected = if (2..=4).contains(&n) { &[1][..] } else { &[] };
+            assert_eq!(m.match_ids(&text), expected);
+            assert_eq!(m.is_match(&text), !expected.is_empty());
+        }
+    }
+}
+
+#[test]
+fn dense_counts_keep_raw_subscribers_after_folded_saturation() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "pin{3,}~stop")
+        .add_expression(2, Transform::NORMALIZE, "pin{1,2}&card~deny")
+        .add_expression(3, Transform::NORMALIZE, "pin{3,}&card~void")
+        .build()
+        .unwrap();
+    let group = m
+        .compiled
+        .combined_index()
+        .or_else(|| m.compiled.joint_fold())
+        .unwrap();
+    assert!(group.ascii_folded && group.index.batch_dfa().is_some());
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    let cases = [
+        ("PIN PIN card", &[2][..]),
+        ("PIN PIN PIN card", &[3]),
+        ("PIN PIN PIN card pin pin", &[3]),
+        ("PIN PIN PIN card pin pin pin", &[1, 3]),
+        ("PIN PIN PIN card pin pin pin void", &[1]),
+    ];
+    let texts = cases
+        .iter()
+        .cycle()
+        .take(125)
+        .map(|p| p.0)
+        .collect::<Vec<_>>();
+    let mut batch = Vec::new();
+    m.batch_match_ids_into(&texts, &mut batch);
+    assert_eq!(batch.len(), texts.len());
+    for (row, (doc, want)) in batch.iter_mut().zip(cases.iter().cycle()) {
+        row.sort_unstable();
+        let mut single = m.match_ids(doc);
+        single.sort_unstable();
+        assert_eq!(row, want);
+        assert_eq!(&single, want);
+    }
+}

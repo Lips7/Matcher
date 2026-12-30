@@ -3,6 +3,23 @@
 A matcher shares immutable indexes across threads. Each query borrows thread-local
 scratch space and collects only the evidence its result requires.
 
+## Search engine dependencies
+
+Matcher builds and queries its own search indexes. Commit `808cd346`
+introduced the dense DFA, `2315688e` replaced the last external
+Aho-Corasick fallback, and `0001c87a` replaced daachorse with byte
+and scalar XOR double arrays. The `aho-corasick` crate still provides
+an independent reference for overlapping matches in the search tests.
+Cargo can compile development dependencies for tests and benchmarks
+even when the measured code uses only Matcher.
+
+Compare the production and development graphs from the workspace root.
+
+```sh
+cargo tree --locked -p matcher_rs --all-features -e normal,build
+cargo tree --locked -p matcher_rs -e dev -i aho-corasick
+```
+
 ## Data flow
 
 ```mermaid
@@ -669,6 +686,12 @@ existing source-range scanner. It retains prefix evidence and resumes
 with overlap at the first edit requiring projection. Keep the local anchor
 plan when present because it can omit the shared target table.
 
+When neither group has a local anchor, an unguarded spelling can
+feed both scopes in one pass if its distinct facts after sharing stay
+below the anchor threshold. Many subscribers can consume a single
+fact. Use this decision for complete scans independently of the ID
+representation, including when the dictionary needs sparse counters.
+
 For a source witness, the joined dictionary tries sufficient conditions
 first. After checking the spelling and guard, a direct owner can return
 its first subscribing rule immediately. Fact merging fixes ownership
@@ -694,8 +717,8 @@ these rules. Advance the second lane from the previous first lane
 before recording the current occurrence. This counts overlapping
 matches and suffix alternatives independently. Only retire a spelling
 after delivering every required occurrence in both scopes. Counted
-vetoes, larger counts and multiple counted conditions in one rule use
-ordinary evidence. See [the measurements](scripts/perf/counts.md).
+vetoes, larger counts and multiple counted conditions in one rule
+can instead use the packed blocks below. See [the measurements](scripts/perf/counts.md).
 
 When a spelling has guarded subscribers, compile the contributions
 for all four combinations of left and right boundaries. An ASCII case
@@ -711,6 +734,17 @@ veto. An inexact spelling contributes only the normalized fields.
 The first 512 spellings have completion bits. Replaying higher ordinals
 is safe because OR is idempotent. Larger rule sets keep the sparse
 lists. See [fanout and boundary costs](scripts/perf/fanout.md).
+
+The same eight words support unguarded counts for up to 128 rules
+when the smaller masks cannot encode them. Each spelling contributes
+its immediate row and selects a subset of up to 64 distinct counted
+facts. Alternatives share a counter. A raw subscriber advances only
+on an exact hit. Crossing a threshold delivers the fact to every
+positive and veto subscriber and clears its live bit for the rest
+of the document. A folded spelling can retire after an exact hit
+once all its counters are complete. Scan every occurrence exactly
+once until then. Each batch row starts with fresh counters. Larger
+sets of counters use ordinary evidence. See [threshold costs](scripts/perf/thresholds.md).
 
 A presence-only folded mask needs each scope's contribution only once. On full DFA
 blocks without a start filter, deliver an ordered window at the beginning
