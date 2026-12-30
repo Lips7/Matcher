@@ -376,6 +376,87 @@ fn tagged_ids_do_not_alias_spellings_outside_the_delivery_word() {
     for text in ["x00 x24 Z24 z24", "z24 x24 X00 x00", "x24 z24 x00 x00"] {
         assert_eq!(group.tagged_ids(text), Some(1));
         assert_eq!(m.match_ids(text), [0]);
+        let start = text.find("x00").unwrap();
+        let expected = crate::Match {
+            id: 0,
+            start,
+            end: start + 3,
+        };
+        assert_eq!(m.find_all(text), [expected]);
+        assert_eq!(m.batch_find_all(&[text; 9]), vec![vec![expected]; 9]);
         assert_eq!(m.find_any(text), Some(0));
+    }
+}
+
+#[test]
+fn stable_position_labels_keep_prefix_and_crossing_terms_on_projection() {
+    let m = Matcher::builder()
+        .add_expression(3, Transform::NONE, "前&猫ss犬~stop")
+        .add_expression(8, Transform::NORMALIZE, "前&猫ss犬~stop")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.normalized.is_some() && !group.ascii_folded);
+    // Keep the first requirement outside the overlap. The second one
+    // crosses a width-changing edit and later occurs in exact form.
+    let folded = format!("前{}猫ẞ犬", "🙂".repeat(9));
+    let raw = format!("{folded} 猫ss犬");
+    let a = crate::Match {
+        id: 8,
+        start: 0,
+        end: folded.len(),
+    };
+    let b = crate::Match {
+        id: 3,
+        start: 0,
+        end: raw.len(),
+    };
+    assert_eq!(m.find_all(&folded), [a]);
+    assert_eq!(m.find(&raw), Some(a));
+    let mut both = m.find_all(&raw);
+    both.sort_by_key(|h| h.id);
+    assert_eq!(both, [b, a]);
+    assert_eq!(m.find_all(&format!("{raw} STOP")), [b]);
+    assert!(m.find_all(&format!("{raw} stop")).is_empty());
+}
+
+#[test]
+fn stable_labels_keep_scope_boundaries_and_counts_across_edits() {
+    let m = Matcher::builder()
+        .add_expression(5, Transform::NONE, "犬&列車~雪")
+        .add_expression(1, Transform::NONE, r"\b猫\b~雨")
+        .add_expression(2, Transform::NORMALIZE, r"\b猫\b~雪")
+        .add_expression(3, Transform::NORMALIZE, "犬{2,}~雪")
+        .add_expression(4, Transform::NORMALIZE, "会社|列車~雪")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    assert!(group.normalized.is_some() && !group.ascii_folded);
+    assert_eq!(group.tagged_ids("™猫™"), None);
+    // ™ expands to word characters. Only the raw boundaries survive.
+    assert_eq!(
+        m.find_all("™猫™"),
+        [crate::Match {
+            id: 1,
+            start: 3,
+            end: 6
+        }]
+    );
+    // The projected suffix overlaps the first dog. Count it exactly once.
+    for padding in [0, 377, 378, 400] {
+        let text = format!("{}犬㍿", " ".repeat(padding));
+        assert_eq!(m.match_ids(&text), [4]);
+        assert_eq!(
+            m.find_all(&text),
+            [crate::Match {
+                id: 4,
+                start: padding + 3,
+                end: padding + 6
+            }]
+        );
+        let mut both = m.find_all(&format!("{text}犬"));
+        both.sort_by_key(|h| h.id);
+        assert_eq!(both.iter().map(|h| h.id).collect::<Vec<_>>(), [3, 4]);
+        assert_eq!((both[0].start, both[0].end), (padding, padding + 9));
     }
 }

@@ -792,3 +792,50 @@ fn batch_mask_ids_preserve_all_local_rules_and_late_vetoes() {
         }
     }
 }
+
+#[test]
+fn aligned_position_delivery_keeps_unfinished_subscribers_live() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, r"\bcat\b~stop")
+        .add_expression(2, Transform::NORMALIZE, "cat{2,}~deny")
+        .add_expression(3, Transform::NONE, "PIN&cat~lost")
+        .add_expression(4, Transform::NORMALIZE, "pin&at|tiger~fee")
+        .add_expression(5, Transform::NONE, "cat{3,}~lock")
+        .build()
+        .unwrap();
+    let text = "pin scatter CAT cat PIN cat";
+    let docs = [
+        text,
+        "x",
+        "cat",
+        "cat CAT",
+        "pin cat pin",
+        "cat cat",
+        "CAT",
+        "CAT cat",
+        "cat cat cat lock",
+        "cat cat stop",
+        "ｃａｔ cat",
+        "",
+    ];
+    let (group, _) = m.compiled.proof_rows(&docs).unwrap();
+    assert!(group.ascii_folded && !group.uncounted);
+    let mut spans: Vec<_> = m
+        .find_all(text)
+        .into_iter()
+        .map(|h| (h.id, &text[h.range()]))
+        .collect();
+    spans.sort_unstable();
+    assert_eq!(
+        spans,
+        [
+            (1, "cat"),
+            (2, "catter CAT"),
+            (3, "catter CAT cat PIN"),
+            (4, "pin scat"),
+            (5, "catter CAT cat PIN cat")
+        ]
+    );
+    assert_eq!(m.find(text).unwrap().id, 4);
+    check_batch_proofs(&m, &docs);
+}

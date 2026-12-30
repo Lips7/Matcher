@@ -337,13 +337,26 @@ scan overlaps at most one pattern width, rounded to a scalar boundary.
 A repeated fact is harmless here because no subscriber counts occurrences.
 The scanner still needs both sides of a cut when any boundary is guarded.
 
-When a folded dictionary has only threshold-one conditions and the input
-needs at most ASCII case folding, a complete scan can share each hit's
-interval and boundary class across both scopes. It checks for uppercase
-bytes at most once per hit to reject inexact raw spellings. Each accepted
-hit goes directly to its fact or range, including possible vetoes. This
-path keeps the existing long exhaustive scan and limits the extra input
-probe before a witness to 512 bytes.
+An aligned folded scan shares each hit's interval and boundary class
+across both scopes. Check raw spelling once per hit. A single visitor
+handles position evidence and complete batch IDs. Short position scans
+and aligned batch rows remember completed deliveries for the first 64
+pattern ordinals. Later occurrences of the same spelling cannot improve
+either endpoint in this ordered view. Only mark the spelling after every
+subscriber passes its guard, raw check and threshold. Keep each alternative
+live independently. Higher ordinals take the ordinary delivery path.
+
+Threshold-one ID scans can also share this visitor. Keep the existing
+long exhaustive scan and limit the extra input probe before a witness
+to 512 bytes. First-position queries that still need a counted or
+remapped proof horizon retain the projected scanner.
+
+For stable joined keys the dictionary owns its normalized scalar labels.
+Reuse an existing scalar trie where possible. Otherwise a non-ASCII
+dictionary without a folded byte index can build a second trie. This
+lets guarded and counted position scans use the same labels as rule masks.
+The first relevant width or spelling edit switches to projection with
+overlap. Ignore occurrences already owned by the unchanged prefix.
 
 For bounded patterns and nondeleting normalization, the scanner
 retains the evidence as it advances through successively larger windows.

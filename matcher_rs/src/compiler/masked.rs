@@ -13,7 +13,6 @@ pub(crate) struct RuleMasks {
 pub(crate) struct TaggedMasks {
     pub(super) masks: RuleMasks,
     pub(super) raw: u64,
-    pub(super) labels: Option<Box<crate::search::Normalized>>,
 }
 
 impl super::Group {
@@ -29,7 +28,7 @@ impl super::Group {
             // Stable labels admit only exact source symbols. An edit
             // affecting a spelling retries the ordinary joined scan.
             if text.len() < crate::search::MIN_BLOCK_BYTES
-                && let Some(labels) = plan.labels.as_deref().or(self.normalized.as_deref())
+                && let Some(labels) = self.normalized.as_deref()
             {
                 return masks.scan(&self.index, text, false, Some(labels));
             }

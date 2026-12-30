@@ -322,6 +322,12 @@ impl Group {
                 && crate::views::NORMALIZE_NONEMPTY
             {
                 normalized = crate::search::Normalized::shared(&index, false);
+                if normalized.is_none()
+                    && !ascii_folded
+                    && literals.iter().any(|word| !word.is_ascii())
+                {
+                    normalized = crate::search::Normalized::build_stable(&literals);
+                }
             } else if (matches!(source.plan, EvaluationPlan::Literals)
                 || (!joint && masks.is_some() && rules.len() == source.rules.len()))
                 && literals.len() > 1
@@ -372,15 +378,7 @@ impl Group {
                         raw |= 1u64 << bit;
                     }
                 }
-                let labels = if !ascii_folded
-                    && dictionary.normalized.is_none()
-                    && literals.iter().any(|word| !word.is_ascii())
-                {
-                    crate::search::Normalized::build_stable(&literals)
-                } else {
-                    None
-                };
-                Arc::new(super::masked::TaggedMasks { masks, raw, labels })
+                Arc::new(super::masked::TaggedMasks { masks, raw })
             })
         } else {
             None

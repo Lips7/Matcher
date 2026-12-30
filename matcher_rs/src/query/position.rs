@@ -273,6 +273,23 @@ impl Compiled {
                             && group.quads.is_none()
                             && group.index.dfa().is_some()))
             };
+            let positions = matches!(goal, Goal::First | Goal::Positions);
+            let aligned = positions
+                && group.ascii_folded
+                && text.len() < crate::search::MIN_BLOCK_BYTES
+                && (!matches!(goal, Goal::First)
+                    || self.facts.pending.is_empty()
+                    || (group.uncounted && group.raw_words.is_empty()));
+            if aligned && crate::views::only_ascii_case_changes(text) {
+                scratch.positions.clear();
+                let _ = group.independent_evidence(
+                    text,
+                    false,
+                    self.aligned_hits::<true>(group, text, scratch, goal),
+                );
+                scratch.finish_positions();
+                return ControlFlow::Continue(true);
+            }
             if !group.raw_words.is_empty() {
                 // With scalar labels we can search both sets of keys
                 // immediately. Bound any projection after an unaligned
@@ -307,12 +324,18 @@ impl Compiled {
             }
             // Limit whole-input probes before a possible early witness.
             // Longer witnesses keep the progressively growing windows.
-            if group.ascii_folded
+            if !positions
+                && group.ascii_folded
                 && group.uncounted
                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
                 && crate::views::only_ascii_case_changes(text)
             {
-                return self.uncounted_folded(group, text, scratch, goal);
+                group.independent_evidence(
+                    text,
+                    matches!(goal, Goal::Witness),
+                    self.aligned_hits::<false>(group, text, scratch, goal),
+                )?;
+                return ControlFlow::Continue(true);
             }
             return self.scan_folded::<false, false>(group, text, scratch, goal);
         }
@@ -369,54 +392,53 @@ impl Compiled {
         })
     }
 
-    // ASCII case folding changes neither offsets nor word boundaries.
-    // The folded index and the input key check prove that every other
-    // byte is exact. Raw spellings are stable, so an uppercase ASCII byte
-    // rules out all raw subscribers at once. Both scopes can share the
-    // interval and boundary class. Each accepted hit reaches its own
-    // threshold, including veto facts checked at the end of the scan.
-    #[inline(never)]
-    fn uncounted_folded(
-        &self,
-        group: &Group,
-        text: &str,
-        scratch: &mut Scratch,
+    // Folding ASCII case preserves the byte offsets and word boundaries
+    // of an aligned view. A fixed spelling can be skipped only once every
+    // subscriber has accepted a complete proof, including raw spellings.
+    pub(super) fn aligned_hits<'a, const POS: bool>(
+        &'a self,
+        group: &'a Group,
+        text: &'a str,
+        scratch: &'a mut Scratch,
         goal: Goal,
-    ) -> ControlFlow<usize, bool> {
-        use crate::syntax::{UNCONDITIONAL, boundary};
-        let positions = matches!(goal, Goal::First | Goal::Positions);
-        let witness = matches!(goal, Goal::Witness);
-        group.independent_evidence(text, witness, |pattern, span| {
-            let mut capitals = None;
-            let mut class = None;
-            for target in &*group.targets[pattern] {
-                if target.scope == Scope::Raw
-                    && *capitals.get_or_insert_with(|| {
-                        text.as_bytes()[span.clone()]
+    ) -> impl FnMut(usize, Range<usize>) -> ControlFlow<usize> + 'a {
+        let mut delivered = 0u64;
+        move |pattern, span| {
+            let bit = if pattern < 64 { 1u64 << pattern } else { 0 };
+            if POS && delivered & bit != 0 {
+                return ControlFlow::Continue(());
+            }
+            let mut raw = None;
+            let mut pending = group.targets[pattern].len();
+            group.dispatch(text, pattern, &span, |target| {
+                if group.ascii_folded
+                    && target.scope == Scope::Raw
+                    && !*raw.get_or_insert_with(|| match group.raw_words.get(pattern) {
+                        Some(Some(word)) => &text[span.clone()] == word.as_ref(),
+                        _ => !text.as_bytes()[span.clone()]
                             .iter()
-                            .any(u8::is_ascii_uppercase)
+                            .any(u8::is_ascii_uppercase),
                     })
                 {
-                    continue;
+                    return ControlFlow::Continue(());
                 }
-                if target.guard != UNCONDITIONAL
-                    && target.guard & *class.get_or_insert_with(|| boundary::class(text, &span))
-                        == 0
-                {
-                    continue;
-                }
-                if positions {
+                if POS {
+                    let crossed = scratch.record_position(target, &span);
+                    if target.threshold == 1 || crossed {
+                        pending -= 1;
+                    }
+                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
                     scratch
-                        .ranges
-                        .entry_or_default(target.fact)
-                        .add((span.start, span.end), span.end);
-                } else {
-                    scratch.ids.joined(self, target.fact, goal, witness)?;
+                        .ids
+                        .joined(self, target.fact, goal, matches!(goal, Goal::Witness))?;
                 }
+                ControlFlow::Continue(())
+            })?;
+            if POS && pending == 0 {
+                delivered |= bit;
             }
             ControlFlow::Continue(())
-        })?;
-        ControlFlow::Continue(true)
+        }
     }
 
     // Before a non-ASCII normalization key the folded DFA sees all
