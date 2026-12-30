@@ -148,6 +148,9 @@ impl Compiled {
                 out.extend(super::evaluate::mask_rules(group, proved).map(|i| rules[i].id()));
                 return;
             }
+            if let Some(postings) = group.single_subscribers() {
+                return self.short_single_subscribers(row, postings, false, |hit| out.push(hit.id));
+            }
             super::LITERAL_BITS.with_borrow_mut(|bits| {
                 let [patterns, ids, ..] = &mut bits.rules;
                 // A reduced ASCII view has fewer possible witnesses but
@@ -205,6 +208,11 @@ impl Compiled {
                 });
                 return;
             }
+            if self.first_alternative_positions()
+                && let Some(postings) = group.single_subscribers()
+            {
+                return self.short_single_subscribers(row, postings, true, |hit| out.push(hit));
+            }
             super::LITERAL_BITS.with_borrow_mut(|bits| {
                 let offsets = &mut bits.rows;
                 let start = out.len();
@@ -230,6 +238,42 @@ impl Compiled {
                     }
                     ControlFlow::Continue(())
                 })
+            })
+        })
+    }
+
+    // When each spelling names exactly one rule, the rule set alone
+    // suppresses repeat work, including on a normalized retry.
+    #[inline(always)]
+    fn short_single_subscribers(
+        &self,
+        row: ShortView<'_>,
+        postings: &[RuleIndex],
+        positions: bool,
+        mut emit: impl FnMut(Match),
+    ) {
+        let rules = self.general_rules();
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let mut fresh = short_set(self.rule_count(), &mut bits.rules[0]);
+            let mut left = row.group.rules.len();
+            self.short_scan(row, positions, |pattern, span, view| {
+                let i = postings[pattern].0;
+                if fresh(i) {
+                    let span = match view {
+                        Some(view) => view.original(span),
+                        None => span,
+                    };
+                    emit(Match {
+                        id: rules[i].id(),
+                        start: span.start,
+                        end: span.end,
+                    });
+                    left -= 1;
+                    if left == 0 {
+                        return ControlFlow::Break(());
+                    }
+                }
+                ControlFlow::Continue(())
             })
         })
     }

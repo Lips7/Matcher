@@ -133,3 +133,63 @@ Use identical bench sources for both binaries.
 ```bash
 orders=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{disjoint,descending,shuffled}-or-{256,1024}/{match_ids_into,find_all_into})
 ```
+
+## One subscriber per spelling
+
+Compare to 6795500d with the orders, spread and controls selectors above.
+The local mask still takes priority. This changes the earlier or-25
+tradeoff because those small rule sets now combine entire masks. Only
+unmasked alternatives need this comparison. A spelling with one subscriber
+can prove only that rule. Check the rule once at each hit and skip the
+spelling set altogether. For positions, require the compiler's
+[first-interval proof](settled-alternatives.md) before dropping the
+output offset table.
+
+The first version shared one out-of-line visitor across IDs and positions.
+Cost-weighted CPU changes across both partitions and widths follow.
+Each column describes a distinct result contract.
+
+| Rule order | IDs | Positions |
+| --- | ---: | ---: |
+| Original | -21.1% | -23.5% |
+| Descending | -16.6% | -19.1% |
+| Shuffled | -14.7% | -12.5% |
+
+The orders panel favors English paragraphs by cost. Broken down by
+source, IDs and positions changed by -23.3% and -23.5% for English
+paragraphs, -1.1% and -5.2% for Chinese paragraphs, -2.7% and -3.7%
+for banking short messages and +3.7% and -1.1% for Chinese short
+messages. For Chinese short IDs at 1024 spellings, all three orders
+added about 18 simulated instructions per row. At the same width
+on English paragraphs with descending IDs the count fell from
+11,054 to 9,745. Use Callgrind with five passes minus one on
+evidence-holdout, divided by four times the row count.
+
+Starting a fresh bitmap generation whenever prior queries left enough
+space, with an inline promoted lookup, raised those two counts again
+to 844 and 9,991 for descending IDs. Keep the sparse policy.
+
+Inlining the visitor into each result contract removes the dynamic
+callback and makes the projection choice constant. This also changes
+the dispatch check to compare subscriber count against spelling count.
+Each literal spelling contributes at least one posting, so equality
+implies a single posting everywhere. This adds no compiled tables.
+The profile binary's text section grew by 81,696 bytes on this build.
+
+At 1024 spellings, Chinese short ID instructions now fall by 3.4%
+for every numbering. English paragraph IDs fall by 16.0–23.3% and
+banking short IDs by 10.7–11.2%. Position instructions fall by
+5.6–6.7%, 14.7–26.4% and 16.8–20.0% respectively. All 18 holdout
+signatures match. On spread with 4 ms blocks the CPU and wall changes
+were -5.1% and -5.4% for IDs, -6.9% and -7.3% for positions. This panel
+includes overlapping pairs where the new collector cannot apply.
+
+To isolate the Chinese short fixed costs, split each zh-short.txt
+partition after keeping lines matching the full regex [一-鿿]+.
+Use the 1024 distinct words assembled in evidence.rs. Put rows
+containing any of the words in one file and all other rows in another.
+Check the split with match_ids on the normalized disjoint pairs.
+Development has 90 positive and 156 empty rows, holdout 78 and 170.
+Run the three 1024 orders on each subset with 7 ms blocks. The
+out-of-line visitor cost 6.9–12.0% more CPU on empty IDs. The inlined
+visitor saved 3.9–5.2% on empty IDs and 11.0–13.5% on positive IDs.

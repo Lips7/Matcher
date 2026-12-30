@@ -51,6 +51,10 @@ impl Group {
         })
     }
 
+    pub(crate) fn single_subscribers(&self) -> Option<&[RuleIndex]> {
+        (self.subscribers.len() == self.literal_count()).then_some(&self.subscribers)
+    }
+
     fn postings(&self, pattern: usize) -> &[RuleIndex] {
         if self.posting_offsets.is_empty() {
             std::slice::from_ref(&self.subscribers[pattern])

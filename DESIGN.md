@@ -250,18 +250,30 @@ and project the interval once for those subscribers. Else compare original
 intervals with the ordinary postings. These store global rule indices
 resolved at build time.
 
-For other [short row membership](scripts/perf/short-membership.md), keep
-the low 64 spelling ordinals in one word. Higher ordinals use the
-existing sparse set, so one isolated high hit does not grow a bitmap.
-Alternative ID queries use the same representation independently for
-global rule ordinals. Both sets survive a retry on the projected view.
+For other [short row membership](scripts/perf/short-membership.md),
+keep the low 64 ordinals in one word. Higher ordinals use the sparse
+set, so one isolated high hit does not grow a bitmap. The selected
+view determines which keys are needed.
 
-With [alternatives](scripts/perf/shared-alternatives.md), complete IDs
+* Direct queries track spelling ordinals. A first hit delivers every
+  subscriber of the spelling.
+* When each spelling has exactly one subscriber, alternative IDs can
+  track just global rule ordinals. Several spellings can prove the
+  same rule. Positions can do the same when the first interval settles.
+  Each new rule needs at most one projection. Keep visiting suffixes
+  even when the current rule is already present.
+* With shared spellings, alternative IDs track both spelling and rule
+  ordinals to avoid repeating the subscriber walk. For positions that
+  require comparison or have shared spellings, track spellings and use
+  row offsets to locate results.
+
+The sets survive retries on the projected view. With
+[alternatives](scripts/perf/shared-alternatives.md), complete IDs
 can stop as soon as every rule in the selected view has a witness.
 An ASCII subset can have fewer rules than the dictionary but still
-uses global rule ordinals. Complete positions compare the original
-(start, end) pair for each distinct spelling. An alternative that ends
-later may start earlier. Update the corresponding output in place
+uses global rule ordinals. When positions can improve, compare the
+original (start, end) pair for each distinct spelling. An alternative
+that ends later may start earlier. Update the corresponding output in place
 after checking both the current row boundary and the public ID. This
 allows reuse of the row index without clearing it. Competing views and
 single-rule alternatives keep their ordinary evaluation plans.

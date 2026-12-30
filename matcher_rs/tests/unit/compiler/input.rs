@@ -3151,9 +3151,12 @@ fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
         let matcher = builder
             .add_expression(128, P::NORMALIZE, expr)
             .add_expression(129, P::NORMALIZE, "bc|xyz")
+            .add_expression(130, P::NORMALIZE, if settled { "i|ffi" } else { "i|ffia" })
             .build()
             .unwrap();
-        assert_eq!(matcher.compiled.first_alternative_positions(), settled);
+        if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+            assert_eq!(matcher.compiled.first_alternative_positions(), settled);
+        }
         for _ in 0..2 {
             check_proofs(
                 &matcher,
@@ -3162,6 +3165,12 @@ fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
             );
             check_proofs(&matcher, "另１２７", &[(127, "另１２７")]);
             check_proofs(&matcher, "abcabc", &[(128, best), (129, "bc")]);
+            check_proofs(&matcher, "ﬃa", &[(130, "ﬃ")]);
+            check_proofs(
+                &matcher,
+                "Ａbc",
+                &[(128, if settled { "Ａb" } else { "Ａbc" }), (129, "bc")],
+            );
         }
     }
 }
