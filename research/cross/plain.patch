@@ -1,0 +1,12 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -180,7 +180,7 @@
+         let prefix = mapped
+             .as_ref()
+             .map_or(text, |(span, _)| &text[..span.start]);
+-        self.index.earliest_pattern(prefix).or_else(|| {
++        self.index.plain_first(prefix).or_else(|| {
+             let (span, mut mask) = mapped?;
+             // All terms in this scalar tie on both endpoints.
+             let mut winner = mask.trailing_zeros() as usize;

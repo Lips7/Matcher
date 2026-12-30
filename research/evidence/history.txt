@@ -1,0 +1,49 @@
+archive/matcher-ongoing-01 908977da448d2ba709f3de40084da560766b42b2 61
+archive/matcher-ongoing-02 067ffcd194360243fc011af021c13cdd276b04a4 35
+archive/matcher-ongoing-03 46c0946413fc115d7bbfe056deebd24775ca80b6 18
+archive/matcher-ongoing-04 006bcfbbf90c98bb184b3afd83d155e5b489d5c6 44
+archive/matcher-ongoing-05 1c2501127e812ae2aabd3cf5f4250c093366feac 16
+archive/matcher-ongoing-06 b3af92c31628c25ca6d50a7d2e5c5e8b9e140f69 26
+archive/matcher-ongoing-07 dc188b6ef8936edd7f8440902610e6f764d115d5 34
+archive/matcher-ongoing-08 859e5c869f6a98a53520b18326e4d0d041e3772a 20
+archive/matcher-ongoing-09 7347136026938e4a035da426b22ed4d12773f2e3 28
+archive/matcher-ongoing-10 fe03d5a3697b869f7bb7add72bc8b68e10f74820 12
+archive/matcher-ongoing-11 989173b5bd7200371d42f721efefcd88f843a2bf 49
+archive/matcher-ongoing-12 5d90696c085beb65c09dc3bc17843ccb87c64b39 23
+archive/matcher-ongoing-13 dcc8f70fa126a3b60fda6f8e17690fb963f2fa4b 15
+archive/matcher-ongoing-14 7a836f11b2c8e8dff43cc4c29068a08ed11fe0cc 11
+archive/matcher-ongoing-15 76ba9be604c63578b6be9f3ea599e9ade5a62f61 15
+archive/matcher-ongoing-16-release fd61a2f065575d1ccf33682b56b6f588c4d52c9f 17
+archive/matcher-ongoing-18 c4191998c1a255d28d5f26be7fcc5f2da36634ee 5
+archive/matcher-ongoing-01:validation/batch/signed.patch	pub(super) fn relative(&mut self, b: u8) -> State {	fn encode(&self, state: State) -> State {
+archive/matcher-ongoing-04:validation/analysis/scale-audit/instrumentation.patch	#[cfg(test)] impl<const G:bool> Table<G> { pub(super) fn audit_bytes(&self)->String {format!("{}\t{:x?}\t{}",self.rows.len()*4 + self.blocks.len()*32,self.needles,self.rewind)} }
+archive/matcher-ongoing-06:validation/analysis/auxrows.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-06:validation/analysis/fullblocks.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-06:validation/analysis/fused6.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-06:validation/analysis/guard6.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-06:validation/analysis/miss-holdout-probe.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-06:validation/analysis/streams.patch	pub(super) fn common_candidates(&self, text: &[u8]) -> bool {
+archive/matcher-ongoing-10:validation/analysis/state10-all.patch	pub(super) fn outputs_at(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
+archive/matcher-ongoing-10:validation/analysis/state10.patch	pub(super) fn outputs_at(&self, index: usize) -> impl Iterator<Item = usize> + '_ {
+archive/matcher-ongoing-12:validation/analysis/extended12-all.patch	fn offset(state: State) -> isize {	for range in &mut deeper {	fn root(&self) -> usize {	fn contains_row(&self, state: State) -> bool {	fn signed_rows_preserve_inherited_heads_and_all_byte_transitions() {	fn offsets_before_the_first_accepting_row_are_rejected() {
+archive/matcher-ongoing-12:validation/analysis/extended12.patch	fn offset(state: State) -> isize {	for range in &mut deeper {	fn root(&self) -> usize {	fn contains_row(&self, state: State) -> bool {
+archive/matcher-ongoing-12:validation/analysis/gap-state/gap12-all.patch	fn align_matches(	deeper: &mut [Range<State>],	for range in deeper {	align_matches(&mut storage, &mut deeper, hi, width, budget)	fn shifted_accepting_rows_keep_all_transitions_heads_and_depth_intervals() {	assert_eq!(aligned.deeper.len(), compact.deeper.len());	for (before, after) in compact.deeper.iter().zip(&aligned.deeper) {	fn compact_fallback_and_free_cutoffs_preserve_the_dfa_budget() {
+archive/matcher-ongoing-12:validation/analysis/gap-state/gap12-tests.patch	fn shifted_accepting_rows_keep_all_transitions_heads_and_depth_intervals() {	assert_eq!(aligned.deeper.len(), compact.deeper.len());	for (before, after) in compact.deeper.iter().zip(&aligned.deeper) {	fn compact_fallback_and_free_cutoffs_preserve_the_dfa_budget() {
+archive/matcher-ongoing-12:validation/analysis/gap-state/gap12.patch	fn align_matches(	deeper: &mut [Range<State>],	for range in deeper {	align_matches(&mut storage, &mut deeper, hi, width, budget)
+archive/matcher-ongoing-12:validation/analysis/gap12-all.patch	fn align_matches(	deeper: &mut [Range<State>],	for range in deeper {	align_matches(&mut storage, &mut deeper, hi, width, budget)	fn shifted_accepting_rows_keep_all_transitions_heads_and_depth_intervals() {	assert_eq!(aligned.deeper.len(), compact.deeper.len());	for (before, after) in compact.deeper.iter().zip(&aligned.deeper) {	fn compact_fallback_and_free_cutoffs_preserve_the_dfa_budget() {
+archive/matcher-ongoing-12:validation/analysis/gap12.patch	fn align_matches(	deeper: &mut [Range<State>],	for range in deeper {	align_matches(&mut storage, &mut deeper, hi, width, budget)
+archive/matcher-ongoing-12:validation/analysis/polar12-all.patch	for range in &mut deeper {	fn root(&self) -> usize {	fn contains_row(&self, state: State) -> bool {	fn signed_rows_preserve_inherited_heads_and_all_byte_transitions() {	fn offsets_before_the_first_accepting_row_are_rejected() {
+archive/matcher-ongoing-12:validation/analysis/polar12.patch	for range in &mut deeper {	fn root(&self) -> usize {	fn contains_row(&self, state: State) -> bool {
+archive/matcher-ongoing-12:validation/analysis/segments/segments12-all.patch	pub(crate) fn excludes_space(&self) -> bool {
+archive/matcher-ongoing-12:validation/analysis/segments/segments12.patch	pub(crate) fn excludes_space(&self) -> bool {
+archive/matcher-ongoing-12:validation/analysis/segments12-all.patch	pub(crate) fn excludes_space(&self) -> bool {
+archive/matcher-ongoing-12:validation/analysis/segments12.patch	pub(crate) fn excludes_space(&self) -> bool {
+archive/matcher-ongoing-15:validation/analysis/after/singleton-all.patch	pub(super) fn reports(&self, state: State) -> impl Iterator<Item = (usize, usize)> + '_ {	fn only_a_sole_terminal_can_skip_the_output_chain() {
+archive/matcher-ongoing-15:validation/analysis/evidence15-all.patch	pub(crate) fn patterns_len(&self) -> usize {	pub(crate) fn report_heads(&self) -> impl ExactSizeIterator<Item = usize> + '_ {	pub(crate) fn report_link(&self, pattern: usize) -> (u32, Option<usize>) {
+archive/matcher-ongoing-15:validation/analysis/evidence15.patch	pub(crate) fn patterns_len(&self) -> usize {	pub(crate) fn report_heads(&self) -> impl ExactSizeIterator<Item = usize> + '_ {	pub(crate) fn report_link(&self, pattern: usize) -> (u32, Option<usize>) {
+archive/matcher-ongoing-15:validation/analysis/links15-all.patch	pub(crate) fn patterns_len(&self) -> usize {	pub(crate) fn report_heads(&self) -> impl ExactSizeIterator<Item = usize> + '_ {	pub(crate) fn report_link(&self, pattern: usize) -> (u32, Option<usize>) {
+archive/matcher-ongoing-15:validation/analysis/links15.patch	pub(crate) fn patterns_len(&self) -> usize {	pub(crate) fn report_heads(&self) -> impl ExactSizeIterator<Item = usize> + '_ {	pub(crate) fn report_link(&self, pattern: usize) -> (u32, Option<usize>) {
+archive/matcher-ongoing-16-release:validation/analysis/cached16-all.patch	pub(crate) fn unique_rows(&self) -> Vec<State> {	fn unique_rows_include_inherited_and_aliased_outputs() {
+archive/matcher-ongoing-16-release:validation/analysis/matrix16-all.patch	pub(super) fn chain(&self, mut id: u32) -> impl Iterator<Item = usize> + '_ {	pub(super) fn class(&self, byte: u8) -> usize {
+archive/matcher-ongoing-16-release:validation/analysis/owners16-all.patch	pub(crate) fn unique_rows(&self) -> Vec<State> {	fn unique_rows_include_inherited_and_aliased_outputs() {
+patches 429 unique 350

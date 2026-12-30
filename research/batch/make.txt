@@ -1,0 +1,5 @@
+74e6c8ea57ea20c7c798c9b78df44ecb6f49aed6
+ matcher_rs/src/matcher/batch.rs      |  2 ++
+ matcher_rs/src/query/batch.rs        | 13 +++++++
+ matcher_rs/tests/unit/query/batch.rs | 68 ++++++++++++++++++++++++++++++++++++
+ 3 files changed, 83 insertions(+)

@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;D=$O/twentyseventh;. "$s/tool-env"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+cd "$D";v=$1
+git -C /workspace/Matcher worktree add -q --detach "$D/$v-source" 74e6c8ea
+cd "$D/$v-source";git apply "$D/$2";cargo fmt -p matcher_rs;git diff --check;git diff -- matcher_rs >"$D/$v-all.patch";cd "$D"
+python3 -B -c "from plan import freeze;freeze('panel-$v','joint26',['$v'])"
+bash test-build twentyseventh "$v" >"$v-run.log" 2>&1
+bash "panel-$v/run" >"$v-native.log" 2>&1

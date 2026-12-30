@@ -1,0 +1,237 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+index ede2fc5b..5e2a8bb5 100644
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -3,7 +3,7 @@ use std::ops::{ControlFlow, Range};
+ use super::PREFIX_BYTES;
+ use crate::query::stream::Goal;
+ use crate::{
+-    Match,
++    Match, RuleId,
+     compiler::{Compiled, Group, PlainIndex},
+     search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
+     views::{Projected, Transform},
+@@ -209,6 +209,73 @@ impl Group {
+     }
+ }
+ 
++// The first accepting state may be a rejected raw alias. Advance through
++// the entire source scalar, including every suffix and output of an
++// expansion, before testing whether a later end could improve the start.
++#[inline(never)]
++fn normalized_first(
++    dfa: &crate::search::Dfa,
++    text: &str,
++    offset: usize,
++    posting: impl Fn(usize, Range<usize>) -> Option<RuleId>,
++) -> Option<Match> {
++    let mut best = None;
++    let mut state = 0;
++    let mut copied = 0;
++    let mut distance = 0;
++    for (at, ch) in text[offset..].char_indices() {
++        // Speculate for one short prefix. Without a witness return to
++        // the existing scanners, which can skip misses in parallel.
++        if at >= 16 && distance == 0 {
++            return None;
++        }
++        let end = offset + at + ch.len_utf8();
++        let mut consume = |byte, skip, copied| {
++            state = dfa.next_state(state, byte);
++            if dfa.is_match(state) {
++                for pattern in dfa.outputs(state) {
++                    let len = dfa.pattern_len(pattern);
++                    let range = if len <= copied {
++                        end - len..end
++                    } else {
++                        Transform::NORMALIZE.source_range_from_end(&text[..end], skip, len)
++                    };
++                    if let Some(id) = posting(pattern, range.clone()) {
++                        let candidate = (range.start, end, id);
++                        best = Some(best.map_or(candidate, |old| candidate.min(old)));
++                        distance = distance.max(len + skip);
++                    }
++                }
++            }
++        };
++        if ch.is_ascii() {
++            copied += 1;
++            consume((ch as u8).to_ascii_lowercase(), 0, copied);
++        } else if let Some(value) = crate::views::normalized_scalar(ch) {
++            copied = 0;
++            for (i, byte) in value.bytes().enumerate() {
++                consume(byte, value.len() - i - 1, 0);
++            }
++        } else {
++            copied += ch.len_utf8();
++            for &byte in &text.as_bytes()[end - ch.len_utf8()..end] {
++                // A UTF-8 word cannot end inside this scalar.
++                consume(byte, 0, copied);
++            }
++        }
++        if distance != 0 {
++            // distance is a lower bound on the number of transformed
++            // bytes since the winning source scalar began. A later end
++            // can win only by extending a strictly longer live prefix.
++            if !dfa.deeper_than(state, distance) {
++                break;
++            }
++            distance += 1;
++        }
++    }
++    best.map(|(start, end, id)| Match { start, end, id })
++}
++
+ impl Compiled {
+     // Each rule belongs to exactly one group, and all subscribers of that
+     // group share one proof. No cross-view merge or exhaustive scan is needed.
+@@ -256,6 +323,34 @@ impl Compiled {
+                 end: range.end,
+             });
+         }
++        if crate::views::NORMALIZE_ASCII_FOLD_SAFE && crate::views::NORMALIZE_NONEMPTY {
++            if let Some(plan) = self.folded_literals(text)
++                && let Some((dfa, offset)) = plan.index.normalize_prefix(text)
++            {
++                if let Some(hit) = normalized_first(dfa, text, offset, |pattern, range| {
++                    let posting = &plan.postings[pattern];
++                    if let Some(word) = &posting.raw
++                        && text[range] != **word
++                    {
++                        return None;
++                    }
++                    Some(posting.id)
++                }) {
++                    return Some(hit);
++                }
++            }
++            if let [group] = self.groups.as_slice()
++                && group.pipeline == Transform::NORMALIZE
++                && group.shift_plan().is_none()
++                && let Some((dfa, offset)) = group.index.normalize_prefix(text)
++            {
++                if let Some(hit) = normalized_first(dfa, text, offset, |pattern, _| {
++                    Some(rules[group.first_subscriber(pattern).0].id())
++                }) {
++                    return Some(hit);
++                }
++            }
++        }
+         let mut best: Option<(Range<usize>, usize)> = None;
+         if crate::views::NORMALIZE_NONEMPTY
+             && let Some((delete, normalize, d, n)) = self.stream_pair(text)
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..5309c254 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -595,6 +595,13 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         ControlFlow::Continue(())
+     }
+ 
++    #[inline]
++    pub(crate) fn deeper_than(&self, state: State, distance: usize) -> bool {
++        self.deeper
++            .get((distance - self.min_prefix) / 2)
++            .is_some_and(|rows| rows.contains(&state))
++    }
++
+     #[inline]
+     pub(super) fn refine(&self, bytes: &[u8], mut state: State, mut end: usize) -> Hit {
+         // A terminal spans the entire live prefix. No extension can
+@@ -617,12 +624,7 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         // One interval covers two depths. Rounding down cannot exclude a
+         // longer prefix. A tie may cost one extra byte, then the next
+         // interval tests the exact depth and the tie still cannot win.
+-        while end < bytes.len()
+-            && self
+-                .deeper
+-                .get((end - best.start - self.min_prefix) / 2)
+-                .is_some_and(|rows| rows.contains(&state))
+-        {
++        while end < bytes.len() && self.deeper_than(state, end - best.start) {
+             state = self.next_state(state, bytes[end]);
+             end += 1;
+             if self.is_match(state) && self.accepts(bytes, end) {
+diff --git a/matcher_rs/src/search/first.rs b/matcher_rs/src/search/first.rs
+index c260664b..95ac887e 100644
+--- a/matcher_rs/src/search/first.rs
++++ b/matcher_rs/src/search/first.rs
+@@ -25,6 +25,18 @@ impl Index {
+     // parts of the text. The tail replays at most max_len - 1 bytes.
+     const PREFIX: usize = 512;
+ 
++    // Preserve the candidate filter on selective dictionaries. ASCII
++    // lowercasing cannot introduce a non-ASCII start in a skipped block.
++    pub(crate) fn normalize_prefix(&self, text: &str) -> Option<(&super::Dfa, usize)> {
++        let (dfa, start) = self.unfiltered_dfa()?;
++        let offset = match start {
++            Start::Any => 0,
++            Start::NonAscii => super::start::ascii_prefix(text).map_or(text.len(), |x| x.0),
++            Start::Shared(_) => return None,
++        };
++        Some((dfa, offset))
++    }
++
+     // Before entering a vector scan, give early witnesses the same
+     // short probe as the interleaved and independent DFA paths.
+     #[inline]
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index ec28fd53..604fd32f 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -2122,3 +2122,55 @@ fn alternatives_and_companions_can_still_improve_a_literal_span() {
+     // Ordinary finds ab later. Compact finds it earlier but never sees tm.
+     check_proofs(&m, text, &[(4, "Ａ™b"), (5, "™")]);
+ }
++
++#[test]
++fn folded_first_requires_exact_raw_and_complete_source_scalars() {
++    let m = Matcher::builder()
++        .add_literal(23, P::NONE, "ABC")
++        .add_literal(7, P::NORMALIZE, "b")
++        .add_literal(9, P::NONE, "fi")
++        .add_literal(3, P::NORMALIZE, "i")
++        .add_literal(15, P::NORMALIZE, "f")
++        .add_literal(19, P::NORMALIZE, "ss")
++        .add_literal(8, P::NONE, "ß")
++        .add_literal(6, P::NONE, "K")
++        .build()
++        .unwrap();
++    let index = &m.compiled.folded_literals("ABC").unwrap().index;
++    assert!(index.normalize_prefix("ABC").is_some());
++    for (text, expected) in [
++        ("ABC", (0, 3, 23)),
++        ("abc", (1, 2, 7)),
++        ("akＫK", (5, 6, 6)),
++        ("ﬃ", (0, 3, 3)),
++        ("Fi", (0, 1, 15)),
++        ("ß", (0, 2, 8)),
++        ("SS", (0, 2, 19)),
++        ("ＡBC", (3, 4, 7)),
++    ] {
++        let hit = m.find(text).unwrap();
++        assert_eq!((hit.start, hit.end, hit.id), expected, "{text}");
++    }
++    assert_eq!(m.find(&"k".repeat(4096)), None);
++}
++
++#[test]
++fn normalized_first_keeps_earlier_live_prefixes_across_edits() {
++    let m = Matcher::builder()
++        .add_expression(6, P::NORMALIZE, "abffi|s")
++        .add_literal(2, P::NORMALIZE, "b")
++        .add_literal(3, P::NORMALIZE, "ß")
++        .add_literal(4, P::NORMALIZE, "ﬁ")
++        .add_literal(5, P::NORMALIZE, "α")
++        .build()
++        .unwrap();
++    let group = &m.compiled.groups[0];
++    assert!(group.index.normalize_prefix("ABC").is_some());
++    for n in [0, 63, 4095, 16383] {
++        let text = format!("{}ＡBﬃß", ".".repeat(n));
++        let hit = m.find(&text).unwrap();
++        assert_eq!((hit.start, hit.end, hit.id), (n, n + 7, 6));
++    }
++    assert_eq!(m.find("ß").unwrap().id, 3);
++    assert_eq!(m.find("Α").unwrap().id, 5);
++}

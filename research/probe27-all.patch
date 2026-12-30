@@ -1,0 +1,72 @@
+diff --git a/matcher_rs/src/compiler/group.rs b/matcher_rs/src/compiler/group.rs
+index 610e4fb2..78902160 100644
+--- a/matcher_rs/src/compiler/group.rs
++++ b/matcher_rs/src/compiler/group.rs
+@@ -392,7 +392,7 @@ impl Group {
+                 // A folded ASCII index already has a cheap identity check.
+                 // A raw prefix can also prove a direct hit when every
+                 // scalar in the indexed words survives all stages.
+-                stable_terms: direct_majority
++                stable_terms: (direct_majority || (literal_exists && literals.len() > 1))
+                     && !ascii_folded
+                     && pipeline != Transform::NONE
+                     && !pipeline.spaced()
+diff --git a/matcher_rs/src/query/literals/witness.rs b/matcher_rs/src/query/literals/witness.rs
+index 51386deb..6141efed 100644
+--- a/matcher_rs/src/query/literals/witness.rs
++++ b/matcher_rs/src/query/literals/witness.rs
+@@ -116,6 +116,15 @@ impl Group {
+     // Caller must prove all rules are unconditional literals. A prefix miss
+     // says nothing about matches crossing the cut.
+     fn early_literal_rule(&self, text: &str) -> Option<usize> {
++        // Stable words in scalar views prove an occurrence without building
++        // even the prefix projection. A miss still needs the complete view.
++        if self.stable_terms
++            && let Some(id) = self
++                .index
++                .any_pattern(&text[..text.floor_char_boundary(64)])
++        {
++            return Some(self.first_subscriber(id).0);
++        }
+         if self.single_literal_proof() || self.pipeline == Transform::NONE || text.len() < 4096 {
+             return None;
+         }
+diff --git a/matcher_rs/tests/unit/query/witness.rs b/matcher_rs/tests/unit/query/witness.rs
+index ca97fded..87019e73 100644
+--- a/matcher_rs/tests/unit/query/witness.rs
++++ b/matcher_rs/tests/unit/query/witness.rs
+@@ -90,3 +90,34 @@ fn literal_prefix_miss_keeps_crossing_matches() {
+         assert!(compiled.any_literal(&text).is_some());
+     }
+ }
++
++#[test]
++fn stable_words_prove_presence_but_never_absence_in_the_source() {
++    let compiled = Compiled::build(
++        ["αβ", "ffi", "zeug", "猫"]
++            .into_iter()
++            .enumerate()
++            .map(|(id, word)| RuleSpec {
++                id: id as u32,
++                kind: crate::RuleKind::Literal,
++                transform: Transform::NORMALIZE,
++                text: word.into(),
++            })
++            .collect(),
++    )
++    .unwrap();
++    let group = &compiled.groups[0];
++    assert!(group.stable_terms);
++    assert_eq!(group.early_literal_rule("Ａαβ"), Some(0));
++    assert_eq!(group.early_literal_rule("ﬃ"), None);
++    for text in [
++        "ﬃ".to_owned(),
++        "ΑΒ".to_owned(),
++        format!("{}ZEUG", ".".repeat(511)),
++        format!("{}猫", ".".repeat(63)),
++    ] {
++        assert!(group.literal_exists(&text));
++        assert!(compiled.find(&text).is_some());
++    }
++    assert!(!group.literal_exists("unrelated"));
++}

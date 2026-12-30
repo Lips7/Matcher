@@ -1,0 +1,9 @@
+map_keys 6432
+nonempty 6432
+unstable_outputs 0
+sources 2801
+dictionaries_x_sources 11204
+settled_without_raw 29763
+hypothetical_raw_candidates 209776
+reverse_bounds 179032
+settled_with_raw 194828

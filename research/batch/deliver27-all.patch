@@ -1,0 +1,116 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 24805829..bff9f24e 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -204,7 +204,29 @@ impl Compiled {
+                 && (!matches!(goal, Goal::Witness) || text.len() <= WITNESS_PROBE)
+                 && crate::views::only_ascii_case_changes(text)
+             {
+-                return self.uncounted_folded(group, text, scratch, goal);
++                // Choose one consumer for the whole scan. A witness promoted
++                // to Ids still needs ordinary nominations after its last veto.
++                return match goal {
++                    Goal::First | Goal::Positions => {
++                        Self::uncounted_folded(group, text, false, |fact, span| {
++                            scratch
++                                .ranges
++                                .entry_or_default(fact)
++                                .add((span.start, span.end), span.end);
++                            ControlFlow::Continue(())
++                        })
++                    }
++                    Goal::MaskedIds => Self::uncounted_folded(group, text, false, |fact, _| {
++                        scratch.ids.mask_fact(self, fact);
++                        ControlFlow::Continue(())
++                    }),
++                    Goal::Ids | Goal::Witness => {
++                        let witness = matches!(goal, Goal::Witness);
++                        Self::uncounted_folded(group, text, witness, |fact, _| {
++                            scratch.ids.notify(self, fact, witness)
++                        })
++                    }
++                };
+             }
+             return self.scan_folded::<false, false>(group, text, scratch, goal);
+         }
+@@ -269,15 +291,12 @@ impl Compiled {
+     // threshold, including veto facts checked at the end of the scan.
+     #[inline(never)]
+     fn uncounted_folded(
+-        &self,
+         group: &Group,
+         text: &str,
+-        scratch: &mut Scratch,
+-        goal: Goal,
++        witness: bool,
++        mut record: impl FnMut(usize, &Range<usize>) -> ControlFlow<usize>,
+     ) -> ControlFlow<usize, bool> {
+         use crate::syntax::{UNCONDITIONAL, boundary};
+-        let positions = matches!(goal, Goal::First | Goal::Positions);
+-        let witness = matches!(goal, Goal::Witness);
+         group.independent_evidence(text, witness, |pattern, span| {
+             let mut capitals = None;
+             let mut class = None;
+@@ -297,14 +316,7 @@ impl Compiled {
+                 {
+                     continue;
+                 }
+-                if positions {
+-                    scratch
+-                        .ranges
+-                        .entry_or_default(target.fact)
+-                        .add((span.start, span.end), span.end);
+-                } else {
+-                    scratch.ids.joined(self, target.fact, goal, witness)?;
+-                }
++                record(target.fact, &span)?;
+             }
+             ControlFlow::Continue(())
+         })?;
+diff --git a/matcher_rs/tests/unit/query/evaluate.rs b/matcher_rs/tests/unit/query/evaluate.rs
+index 01ee0e4e..06ced140 100644
+--- a/matcher_rs/tests/unit/query/evaluate.rs
++++ b/matcher_rs/tests/unit/query/evaluate.rs
+@@ -276,3 +276,42 @@ fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
+         }
+     }
+ }
++
++#[test]
++fn uncounted_subscribers_keep_witnesses_separate_from_masked_ids() {
++    let mut c = Compiled::build(vec![
++        rule(1, Transform::NONE, r"\bword\b~stop"),
++        rule(2, Transform::NORMALIZE, r"\bword\b~stop"),
++    ])
++    .unwrap();
++    let group = c.joint_fold().unwrap();
++    assert!(group.uncounted && !group.early_witness);
++    let cases: &[(&str, &[u32], usize)] = &[
++        ("word", &[1, 2], 0),
++        ("xword WORD", &[2], 6),
++        ("word STOP", &[1], 0),
++        ("word stop", &[], 0),
++        ("wording", &[], 0),
++        ("word word", &[1, 2], 0),
++    ];
++    for masked in [true, false] {
++        if !masked {
++            assert!(c.facts.masks.take().is_some());
++        }
++        for &(text, expected, start) in cases {
++            check_ids(&c, text, expected);
++            assert_eq!(c.is_match(text), !expected.is_empty());
++            let witness = c.find_any(text);
++            assert_eq!(witness.is_some(), !expected.is_empty());
++            if let Some(id) = witness {
++                assert!(expected.contains(&id));
++            }
++            let mut hits = Vec::new();
++            c.append_find_all(text, &mut hits);
++            hits.sort_unstable_by_key(|h| h.id);
++            assert!(hits.iter().map(|h| h.id).eq(expected.iter().copied()));
++            assert!(hits.iter().all(|h| h.range() == (start..start + 4)));
++            assert_eq!(c.find(text).as_ref(), hits.first());
++        }
++    }
++}

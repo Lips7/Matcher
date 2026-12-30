@@ -1,0 +1,42 @@
+"""Search added patch lines in each archive for earlier trials of the same proof."""
+import re
+import sys
+import subprocess
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+def git(*argv, data=None):
+    return subprocess.run(['git', '-C', repo, *argv], check=True, input=data,
+                          stdout=subprocess.PIPE).stdout
+
+catalog = {}
+for no in [*range(1, 17), 18]:
+    ref = 'archive/matcher-ongoing-%02d'%no + ('-release' if no == 16 else '')
+    sha = git('rev-parse', ref+'^{commit}').decode().strip()
+    count = 0
+    for line in git('ls-tree','-r',sha,'--','validation').decode().splitlines():
+        head, name = line.split('\t',1)
+        if not name.endswith('.patch'): continue
+        count += 1
+        catalog.setdefault(head.split()[2],[]).append(f'{ref}:{name}')
+    print(ref,sha,count)
+data = git('cat-file','--batch',data=''.join(sha+'\n' for sha in catalog).encode())
+i = 0
+
+for sha, names in catalog.items():
+    j = data.index(b'\n',i)
+    actual, kind, length = data[i:j].decode().split()
+    assert kind=='blob' and sha==actual
+    size = int(length)
+    lines = data[j+1:j+1+size].decode(errors='replace').splitlines()
+    i = j+2+size
+    hits = []
+    file = ''
+    for line in lines:
+        if line.startswith('+++ '): file = line[4:]
+        if line.startswith('+') and not line.startswith('+++') and re.search(r'query/literals/first\.rs|views/mapping/stream\.rs|search/first\.rs|search/dense\.rs',file):
+            if re.search(r'fn \w+\(|first_starts_earliest|deeper|normalized_scalar|source_range_from_end|settled_prefix_literal|scan_dfa|scan_pair',line):
+                hits.append(line[1:].strip())
+    if hits: print(names[0],*hits[:10],sep='\t')
+assert i==len(data)
+print('patches',sum(map(len,catalog.values())),'unique',len(catalog))

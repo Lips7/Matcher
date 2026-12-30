@@ -1,0 +1,20 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -201,8 +201,14 @@
+         if start == 0 && !self.pipeline.spaced() {
+             &text[..end]
+         } else if self.pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY {
+-            let limit = start.saturating_add(self.index.max_pattern_len().saturating_mul(4));
+-            &text[..text.floor_char_boundary(limit)]
++            let width = self.index.max_pattern_len();
++            // Each ASCII scalar contributes at least one byte. Edits before
++            // the incumbent start cannot reduce that contribution.
++            let end = start.saturating_add(width).min(text.len());
++            if text.as_bytes()[start..end].is_ascii() {
++                return &text[..end];
++            }
++            &text[..text.floor_char_boundary(start.saturating_add(width.saturating_mul(4)))]
+         } else {
+             text
+         }

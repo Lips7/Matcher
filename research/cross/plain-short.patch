@@ -1,0 +1,39 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -5,7 +5,7 @@
+ use crate::{
+     Match,
+     compiler::{Compiled, Group, PlainIndex},
+-    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
++    search::{Hit, Index, NormalizeScan},
+     views::{Projected, Transform},
+ };
+ 
+@@ -180,7 +180,7 @@
+         let prefix = mapped
+             .as_ref()
+             .map_or(text, |(span, _)| &text[..span.start]);
+-        self.index.earliest_pattern(prefix).or_else(|| {
++        self.index.plain_first(prefix).or_else(|| {
+             let (span, mut mask) = mapped?;
+             // All terms in this scalar tie on both endpoints.
+             let mut winner = mask.trailing_zeros() as usize;
+@@ -326,13 +326,12 @@
+                 );
+                 continue;
+             }
+-            // Prove the earliest match before checking the entire input
+-            // for normalization keys. A stream index reaching this point
+-            // already proved ASCII. Longer inputs already tried the prefix.
++            // An early hit can avoid checking the tail for normalization
++            // keys. A miss repeats at most one prefix of work.
++            // Stream groups reaching this point already proved ASCII.
+             if group.pipeline == Transform::NORMALIZE
+-                && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++                && (2 * PREFIX_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
+                 && group.stream_index().is_none()
+-                && !text.is_ascii()
+                 && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+             {
+                 continue;

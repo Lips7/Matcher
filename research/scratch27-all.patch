@@ -1,0 +1,127 @@
+diff --git a/matcher_rs/src/matcher/batch.rs b/matcher_rs/src/matcher/batch.rs
+index 96e56d6b..2cd39d1d 100644
+--- a/matcher_rs/src/matcher/batch.rs
++++ b/matcher_rs/src/matcher/batch.rs
+@@ -93,6 +93,7 @@ impl Matcher {
+             &self.compiled,
+             rows,
+             |text, slot| self.match_ids_into(text, slot),
++            |text, scratch, slot| self.compiled.all(text, scratch, slot),
+             |id, _, _| id,
+         );
+     }
+@@ -195,6 +196,7 @@ impl Matcher {
+             &self.compiled,
+             rows,
+             |text, slot| self.find_all_into(text, slot),
++            |text, scratch, slot| self.compiled.all_positions(text, scratch, slot),
+             |id, start, end| Match { id, start, end },
+         );
+     }
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..69a26515 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -285,6 +285,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+     compiled: &Compiled,
+     output: &mut Vec<Vec<T>>,
+     fallback: impl Fn(&'t str, &mut Vec<T>),
++    general: impl Fn(&'t str, &mut super::Scratch, &mut Vec<T>),
+     result: impl Fn(RuleId, usize, usize) -> T,
+ ) {
+     output.resize_with(texts.len(), Vec::new);
+@@ -307,6 +308,18 @@ pub(crate) fn collect<'t, T, const POS: bool>(
+                 |row, id, start, end| row.push(result(id, start, end)),
+             );
+         }
++        // General rows use the same consumers as single-document queries.
++        // Literal plans can recurse into a remainder that needs this scratch.
++        if !compiled.literal_queries() {
++            return super::SCRATCH.with_borrow_mut(|scratch| {
++                for (slot, &doc) in output.iter_mut().zip(texts) {
++                    slot.clear();
++                    if !doc.is_empty() {
++                        general(doc, scratch, slot);
++                    }
++                }
++            });
++        }
+         for (slot, &doc) in output.iter_mut().zip(texts) {
+             fallback(doc, slot);
+         }
+diff --git a/matcher_rs/tests/unit/query/batch.rs b/matcher_rs/tests/unit/query/batch.rs
+index 9320b3f6..8169f06d 100644
+--- a/matcher_rs/tests/unit/query/batch.rs
++++ b/matcher_rs/tests/unit/query/batch.rs
+@@ -597,3 +597,71 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
+     }
+     check_batch_proofs(&m, &rows);
+ }
++
++#[test]
++fn general_batch_reuses_rows_across_edits_counts_and_late_vetoes() {
++    let repeated = "word ".repeat(crate::search::MIN_BLOCK_BYTES / 5 + 1);
++    let veto = format!("{repeated}stop");
++    let edited = format!("{repeated}ＳＴＯＰ");
++    let mut docs = [
++        "word",
++        "",
++        "WORD",
++        "word stop",
++        "ＷＯＲＤ",
++        "aaaaa",
++        "aaaaaa",
++        "aaaaaaa",
++        "a",
++        "éword",
++        "k003 test",
++        "blue kiwi pear lime",
++        &repeated,
++        &veto,
++        &edited,
++    ];
++    for counted in [false, true] {
++        for sparse in [false, true] {
++            let mut b = Matcher::builder()
++                .add_expression(1, Transform::NONE, r"\bword\b~stop")
++                .add_expression(2, Transform::NORMALIZE, r"\bword\b~stop")
++                .add_expression(
++                    3,
++                    Transform::NORMALIZE,
++                    if counted { "aaaa{2,3}" } else { "aaaa~stop" },
++                );
++            if sparse {
++                b = b.add_expression(4, Transform::NONE, "blue&kiwi&pear&lime");
++            }
++            for i in 0..16 {
++                let scope = if i % 2 == 0 {
++                    Transform::NONE
++                } else {
++                    Transform::NORMALIZE
++                };
++                b = b.add_expression(10 + i, scope, format!("k{i:03}&test~deny"));
++            }
++            let m = b.build().unwrap();
++            assert!(m.compiled.joint_fold().is_some());
++            assert_eq!(m.compiled.facts.masks.is_none(), sparse);
++            assert!(m.batch_match_ids(&[&veto])[0].is_empty());
++            let mut hits = m.batch_find_all(&docs);
++            let mut ids = m.batch_match_ids(&docs);
++            for n in [15, 1, 7, 8, 0, 15] {
++                docs.rotate_left(4);
++                let rows = &docs[..n];
++                m.batch_find_all_into(rows, &mut hits);
++                m.batch_match_ids_into(rows, &mut ids);
++                assert_eq!((hits.len(), ids.len()), (n, n));
++                for (i, &text) in rows.iter().enumerate() {
++                    let mut expected = m.find_all(text);
++                    expected.sort_unstable_by_key(|h| h.id);
++                    hits[i].sort_unstable_by_key(|h| h.id);
++                    ids[i].sort_unstable();
++                    assert_eq!(hits[i], expected, "{text:?}");
++                    assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
++                }
++            }
++        }
++    }
++}

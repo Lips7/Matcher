@@ -1,0 +1,404 @@
+diff --git a/matcher_rs/src/compiler/dispatch.rs b/matcher_rs/src/compiler/dispatch.rs
+index 3d41ce1b..d9972fb9 100644
+--- a/matcher_rs/src/compiler/dispatch.rs
++++ b/matcher_rs/src/compiler/dispatch.rs
+@@ -60,7 +60,7 @@ impl Group {
+         let first = &self.targets[pattern][0];
+         first
+             .first_direct
+-            .then(|| RuleIndex(facts.nominees(first.fact).next().unwrap()))
++            .then(|| RuleIndex(facts.first_nominee(first.fact)))
+     }
+ 
+     pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 6d86a067..eafd49c6 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -1,18 +1,51 @@
+ //! Equal conditions in the same views share one proof. Each rule registers
+ //! at one required fact and interprets its own positive and negative uses.
+ use super::{CompiledRule, CompiledSegment, Subscriber};
+-use crate::{Transform, syntax::Parsed};
++use crate::{RuleId, Transform, syntax::Parsed};
+ use std::collections::BTreeMap;
+ 
+ #[derive(Default)]
+ pub(crate) struct Facts {
+     terms: Vec<usize>,
+-    heads: Vec<usize>,
+-    next: Vec<usize>,
++    heads: Vec<Option<Nominee>>,
++    next: Vec<Option<Nominee>>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
+     pub(crate) pending: Box<[u64]>,
+ }
+ 
++// The nominating fact is already true. Keep the remaining test and
++// the result together so a unary or binary rule needs no rule lookup.
++#[derive(Clone, Copy)]
++pub(crate) struct Nominee {
++    slot: u32,
++    pub(crate) id: RuleId,
++    pub(crate) remaining: Remaining,
++}
++
++#[derive(Clone, Copy)]
++pub(crate) enum Remaining {
++    Complete,
++    Require(u32),
++    Veto(u32),
++    General,
++}
++
++impl Nominee {
++    fn new(slot: usize, id: RuleId, remaining: Remaining) -> Self {
++        // Rule IDs are distinct u32s in ascending order, so slot <= id.
++        debug_assert!(slot <= id as usize);
++        Self {
++            slot: slot as u32,
++            id,
++            remaining,
++        }
++    }
++
++    pub(crate) fn index(self) -> usize {
++        self.slot as usize
++    }
++}
++
+ // Pack sixteen rules per word. In each four-bit field the low three
+ // bits are required facts, and the high bit represents any veto.
+ // Missing requirements start satisfied. Unused fields stay zero.
+@@ -131,8 +164,7 @@ impl Layout {
+         for edge in 0..self.terms.len() {
+             self.assign(edge);
+         }
+-        let mut heads = self.fanout;
+-        heads.shrink_to_fit();
++        let fanout = self.fanout;
+         // A common alternative can activate many otherwise distinct
+         // conditions. Start with the smallest maximum posting list.
+         for r in rules {
+@@ -141,22 +173,34 @@ impl Layout {
+             }
+             let positive = &mut self.terms[r.term_start..][..r.positive];
+             let least = (0..positive.len())
+-                .min_by_key(|&i| heads[positive[i]])
++                .min_by_key(|&i| fanout[positive[i]])
+                 .unwrap();
+             positive.swap(0, least);
+         }
+-        heads.fill(usize::MAX);
++        let mut heads = vec![None; fanout.len()];
++        drop(fanout);
+         // Only shared nominations need links. Walk backwards so the
+         // first collision determines the entire required prefix.
+         let mut next = Vec::new();
++        let mut end = self.terms.len();
+         for (id, r) in rules.iter().enumerate().rev() {
+             let first = self.terms[r.term_start];
+-            let tail = std::mem::replace(&mut heads[first], id);
+-            if tail != usize::MAX {
++            let remaining = match &self.terms[r.term_start + 1..end] {
++                [] => Remaining::Complete,
++                &[other] => match u32::try_from(other) {
++                    Ok(fact) if r.has_negative => Remaining::Veto(fact),
++                    Ok(fact) => Remaining::Require(fact),
++                    Err(_) => Remaining::General,
++                },
++                _ => Remaining::General,
++            };
++            end = r.term_start;
++            let here = Nominee::new(id, r.id(), remaining);
++            if let Some(tail) = heads[first].replace(here) {
+                 if next.is_empty() {
+-                    next.resize(id + 1, usize::MAX);
++                    next.resize(id + 1, None);
+                 }
+-                next[id] = tail;
++                next[id] = Some(tail);
+             }
+         }
+         Facts {
+@@ -284,17 +328,29 @@ impl Facts {
+     }
+ 
+     pub(crate) fn nominates(&self, fact: usize) -> bool {
+-        self.heads[fact] != usize::MAX
++        self.heads[fact].is_some()
+     }
+ 
+-    pub(crate) fn nominees(&self, fact: usize) -> impl Iterator<Item = usize> + '_ {
+-        let first = if self.heads.is_empty() {
++    pub(crate) fn first_nominee(&self, fact: usize) -> usize {
++        if self.heads.is_empty() {
+             fact
++        } else {
++            self.heads[fact].unwrap().index()
++        }
++    }
++
++    pub(crate) fn nominees(
++        &self,
++        fact: usize,
++        rules: &[CompiledRule],
++    ) -> impl Iterator<Item = Nominee> + '_ {
++        let first = if self.heads.is_empty() {
++            Some(Nominee::new(fact, rules[fact].id(), Remaining::Complete))
+         } else {
+             self.heads[fact]
+         };
+-        std::iter::successors((first != usize::MAX).then_some(first), |&r| {
+-            self.next.get(r).copied().filter(|&n| n != usize::MAX)
++        std::iter::successors(first, |&entry| {
++            self.next.get(entry.index()).copied().flatten()
+         })
+     }
+ }
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 022a037d..b7e6a5d0 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -11,7 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
+-pub(crate) use facts::{SUFFICIENT, spelling_bit};
++pub(crate) use facts::{Remaining, SUFFICIENT, spelling_bit};
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ pub(crate) use input::FoldedLiterals;
+ use input::InputPlan;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 24805829..0053aa91 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -8,7 +8,7 @@ use std::{
+ use super::{Scratch, stream::Goal};
+ use crate::{
+     Match,
+-    compiler::{Compiled, Evidence, Group, Scope},
++    compiler::{Compiled, Evidence, Group, Remaining, Scope},
+     views::{Projected, Transform},
+ };
+ 
+@@ -837,7 +837,7 @@ impl Compiled {
+                 .visit(text, |segment, span| {
+                     // Every rule here has this sole positive fact. Nominees
+                     // are linked in rule ID order, including duplicate uses.
+-                    let id = self.facts.nominees(segment.fact).next().unwrap();
++                    let id = self.facts.first_nominee(segment.fact);
+                     ControlFlow::Break(Match {
+                         id: rules[id].id(),
+                         start: span.start,
+@@ -902,25 +902,43 @@ impl Compiled {
+     pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
+         let rules = self.general_rules();
+         for (fact, initial) in scratch.ranges.iter() {
+-            'candidate: for id in self.facts.nominees(fact) {
+-                let rule = &rules[id];
++            'candidate: for entry in self.facts.nominees(fact, rules) {
+                 let mut anchor = initial.anchor;
+                 let mut end = initial.end;
+-                if rule.positive > 1 || rule.has_negative {
+-                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+-                    for &term in &positive[1..] {
+-                        let Some(proof) = scratch.ranges.get(term) else {
+-                            continue 'candidate;
++                match entry.remaining {
++                    Remaining::Complete => {}
++                    Remaining::Require(term) => {
++                        let Some(proof) = scratch.ranges.get(term as usize) else {
++                            continue;
+                         };
+                         anchor = anchor.min(proof.anchor);
+                         end = end.max(proof.end);
+                     }
+-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
+-                        continue;
++                    Remaining::Veto(term) => {
++                        if scratch.ranges.get(term as usize).is_some() {
++                            continue;
++                        }
++                    }
++                    Remaining::General => {
++                        let id = entry.index();
++                        let (positive, veto) = self
++                            .facts
++                            .conditions(rules, id)
++                            .split_at(rules[id].positive);
++                        for &term in &positive[1..] {
++                            let Some(proof) = scratch.ranges.get(term) else {
++                                continue 'candidate;
++                            };
++                            anchor = anchor.min(proof.anchor);
++                            end = end.max(proof.end);
++                        }
++                        if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                            continue;
++                        }
+                     }
+                 }
+                 emit(Match {
+-                    id: rule.id(),
++                    id: entry.id,
+                     start: anchor.0,
+                     end: anchor.1.max(end),
+                 });
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..54fcfb27 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
+ 
+ use super::position::{Bounds, SegmentPosition};
+ use crate::{
+-    compiler::{Compiled, Group, LocalRuleIndex},
++    compiler::{Compiled, Group, LocalRuleIndex, Remaining},
+     views::{CACHE_BYTES, ProjectionBuffer},
+ };
+ 
+@@ -143,26 +143,37 @@ impl Ids {
+         }
+         if witness {
+             let rules = compiled.general_rules();
+-            for id in facts.nominees(fact) {
+-                let rule = &rules[id];
+-                if rule.has_negative {
+-                    continue;
+-                }
+-                if rule.positive == 1 {
+-                    return ControlFlow::Break(id);
+-                }
+-                let mut missing = facts.conditions(rules, id)[1..]
+-                    .iter()
+-                    .copied()
+-                    .filter(|&f| !self.proved.contains(f));
+-                let Some(need) = missing.next() else {
+-                    return ControlFlow::Break(id);
++            for entry in facts.nominees(fact, rules) {
++                let id = entry.index();
++                let need = match entry.remaining {
++                    Remaining::Complete => return ControlFlow::Break(id),
++                    Remaining::Veto(_) => continue,
++                    Remaining::Require(term) => {
++                        if self.proved.contains(term as usize) {
++                            return ControlFlow::Break(id);
++                        }
++                        term as usize
++                    }
++                    Remaining::General => {
++                        if rules[id].has_negative {
++                            continue;
++                        }
++                        let mut missing = facts.conditions(rules, id)[1..]
++                            .iter()
++                            .copied()
++                            .filter(|&f| !self.proved.contains(f));
++                        let Some(need) = missing.next() else {
++                            return ControlFlow::Break(id);
++                        };
++                        if missing.next().is_some() {
++                            continue;
++                        }
++                        need
++                    }
+                 };
+-                if missing.next().is_none() {
+-                    let slot = need % self.waiting.len();
+-                    self.waiting[slot] = (need, id);
+-                    self.live |= 1 << slot;
+-                }
++                let slot = need % self.waiting.len();
++                self.waiting[slot] = (need, id);
++                self.live |= 1 << slot;
+             }
+         }
+         self.nominations.push(fact);
+@@ -177,16 +188,19 @@ impl Ids {
+         let facts = &compiled.facts;
+         self.nominations
+             .iter()
+-            .flat_map(move |&fact| facts.nominees(fact))
+-            .filter(move |&id| {
+-                let rule = &rules[id];
+-                if rule.positive == 1 && !rule.has_negative {
+-                    return true;
++            .flat_map(move |&fact| facts.nominees(fact, rules))
++            .filter(move |entry| match entry.remaining {
++                Remaining::Complete => true,
++                Remaining::Require(term) => self.proved.contains(term as usize),
++                Remaining::Veto(term) => !self.proved.contains(term as usize),
++                Remaining::General => {
++                    let id = entry.index();
++                    let (required, veto) = facts.conditions(rules, id).split_at(rules[id].positive);
++                    required[1..].iter().all(|&f| self.proved.contains(f))
++                        && !veto.iter().any(|&f| self.proved.contains(f))
+                 }
+-                let (required, veto) = facts.conditions(rules, id).split_at(rule.positive);
+-                required[1..].iter().all(|&f| self.proved.contains(f))
+-                    && !veto.iter().any(|&f| self.proved.contains(f))
+             })
++            .map(|entry| entry.index())
+     }
+ }
+ 
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 855b2d17..2fc1a5df 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -356,3 +356,54 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+     }
+ }
++
++#[test]
++fn shared_nominations_keep_independent_checks_and_external_ids() {
++    use crate::{Matcher, Transform as T};
++    let m = Matcher::builder()
++        .add_expression(u32::MAX, T::NONE, "a|aa")
++        .add_expression(42, T::NONE, "a|aa&b")
++        .add_expression(0, T::NONE, "b~a|aa")
++        .add_expression(23, T::NONE, "a|aa~x")
++        .add_expression(57, T::NONE, "a|aa&b~x")
++        .add_expression(91, T::NONE, "a{2}")
++        .build()
++        .unwrap();
++    // One fact nominates both an unconditional result and a vetoed one.
++    // The same fact can veto a third rule or complete a conjunction.
++    for (text, expected) in [
++        (
++            "baa",
++            &[
++                (23, 1, 2),
++                (42, 0, 2),
++                (57, 0, 2),
++                (91, 1, 3),
++                (u32::MAX, 1, 2),
++            ][..],
++        ),
++        ("x", &[]),
++        ("b", &[(0, 0, 1)]),
++        ("xaaba", &[(42, 1, 4), (u32::MAX, 1, 2)]),
++        ("a", &[(23, 0, 1), (u32::MAX, 0, 1)]),
++    ] {
++        let mut ranges: Vec<_> = m
++            .find_all(text)
++            .into_iter()
++            .map(|h| (h.id, h.start, h.end))
++            .collect();
++        ranges.sort_unstable();
++        assert_eq!(ranges, expected, "{text}");
++        let mut ids = m.match_ids(text);
++        ids.sort_unstable();
++        assert!(ids.iter().copied().eq(expected.iter().map(|h| h.0)));
++        assert_eq!(
++            m.find(text).map(|h| (h.start, h.end, h.id)),
++            expected.iter().map(|&(id, a, b)| (a, b, id)).min()
++        );
++        assert_eq!(m.is_match(text), !expected.is_empty());
++        let witness = m.find_any(text);
++        assert_eq!(witness.is_some(), !expected.is_empty());
++        assert!(witness.is_none_or(|id| ids.contains(&id)));
++    }
++}

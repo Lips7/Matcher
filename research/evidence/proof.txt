@@ -1,0 +1,2 @@
+mixed {'inputs': 13865, 'comparisons': 166380, 'bytes': 82893, 'steps': 32812, 'winner': 13752, 'reject': 18974, 'ties': 11862, 'settled_before_end': 12634, 'reject_then_valid': 1148, 'earlier_after_later': 200}
+normalize {'inputs': 13865, 'comparisons': 166380, 'bytes': 82893, 'steps': 31342, 'winner': 13804, 'settled_before_end': 13023, 'ties': 23990}

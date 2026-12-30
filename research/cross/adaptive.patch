@@ -1,0 +1,56 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -5,7 +5,7 @@
+ use crate::{
+     Match,
+     compiler::{Compiled, Group, PlainIndex},
+-    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
++    search::{Hit, Index, NormalizeScan},
+     views::{Projected, Transform},
+ };
+ 
+@@ -180,7 +180,7 @@
+         let prefix = mapped
+             .as_ref()
+             .map_or(text, |(span, _)| &text[..span.start]);
+-        self.index.earliest_pattern(prefix).or_else(|| {
++        self.index.plain_first(prefix).or_else(|| {
+             let (span, mut mask) = mapped?;
+             // All terms in this scalar tie on both endpoints.
+             let mut winner = mask.trailing_zeros() as usize;
+@@ -326,16 +326,27 @@
+                 );
+                 continue;
+             }
+-            // Prove the earliest match before checking the entire input
+-            // for normalization keys. A stream index reaching this point
+-            // already proved ASCII. Longer inputs already tried the prefix.
++            // A prior source hit suggests a cut one pattern width past
++            // its start. A contraction can move that boundary. Verify the
++            // projected prefix before discarding any part of the tail.
+             if group.pipeline == Transform::NORMALIZE
+-                && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++                && text.len() < LONG_PREFIX_THRESHOLD
+                 && group.stream_index().is_none()
+-                && !text.is_ascii()
+-                && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+             {
+-                continue;
++                let cut = match &best {
++                    Some((prior, _)) => text.ceil_char_boundary(
++                        prior
++                            .start
++                            .saturating_add(group.index.max_pattern_len())
++                            .max(prior.end)
++                            .min(PREFIX_BYTES),
++                    ),
++                    None if text.len() >= 2 * PREFIX_BYTES => PREFIX_BYTES,
++                    _ => text.len(),
++                };
++                if cut < text.len() && settled_prefix_literal(group, text, cut, &mut best) {
++                    continue;
++                }
+             }
+             if group.ascii_folded {
+                 crate::query::SCRATCH.with_borrow_mut(|scratch| {

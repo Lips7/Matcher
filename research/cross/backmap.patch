@@ -1,0 +1,55 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -130,6 +130,31 @@
+             let id = group.first_subscriber(hit.pattern).0;
+             consider_first(best, hit.start..hit.end, id);
+         }
++        return;
++    }
++    if group.pipeline == Transform::NORMALIZE {
++        // The first projected start also has the earliest source start.
++        // Only offsets in the same source scalar can tie it. A tied start
++        // loses after the scalar containing this candidate's last byte.
++        let Some(hit) = group.index.plain_first(&view.text) else {
++            return;
++        };
++        let source = view.original(hit.start..hit.end);
++        if best.as_ref().is_some_and(|(prior, _)| prior.start < source.start) {
++            return;
++        }
++        let end = view.owner_end(hit.end);
++        let head = hit.start + view.text[hit.start..].chars().next().unwrap().len_utf8();
++        if end == hit.end && view.owner_end(head) == head {
++            consider_first(best, source, group.first_subscriber(hit.pattern).0);
++            return;
++        }
++        let window = &view.text[hit.start..end];
++        let _: ControlFlow<()> = group.index.occurrences(window, |pattern, span| {
++            let range = view.original(hit.start + span.start..hit.start + span.end);
++            consider_first(best, range, group.first_subscriber(pattern).0);
++            ControlFlow::Continue(())
++        });
+         return;
+     }
+     let max_len = group.index.max_pattern_len();
+diff --git a/matcher_rs/src/views/projection.rs b/matcher_rs/src/views/projection.rs
+--- a/matcher_rs/src/views/projection.rs
++++ b/matcher_rs/src/views/projection.rs
+@@ -348,6 +348,16 @@
+         }
+         let i = self.spans.partition_point(|s| s.view_end <= range.start);
+         self.spans[i].copied && range.end <= self.spans[i].view_end
++    }
++
++    // At a complete output scalar boundary, return the end of all
++    // output belonging to that same source scalar.
++    pub(crate) fn owner_end(&self, end: usize) -> usize {
++        let i = self.spans.partition_point(|span| span.view_end < end);
++        match self.spans.get(i) {
++            Some(span) if !span.copied => span.view_end,
++            _ => end,
++        }
+     }
+ 
+     pub(crate) fn original(&self, range: Range<usize>) -> Range<usize> {

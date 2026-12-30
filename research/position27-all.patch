@@ -1,0 +1,228 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index 6d86a067..364c37cc 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -1,7 +1,7 @@
+ //! Equal conditions in the same views share one proof. Each rule registers
+ //! at one required fact and interprets its own positive and negative uses.
+ use super::{CompiledRule, CompiledSegment, Subscriber};
+-use crate::{Transform, syntax::Parsed};
++use crate::{RuleId, Transform, syntax::Parsed};
+ use std::collections::BTreeMap;
+ 
+ #[derive(Default)]
+@@ -9,10 +9,22 @@ pub(crate) struct Facts {
+     terms: Vec<usize>,
+     heads: Vec<usize>,
+     next: Vec<usize>,
++    positions: Box<[PositionCheck]>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
+     pub(crate) pending: Box<[u64]>,
+ }
+ 
++// Position queries need an external ID and the conditions left after
++// nomination. Index by rule so facts without nominees and shared links
++// keep their original size. ID and witness queries use the original lists.
++#[derive(Clone, Copy)]
++pub(crate) enum PositionCheck {
++    Complete(RuleId),
++    Require(RuleId, u32),
++    Veto(RuleId, u32),
++    General,
++}
++
+ // Pack sixteen rules per word. In each four-bit field the low three
+ // bits are required facts, and the high bit represents any veto.
+ // Missing requirements start satisfied. Unused fields stay zero.
+@@ -159,13 +171,28 @@ impl Layout {
+                 next[id] = tail;
+             }
+         }
+-        Facts {
++        let mut facts = Facts {
+             terms: self.terms,
+             heads,
+             next,
++            positions: Box::default(),
+             masks: None,
+             pending: Box::default(),
+-        }
++        };
++        facts.positions = rules
++            .iter()
++            .enumerate()
++            .map(|(i, rule)| match &facts.conditions(rules, i)[1..] {
++                [] => PositionCheck::Complete(rule.id()),
++                &[other] => match u32::try_from(other) {
++                    Ok(fact) if rule.has_negative => PositionCheck::Veto(rule.id(), fact),
++                    Ok(fact) => PositionCheck::Require(rule.id(), fact),
++                    Err(_) => PositionCheck::General,
++                },
++                _ => PositionCheck::General,
++            })
++            .collect();
++        facts
+     }
+ }
+ 
+@@ -283,6 +310,14 @@ impl Facts {
+         }
+     }
+ 
++    pub(crate) fn position_check(&self, id: usize) -> PositionCheck {
++        // Literal-only matchers have no fact table.
++        self.positions
++            .get(id)
++            .copied()
++            .unwrap_or(PositionCheck::General)
++    }
++
+     pub(crate) fn nominates(&self, fact: usize) -> bool {
+         self.heads[fact] != usize::MAX
+     }
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 022a037d..845c7269 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -11,7 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
+-pub(crate) use facts::{SUFFICIENT, spelling_bit};
++pub(crate) use facts::{PositionCheck, SUFFICIENT, spelling_bit};
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ pub(crate) use input::FoldedLiterals;
+ use input::InputPlan;
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index 24805829..e99421cb 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -8,7 +8,7 @@ use std::{
+ use super::{Scratch, stream::Goal};
+ use crate::{
+     Match,
+-    compiler::{Compiled, Evidence, Group, Scope},
++    compiler::{Compiled, Evidence, Group, PositionCheck, Scope},
+     views::{Projected, Transform},
+ };
+ 
+@@ -903,24 +903,47 @@ impl Compiled {
+         let rules = self.general_rules();
+         for (fact, initial) in scratch.ranges.iter() {
+             'candidate: for id in self.facts.nominees(fact) {
+-                let rule = &rules[id];
+                 let mut anchor = initial.anchor;
+                 let mut end = initial.end;
+-                if rule.positive > 1 || rule.has_negative {
+-                    let (positive, veto) = self.facts.conditions(rules, id).split_at(rule.positive);
+-                    for &term in &positive[1..] {
+-                        let Some(proof) = scratch.ranges.get(term) else {
+-                            continue 'candidate;
+-                        };
+-                        anchor = anchor.min(proof.anchor);
+-                        end = end.max(proof.end);
++                let mut require = |term| {
++                    let proof = scratch.ranges.get(term)?;
++                    anchor = anchor.min(proof.anchor);
++                    end = end.max(proof.end);
++                    Some(())
++                };
++                let id = match self.facts.position_check(id) {
++                    PositionCheck::Complete(result) => result,
++                    PositionCheck::Require(result, term) => {
++                        if require(term as usize).is_none() {
++                            continue;
++                        }
++                        result
+                     }
+-                    if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
+-                        continue;
++                    PositionCheck::Veto(result, term) => {
++                        if scratch.ranges.get(term as usize).is_some() {
++                            continue;
++                        }
++                        result
+                     }
+-                }
++                    PositionCheck::General => {
++                        let rule = &rules[id];
++                        if rule.positive > 1 || rule.has_negative {
++                            let (positive, veto) =
++                                self.facts.conditions(rules, id).split_at(rule.positive);
++                            for &term in &positive[1..] {
++                                if require(term).is_none() {
++                                    continue 'candidate;
++                                }
++                            }
++                            if veto.iter().any(|&term| scratch.ranges.get(term).is_some()) {
++                                continue;
++                            }
++                        }
++                        rule.id()
++                    }
++                };
+                 emit(Match {
+-                    id: rule.id(),
++                    id,
+                     start: anchor.0,
+                     end: anchor.1.max(end),
+                 });
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 855b2d17..2fc1a5df 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -356,3 +356,54 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+     }
+ }
++
++#[test]
++fn shared_nominations_keep_independent_checks_and_external_ids() {
++    use crate::{Matcher, Transform as T};
++    let m = Matcher::builder()
++        .add_expression(u32::MAX, T::NONE, "a|aa")
++        .add_expression(42, T::NONE, "a|aa&b")
++        .add_expression(0, T::NONE, "b~a|aa")
++        .add_expression(23, T::NONE, "a|aa~x")
++        .add_expression(57, T::NONE, "a|aa&b~x")
++        .add_expression(91, T::NONE, "a{2}")
++        .build()
++        .unwrap();
++    // One fact nominates both an unconditional result and a vetoed one.
++    // The same fact can veto a third rule or complete a conjunction.
++    for (text, expected) in [
++        (
++            "baa",
++            &[
++                (23, 1, 2),
++                (42, 0, 2),
++                (57, 0, 2),
++                (91, 1, 3),
++                (u32::MAX, 1, 2),
++            ][..],
++        ),
++        ("x", &[]),
++        ("b", &[(0, 0, 1)]),
++        ("xaaba", &[(42, 1, 4), (u32::MAX, 1, 2)]),
++        ("a", &[(23, 0, 1), (u32::MAX, 0, 1)]),
++    ] {
++        let mut ranges: Vec<_> = m
++            .find_all(text)
++            .into_iter()
++            .map(|h| (h.id, h.start, h.end))
++            .collect();
++        ranges.sort_unstable();
++        assert_eq!(ranges, expected, "{text}");
++        let mut ids = m.match_ids(text);
++        ids.sort_unstable();
++        assert!(ids.iter().copied().eq(expected.iter().map(|h| h.0)));
++        assert_eq!(
++            m.find(text).map(|h| (h.start, h.end, h.id)),
++            expected.iter().map(|&(id, a, b)| (a, b, id)).min()
++        );
++        assert_eq!(m.is_match(text), !expected.is_empty());
++        let witness = m.find_any(text);
++        assert_eq!(witness.is_some(), !expected.is_empty());
++        assert!(witness.is_none_or(|id| ids.contains(&id)));
++    }
++}

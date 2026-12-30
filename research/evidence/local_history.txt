@@ -1,0 +1,11 @@
+seventeenth 5 5
+eighteenth 3 3
+nineteenth 5 5
+twentieth 10 9
+twentyfirst 3 2
+twentysecond 1 1
+twentythird 27 6
+twentyfourth 11 9
+twentyfifth 15 7
+twentysixth 14 7
+unique 54

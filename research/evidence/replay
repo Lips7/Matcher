@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Usage: bash replay CHECKOUT PREPARED_PANEL MEMCHR_SOURCE
+set -euo pipefail
+repo=$(realpath "$1")
+panel=$(realpath "$2")
+memchr=$(realpath "$3")
+cd "$(dirname "$0")"
+sha256sum --check SHA256SUMS
+base=$PWD
+scratch=$(mktemp -d "$base/.temp.XXXXXXXX")
+trap 'rm -rf "$scratch"' EXIT
+cd "$scratch"
+export TMPDIR=$scratch OUT_DIR="$scratch/out"
+mkdir "$OUT_DIR"
+cp "$base"/{driver.rs,stream27-all.patch} .
+nice -n 13 python3 -B "$base/instrument.py" "$repo"
+nice -n 13 rustc --edition 2024 "$repo/matcher_rs/build.rs" -o build-data
+(cd "$repo/matcher_rs"; nice -n 13 "$scratch/build-data" >/dev/null)
+nice -n 13 rustc --edition 2021 --crate-name memchr --crate-type rlib --cfg 'feature="std"' --cfg 'feature="alloc"' "$memchr/src/lib.rs" -o libmemchr.rlib
+nice -n 13 rustc --edition 2024 --extern memchr=libmemchr.rlib -C codegen-units=1 --crate-name matcher_probe27 probe/matcher_rs/src/lib.rs -o measure
+table="$repo/matcher_rs/process_map/NORMALIZE.txt"
+nice -n 13 ./measure "$table" "$panel/data/external" > counts.tsv
+nice -n 13 python3 -B "$base/summarize.py" counts.tsv "$base/oracle.tsv" > counts.txt
+nice -n 13 python3 -B "$base/coverage.py" counts.tsv "$panel" > coverage.txt
+nice -n 13 python3 -B "$base/stress.py" stress
+nice -n 13 ./measure "$table" stress > stress.tsv
+nice -n 13 python3 -B "$base/proof.py" "$table" > proof.txt
+for f in counts.tsv counts.txt coverage.txt stress.tsv proof.txt;do cmp "$f" "$base/$f";done

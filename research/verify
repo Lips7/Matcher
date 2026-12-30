@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PYTHONPATH=$PWD/../scripts/perf PYTHONDONTWRITEBYTECODE=1
+sha256sum --quiet -c CHECKSUMS
+for f in *27-all.patch;do git -C .. apply --check "research/$f";done
+for d in plain27-hold plain27-tail stream27-hold stream27-tail;do
+ python3 "$d/report.py" "$d" |cmp - "$d/report.txt"
+done
+python3 pool.py plain27 stream27

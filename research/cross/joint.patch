@@ -1,0 +1,56 @@
+diff --git a/matcher_rs/src/query/literals/first.rs b/matcher_rs/src/query/literals/first.rs
+--- a/matcher_rs/src/query/literals/first.rs
++++ b/matcher_rs/src/query/literals/first.rs
+@@ -5,7 +5,7 @@
+ use crate::{
+     Match,
+     compiler::{Compiled, Group, PlainIndex},
+-    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
++    search::{Hit, Index, NormalizeScan},
+     views::{Projected, Transform},
+ };
+ 
+@@ -180,7 +180,7 @@
+         let prefix = mapped
+             .as_ref()
+             .map_or(text, |(span, _)| &text[..span.start]);
+-        self.index.earliest_pattern(prefix).or_else(|| {
++        self.index.plain_first(prefix).or_else(|| {
+             let (span, mut mask) = mapped?;
+             // All terms in this scalar tie on both endpoints.
+             let mut winner = mask.trailing_zeros() as usize;
+@@ -201,8 +201,14 @@
+         if start == 0 && !self.pipeline.spaced() {
+             &text[..end]
+         } else if self.pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY {
+-            let limit = start.saturating_add(self.index.max_pattern_len().saturating_mul(4));
+-            &text[..text.floor_char_boundary(limit)]
++            let width = self.index.max_pattern_len();
++            // Each ASCII scalar contributes at least one byte. Edits before
++            // the incumbent start cannot reduce that contribution.
++            let end = start.saturating_add(width).min(text.len());
++            if text.as_bytes()[start..end].is_ascii() {
++                return &text[..end];
++            }
++            &text[..text.floor_char_boundary(start.saturating_add(width.saturating_mul(4)))]
+         } else {
+             text
+         }
+@@ -326,13 +332,12 @@
+                 );
+                 continue;
+             }
+-            // Prove the earliest match before checking the entire input
+-            // for normalization keys. A stream index reaching this point
+-            // already proved ASCII. Longer inputs already tried the prefix.
++            // An early hit can avoid checking the tail for normalization
++            // keys. A miss repeats at most one prefix of work.
++            // Stream groups reaching this point already proved ASCII.
+             if group.pipeline == Transform::NORMALIZE
+-                && (MIN_BLOCK_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
++                && (2 * PREFIX_BYTES..LONG_PREFIX_THRESHOLD).contains(&text.len())
+                 && group.stream_index().is_none()
+-                && !text.is_ascii()
+                 && settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
+             {
+                 continue;
