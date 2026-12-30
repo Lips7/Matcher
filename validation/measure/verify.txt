@@ -1,0 +1,3 @@
+Verified 10 comparisons and their A/A, both clocks, pooled and separate launches
+Verified 240 clock/launch contrasts, including placebos
+Joined 8 paired Callgrind records to the original full13 and views11 CPU/wall records

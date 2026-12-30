@@ -1,0 +1,32 @@
+
+vocab-de                         fix APIs      CPU     wall  low high
+batch                              9   36   +0.62%   +4.94%    0    0
+batch batch_find                   9    9   +0.61%   +4.52%    0    0
+batch batch_find_all               9    9   +0.09%   -0.89%    0    0
+batch batch_is_match               9    9   +0.47%   +4.91%    0    0
+batch batch_match_ids              9    9   +1.31%  +11.58%    0    0
+batch family long-r128             1    4   +1.40%   +5.21%    0    0
+batch family long-r24              1    4   +2.58%   +8.24%    0    0
+batch family long-r512             1    4   -0.47%   +1.55%    0    0
+batch family medium-r128           1    4   +0.73%   +6.02%    0    0
+batch family medium-r24            1    4   +0.82%  +10.58%    0    0
+batch family medium-r512           1    4   +3.28%   +5.69%    0    0
+batch family short-r128            1    4   -3.22%   +4.74%    0    0
+batch family short-r24             1    4   +1.08%   +5.55%    0    0
+batch family short-r512            1    4   -0.47%   -2.59%    0    0
+batch length de                    9   36   +0.62%   +4.94%    0    0
+single                             9   36   +0.04%   +2.52%    0    0
+single family long-r128            1    4   +3.76%   +2.34%    0    0
+single family long-r24             1    4   -0.98%   +0.51%    0    0
+single family long-r512            1    4   +2.04%  +17.59%    0    0
+single family medium-r128          1    4   -5.34%   +1.89%    0    0
+single family medium-r24           1    4   -1.46%   +2.82%    0    0
+single family medium-r512          1    4   +0.99%   -7.96%    0    0
+single family short-r128           1    4   +1.13%   +0.20%    0    0
+single family short-r24            1    4   +0.32%  +13.19%    0    0
+single family short-r512           1    4   +0.13%   -5.46%    0    0
+single find                        9    9   -2.19%   +3.49%    0    0
+single find_all_into               9    9   +0.22%   -1.88%    0    0
+single is_match                    9    9   +2.06%  +11.69%    0    0
+single length de                   9   36   +0.04%   +2.52%    0    0
+single match_ids_into              9    9   +0.10%   -2.62%    0    0

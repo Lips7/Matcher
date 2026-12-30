@@ -1,0 +1,28 @@
+up novel-hold-b +11.81% +25.44% external/sv-short-case512/batch_match_ids
+up novel-hold-b +10.34% +11.60% external/it-short-case128/batch_find
+up novel-hold-b +15.15% +20.78% external/pt-short-case24/batch_find_all
+up novel-hold-b +25.11% +61.79% external/pt-short-case24/batch_match_ids
+up novel-hold-b +10.68% +11.86% external/es-short-case128/batch_find
+up novel-hold-b +7.02% +34.94% external/nl-long-case128/batch_find_all
+up novel-hold-b +10.64% +39.11% external/fr-short-case512/batch_find_all
+up novel-hold-b +16.54% +14.15% external/it-short-case24/batch_match_ids
+up novel-hold-b +11.07% +11.30% external/es-short-case512/batch_match_ids
+up novel-hold-b +14.51% +14.52% external/sv-short-case128/batch_match_ids
+up novel-hold-b +16.52% +16.51% external/it-short-case512/batch_match_ids
+up novel-hold-b +6.91% +15.05% external/sv-short-case24/batch_find_all
+up novel-hold-b +13.14% +11.22% external/nl-short-case24/batch_find_all
+up novel-hold-b +10.74% +40.09% external/sv-short-case512/batch_find_all
+up novel-hold-b +12.59% +12.13% external/nl-short-case128/batch_match_ids
+
+novel-hold-b                     fix APIs      CPU     wall  low high
+batch                             63  252   +1.95%   +2.28%    2   15
+batch batch_find                  63   63   +0.66%   -0.03%    2    2
+batch batch_find_all              63   63   +3.25%   +6.28%    0    6
+batch batch_is_match              63   63   -0.31%   -0.92%    0    0
+batch batch_match_ids             63   63   +4.26%   +3.96%    0    7
+batch family case128              21   84   +2.03%   -0.26%    2    5
+batch family case24               21   84   +3.12%   +4.38%    0    5
+batch family case512              21   84   +0.71%   +2.78%    0    5
+batch length long                 21   84   +0.69%   +1.98%    0    1
+batch length medium               21   84   -1.36%   -3.20%    2    0
+batch length short                21   84   +6.68%   +8.38%    0   14

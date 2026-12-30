@@ -1,0 +1,6 @@
+alias	lib_fresh	profile_fresh	binary_sha256	independent_rebuild
+on-bitmap17	False	False	31eb1a604fc5ea4f7c5a074136f9e8d904457c507dacfd9ea29d1cbed25c05d9	-
+on-early17	False	False	b1eb95bb26870ab7a47fb23efe4ea1cbfce636996016750b2e59be184df29aca	-
+on-strip17	False	False	f015bf7b0165ef611889b1ada5ab95f024e27bb8629cf87fdce488707677968a	-
+on-switch17	False	False	a95840f57b44a344112ab35205e2cf5250334d5c54f6c5a2b293cc33c0e00372	-
+on-views11	False	False	0469aeb386ae56092c7906250a1860fb6d822cc2150ced52f31bd6d96f3be2ac	-

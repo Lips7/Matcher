@@ -1,0 +1,14 @@
+
+rules-batch                      fix APIs      CPU     wall  low high
+batch                             72  288   -0.24%   +0.03%    1    0
+batch batch_find                  72   72   -1.17%   -0.31%    1    0
+batch batch_find_all              72   72   -1.39%   -4.04%    0    0
+batch batch_is_match              72   72   -0.36%   -0.01%    0    0
+batch batch_match_ids             72   72   +2.00%   +4.69%    0    0
+batch family choices              18   72   -0.06%   +3.57%    1    0
+batch family exceptions           18   72   -0.84%   -2.50%    0    0
+batch family localized            18   72   -0.07%   -1.18%    0    0
+batch family topics               18   72   +0.02%   +0.35%    0    0
+batch length long                 24   96   -0.99%   -0.58%    1    0
+batch length medium               24   96   +0.11%   -0.11%    0    0
+batch length short                24   96   +0.16%   +0.79%    0    0

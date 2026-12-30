@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+cd "$base/seventeenth/contracts"
+case $1 in
+0) panels='novel-s held-git books-fr vocab-fr fresh-eval fresh-batch natural-cjk language-b';;
+1) panels='novel-hold-s held-gtk hold-eval hold-batch natural-cjk-batch unseen';;
+2) panels='novel-b held-vim books-de vocab-de confirm-eval confirm-batch rules-batch language-s unseen-batch';;
+3) panels='rules-eval held-pyo books-es natural-other';;
+4) panels='novel-hold-b held-jni vocab-es natural-other-batch';;
+esac
+export MS=3 PAIRS=2 BLOCKS=4
+for v in early17 bitmap17;do
+ until test -f "$base/seventeenth/$v-verified.done";do
+    if grep -qsE '^error|FAILED\.' "$base/seventeenth/$v-run.log" "$base/main/$v.log";then exit 1;fi
+    sleep 15
+ done
+ for panel in $panels;do
+    flock "$base/verified/cpu-$1.lock" ./measure "$1" "$v" "$panel"
+ done
+ touch "all-$v-$1.done"
+done

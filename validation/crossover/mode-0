@@ -1,0 +1,10 @@
+#!/bin/bash
+# Use four identical regular copies named mode-0, mode-1, mode-2, mode-3.
+set -euo pipefail
+: "${MATCHER_DIAG_BINARY:?set the absolute path of the diagnostic profile worker}"
+case "$MATCHER_DIAG_BINARY" in /*) ;; *) exit 64;; esac
+case "${0##*/}" in
+    mode-[0123]) export MATCHER_DIAG_MODE="${0##*-}";;
+    *) exit 64;;
+esac
+exec "$MATCHER_DIAG_BINARY" "$@"

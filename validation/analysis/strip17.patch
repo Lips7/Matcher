@@ -1,0 +1,85 @@
+diff --git a/matcher_rs/src/search/batch.rs b/matcher_rs/src/search/batch.rs
+index c65f0c2b..0960b5c1 100644
+--- a/matcher_rs/src/search/batch.rs
++++ b/matcher_rs/src/search/batch.rs
+@@ -38,7 +38,9 @@ pub(crate) struct BatchDfa<'a> {
+     skip_ascii: bool,
+ }
+ 
+-const PROOF_ENDS: usize = 24;
++// One slot per possible byte end of a short row, including all its
++// suffixes and aliases. Only four lanes need storage at the same time.
++const PROOF_ENDS: usize = super::MIN_EVIDENCE_BYTES;
+ 
+ // One complete document or an end-ordered prefix ending in a live
+ // state. Only rows needing the ordinary scanner have no such record.
+@@ -188,8 +190,9 @@ impl BatchDfa<'_> {
+         }
+     }
+ 
+-    // Keep accepting states in end order. A whole suffix chain takes one
+-    // slot. Only rows ineligible from the start return to the ordinary plan.
++    // Each lane owns consecutive rows. Deliver the previous nonempty
++    // record when its lane next accepts, or at tile end. Different rows
++    // can finish out of order. The caller writes to the original row slot.
+     pub(crate) fn evidence(
+         &self,
+         texts: &[&str],
+@@ -198,32 +201,43 @@ impl BatchDfa<'_> {
+     ) {
+         const TILE: usize = 64;
+         const _: () = assert!(MIN_BLOCK_BYTES <= u16::MAX as usize);
+-        let mut hits = [[(0, 0); PROOF_ENDS]; TILE];
++        let mut hits = [[(0, 0); PROOF_ENDS]; 4];
+         for (tile, rows) in texts.chunks(TILE).enumerate() {
+             let mut active = [""; TILE];
+-            let mut counts = [0usize; TILE];
+             for (i, &text) in rows.iter().enumerate() {
+                 if text.len() < MIN_BLOCK_BYTES && eligible(text) {
+                     active[i] = text;
+                 } else {
+-                    counts[i] = PROOF_ENDS + 1;
++                    deliver(tile * TILE + i, None);
+                 }
+             }
+-            self.scan::<true, FULL>(&active[..rows.len()], |_, i, _, state, end| {
+-                let j = counts[i];
+-                counts[i] += 1;
+-                hits[i][j] = (state, end as u16);
+-                j + 1 == PROOF_ENDS
+-            });
+-            for (i, &count) in counts[..rows.len()].iter().enumerate() {
+-                if count != 0 {
+-                    let row = hits[i].get(..count).map(|ends| RowEvidence {
++            let mut flush = |i: usize, ends: &[(State, u16)]| {
++                if !ends.is_empty() {
++                    let row = RowEvidence {
+                         dfa: self.dfa,
+                         text: rows[i],
+                         ends,
+-                    });
+-                    deliver(tile * TILE + i, row);
++                    };
++                    deliver(tile * TILE + i, Some(row));
++                }
++            };
++            let mut owners = [0; 4];
++            let mut counts = [0; 4];
++            self.scan::<true, FULL>(&active[..rows.len()], |lane, i, _, state, end| {
++                if owners[lane] != i {
++                    flush(owners[lane], &hits[lane][..counts[lane]]);
++                    owners[lane] = i;
++                    counts[lane] = 0;
+                 }
++                let j = counts[lane];
++                counts[lane] += 1;
++                hits[lane][j] = (state, end as u16);
++                // A longer input admitted by another caller still resumes
++                // from the last saved state in RowEvidence::visit.
++                j + 1 == PROOF_ENDS
++            });
++            for (lane, i) in owners.into_iter().enumerate() {
++                flush(i, &hits[lane][..counts[lane]]);
+             }
+         }
+     }

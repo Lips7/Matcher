@@ -1,0 +1,11 @@
+mode worker group n inputs cpu pair0 pair1 wall AA share% pp cpu_controls gaps
+single full13 labels 36 66 -14.74 -14.77 -14.50 -22.52 +0.48 +15.40 -2.27 short=+1.38(-16.12) medium=-2.80(-11.93) batch13=-5.61(-9.13) batchbudget13=-0.16(-14.58)
+single batch13 labels 36 66 -5.61 -5.20 -5.75 -4.43 -0.72 +15.40 -0.86 short=+2.98(-8.58) medium=+0.87(-6.47)
+single batchbudget13 labels 36 66 -0.16 +1.12 -1.20 +18.74 -0.72 +15.40 -0.02 short=+0.21(-0.37) medium=-1.88(+1.72)
+batch full13 labels 36 66 -12.66 -12.04 -13.18 -20.70 -1.64 +15.35 -1.94 short=+0.20(-12.86) medium=-2.93(-9.73)
+single impact13 prefix 60 274 -18.22 -18.03 -18.19 -19.49 -1.62 +5.57 -1.01 short=+0.82(-19.03) batch13=+0.63(-18.84) batchbudget13=-2.68(-15.54)
+single reuse13 prefix 60 274 -20.72 -18.59 -22.33 -31.19 -2.07 +5.57 -1.15 short=+2.15(-22.87) batch13=+0.63(-21.35) batchbudget13=-2.68(-18.04)
+single batch13 prefix 60 274 +0.63 +0.47 +1.03 +8.85 +0.23 +5.57 +0.03 short=-1.39(+2.02)
+single batchbudget13 prefix 60 274 -2.68 -0.09 -4.80 +4.06 +0.23 +5.57 -0.15 short=-4.34(+1.66)
+batch impact13 prefix 60 274 -16.67 -17.31 -15.85 -22.90 +1.00 +6.28 -1.05 short=+0.14(-16.81)
+batch reuse13 prefix 60 274 -16.98 -17.18 -16.52 -27.74 -0.52 +6.28 -1.07 short=+0.17(-17.14)

@@ -1,0 +1,14 @@
+up novel-b +10.63% +43.04% external/el-medium-case512/batch_find
+
+novel-b                          fix APIs      CPU     wall  low high
+batch                             36  144   -1.49%   -1.52%    0    1
+batch batch_find                  36   36   -1.21%   -0.09%    0    1
+batch batch_find_all              36   36   -0.47%   -0.48%    0    0
+batch batch_is_match              36   36   -3.27%   -2.15%    0    0
+batch batch_match_ids             36   36   -0.98%   -3.31%    0    0
+batch family case128              12   48   -1.71%   -2.14%    0    0
+batch family case24               12   48   -0.07%   -0.83%    0    0
+batch family case512              12   48   -2.67%   -1.57%    0    1
+batch length long                 12   48   -2.47%   -2.73%    0    0
+batch length medium               12   48   -0.19%   +0.02%    0    1
+batch length short                12   48   -1.79%   -1.81%    0    0

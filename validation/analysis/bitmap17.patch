@@ -1,0 +1,54 @@
+diff --git a/matcher_rs/src/query/batch.rs b/matcher_rs/src/query/batch.rs
+index fe647a9d..6f9efd91 100644
+--- a/matcher_rs/src/query/batch.rs
++++ b/matcher_rs/src/query/batch.rs
+@@ -113,6 +113,13 @@ impl Compiled {
+         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
+     ) {
+         let (group, batch) = plan;
++        // Only joined ID rows use the compiled rule blocks. Shared raw
++        // spellings keep the presence collector and its nominations.
++        let masks = self
++            .facts
++            .masks
++            .as_deref()
++            .filter(|_| !POS && group.limits.is_empty());
+         let eligible = |text: &str| {
+             text.len() < MIN_EVIDENCE_BYTES
+                 && !(group.requires_non_ascii && text.is_ascii())
+@@ -127,6 +134,8 @@ impl Compiled {
+             super::SCRATCH.with_borrow_mut(|scratch| {
+                 if POS {
+                     scratch.ranges.clear();
++                } else if let Some(masks) = masks {
++                    scratch.ids.begin_masks(masks.initial.len());
+                 } else {
+                     scratch.ids.clear();
+                 }
+@@ -159,7 +168,11 @@ impl Compiled {
+                             } else if target.threshold == 1
+                                 || scratch.count(target.fact, target.threshold)
+                             {
+-                                scratch.ids.notify(self, target.fact, false)?;
++                                if masks.is_some() {
++                                    scratch.ids.mask_fact(self, target.fact);
++                                } else {
++                                    scratch.ids.notify(self, target.fact, false)?;
++                                }
+                             }
+                             std::ops::ControlFlow::Continue(())
+                         })
+@@ -170,8 +183,11 @@ impl Compiled {
+                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
+                 } else {
+                     let rules = self.general_rules();
+-                    for j in scratch.ids.matching_indices(self) {
+-                        emit(slot, rules[j].id(), 0, 0);
++                    let emit_id = |j: usize| emit(slot, rules[j].id(), 0, 0);
++                    if let Some(masks) = masks {
++                        scratch.ids.masked_indices(&masks.initial).for_each(emit_id);
++                    } else {
++                        scratch.ids.matching_indices(self).for_each(emit_id);
+                     }
+                 }
+             });

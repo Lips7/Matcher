@@ -1,0 +1,9 @@
+cell	cpu_pct	wall_pct	Ir_pct	Dr_pct	Dw_pct	Bc_pct	Bcm_pct
+external/ar-long-head512/find_all_into	-11.642	-37.625	-7.658	-3.185	-7.643	+2.603	+1.320
+external/ar-long-tail512/find_all_into	-16.248	-38.513	-5.937	+15.282	-12.752	+5.334	-2.026
+external/he-long-head512/find_all_into	+5.687	+2.370	-7.510	-3.060	-9.323	+2.802	+2.964
+external/he-long-tail512/find_all_into	-23.246	-3.583	-5.432	+16.269	-14.160	+6.037	+0.003
+external/hi-long-head512/find_all_into	-24.066	-23.971	-27.739	-17.533	-6.132	-24.071	-20.610
+external/hi-long-tail512/find_all_into	-45.518	-73.246	-39.480	-24.717	-16.519	-31.630	-43.543
+external/hi-medium-head512/find_all_into	-0.261	+1.791	-0.328	+0.383	-0.144	+0.000	-3.586
+external/ru-long-tail512/find_all_into	-4.180	+7.209	-0.129	+0.249	-0.633	+0.002	+0.950

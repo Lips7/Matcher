@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+cd "$base/seventeenth/lanes"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1
+sha256sum --quiet -c preregistered
+(cd "$base/eleventh/books/fixed";sha256sum --quiet -c generated.sha256)
+(cd "$base/twelfth/vocabulary/prepared";sha256sum --quiet -c generated.sha256)
+for i in 0 1 2 3 4;do nice -n 5 bash go "$i" >"go-$i.log" 2>&1 & done
+wait
+for i in 0 1 2 3 4;do test -e "all-strip17-$i.done";done
+for n in audits comparisons clocks strata balanced proof;do python3 "$n.py" >"$n.txt";done
+for f in runs/*.tsv;do sha256sum --quiet -c "${f%.tsv}.digests";done
+sha256sum runs/*.tsv plans/*.txt results/labels >checksums.sha256
+touch all.done

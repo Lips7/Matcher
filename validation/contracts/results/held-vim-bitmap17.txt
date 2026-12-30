@@ -1,0 +1,24 @@
+
+held-vim                         fix APIs      CPU     wall  low high
+batch                              5   20   -1.15%   +1.37%    0    0
+batch batch_find                   5    5   +2.46%   +9.07%    0    0
+batch batch_find_all               5    5   -3.63%   -2.52%    0    0
+batch batch_is_match               5    5   -2.30%   +0.45%    0    0
+batch batch_match_ids              5    5   -1.03%   -1.12%    0    0
+batch family control64             1    4   +0.85%   +6.09%    0    0
+batch family mix128                1    4   -2.96%   +1.24%    0    0
+batch family mix16                 1    4   -1.43%   +2.33%    0    0
+batch family mix64                 1    4   -1.78%   +0.13%    0    0
+batch family raw64                 1    4   -0.40%   -2.74%    0    0
+batch length vim                   5   20   -1.15%   +1.37%    0    0
+single                             5   20   -0.74%   -3.24%    0    0
+single family control64            1    4   +4.12%   -3.41%    0    0
+single family mix128               1    4   -1.60%   -8.68%    0    0
+single family mix16                1    4   -2.08%   +0.26%    0    0
+single family mix64                1    4   -2.07%   -8.38%    0    0
+single family raw64                1    4   -1.94%   +4.67%    0    0
+single find                        5    5   +1.84%   +1.52%    0    0
+single find_all_into               5    5   -3.13%   -8.51%    0    0
+single is_match                    5    5   -2.43%   -9.17%    0    0
+single length vim                  5   20   -0.74%   -3.24%    0    0
+single match_ids_into              5    5   +0.83%   +3.90%    0    0

@@ -1,0 +1,75 @@
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..4f044fc2 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -19,6 +19,7 @@ const SHORT_LANES: usize = 4;
+ // provides one maximum pattern width per lane.
+ pub(crate) const MIN_EVIDENCE_BYTES: usize = LANES * MAX_OVERLAP_PATTERN;
+ const CAPACITY: usize = 2048 / LANES;
++const EARLY_COLUMNS: usize = 8;
+ const MIN_LANE_BYTES: usize = 64;
+ 
+ // Choose how soon to deliver evidence, without changing which ends are owned.
+@@ -255,8 +256,26 @@ impl Index {
+         &self,
+         text: &str,
+         early: bool,
+-        hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
++        mut hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+     ) -> ControlFlow<B> {
++        if early && let Some((dfa, start)) = self.dense_index() {
++            let Some(start) = start.offset(text) else {
++                return ControlFlow::Continue(());
++            };
++            let bytes = text.as_bytes();
++            if dfa.can_split(bytes.len() - start) {
++                // A proof may stop in lane zero. Limit the stack and the
++                // speculative work in later lanes until it does. If the
++                // log fills, resume serially at the next owned end.
++                return dfa.ordered_columns::<EARLY_COLUMNS, _>(bytes, start, &mut |state, end| {
++                    for id in dfa.outputs(state) {
++                        hit(id, end - dfa.pattern_len(id)..end)?;
++                    }
++                    ControlFlow::Continue(())
++                });
++            }
++            return dfa.occurrences(bytes, start, |_| true, hit);
++        }
+         if !early && let Some(blocks) = self.blocks(text, true) {
+             return blocks.visit(hit);
+         }
+@@ -558,11 +577,21 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
+     }
+ 
++    #[inline]
++    pub(super) fn ordered<B>(
++        &self,
++        bytes: &[u8],
++        start: usize,
++        visit: &mut dyn FnMut(State, usize) -> ControlFlow<B>,
++    ) -> ControlFlow<B> {
++        self.ordered_columns::<CAPACITY, _>(bytes, start, visit)
++    }
++
+     // Deliver the first lane immediately. Buffer only steps with a match
+     // in a later lane and drain them in end order. Dense output switches
+     // to serial scanning with bounded replay and no per-query allocation.
+     #[inline(never)]
+-    pub(super) fn ordered<B>(
++    fn ordered_columns<const LIMIT: usize, B>(
+         &self,
+         bytes: &[u8],
+         start: usize,
+@@ -573,9 +602,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         let bytes = &bytes[start..];
+         let overlap = self.max_pattern_len() - 1;
+         let (stride, width) = layout::<N>(bytes.len(), overlap);
+-        // Reuse the per-lane report budget. Sparse scans and first hits
+-        // leave the unused part of the buffer untouched.
+-        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); CAPACITY];
++        // Sparse scans and first hits leave the unused tail untouched.
++        let mut columns = [MaybeUninit::<([State; N], usize)>::uninit(); LIMIT];
+         let mut count = 0;
+         enum Stop<B> {
+             Done(B),
