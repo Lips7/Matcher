@@ -1,6 +1,7 @@
 """Check comparison units, result contracts, pairing and self Ir attribution."""
 
 import contextlib
+import hashlib
 import io
 import math
 import tempfile
@@ -156,6 +157,19 @@ class NativeReportTests(unittest.TestCase):
             cpu, wall, _, _ = native_report.cost_mix(samples, weights, replay=False)
             self.assertAlmostEqual(cpu, math.sqrt(0.5 * 20 / 32) - 1)
             self.assertAlmostEqual(wall, 0.5)
+
+    def test_swapped_files_must_start_with_selected_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, binary = (Path(tmp) / name for name in ("ab", "ba", "base"))
+            binary.write_bytes(b"")
+            digest = hashlib.sha256(b"").hexdigest()
+            self.write_reference(a)
+            self.write_reference(b, 12, 8)
+            self.tag_binaries(a, digest, "new")
+            self.tag_binaries(b, "new", digest)
+            native_report.swapped_runs(a, b, baseline=binary)
+            with self.assertRaisesRegex(ValueError, "requested baseline"):
+                native_report.swapped_runs(b, a, baseline=binary)
 
     def test_swapped_runs_require_distinct_inputs_and_matching_contracts(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -227,7 +227,7 @@ def report_costs(samples, baselines):
                   f"{share:.2%}", name, sep="\t")
 
 
-def swapped_runs(forward, reverse):
+def swapped_runs(forward, reverse, *, baseline=None):
     """Compare B/A and A/B runs in the original candidate's cost direction."""
     if forward.read_text() == reverse.read_text():
         raise ValueError("expected distinct forward and reverse runs")
@@ -238,6 +238,8 @@ def swapped_runs(forward, reverse):
     if len(first) != 1 or second != {(b, a) for a, b in first}:
         raise ValueError("expected one pair of binaries in opposite orders")
     a, b = next(iter(first))
+    if baseline is not None and a != hashlib.sha256(baseline.read_bytes()).hexdigest():
+        raise ValueError("forward side 0 does not identify the requested baseline")
     if a is None and b is None:
         warnings.warn("legacy TSV lacks binary digests, verify swapped order manually")
     elif not a or not b or a == b:
@@ -255,8 +257,9 @@ def swapped_runs(forward, reverse):
     return samples, weights
 
 
-def report_swapped(forward, reverse):
-    samples, weights = swapped_runs(forward, reverse)
+def report_swapped(forward, reverse, baseline):
+    samples, weights = swapped_runs(forward, reverse, baseline=baseline)
+    print(f"Candidate cost relative to {baseline or 'forward side 0'} (negative is faster)")
     groups = defaultdict(dict)
     print("cell", "CPU forward", "CPU reverse", "wall forward", "wall reverse", sep="\t")
     for cell, (a, b) in sorted(samples.items()):
@@ -296,6 +299,8 @@ def main():
     comparison.add_argument("--reverse", type=Path, metavar="BA_TSV",
                             help="report costs using a second run with binaries swapped "
                                  "(same modes, no A/A drift estimate)")
+    parser.add_argument("--baseline", type=Path, metavar="BINARY",
+                        help="verify the original baseline executable for --reverse")
     parser.add_argument("--references", type=Path, metavar="NEW_DIR",
                         help="write control.txt and samples.txt for fresh measurements "
                              "against the preferred baseline path per cell")
@@ -310,8 +315,10 @@ def main():
     if args.reverse:
         if args.references or args.weights_from or args.clocks:
             parser.error("--references, --weights-from and --clocks require --control")
-        report_swapped(args.samples, args.reverse)
+        report_swapped(args.samples, args.reverse, args.baseline)
         return
+    if args.baseline:
+        parser.error("--baseline requires --reverse")
     plan = {}
     aa, ab = ({}, {}) if args.clocks else (None, None)
     control = read(args.control, plan=plan, clocks=aa)

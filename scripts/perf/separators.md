@@ -29,12 +29,13 @@ cells=(evidence{,-holdout}/{zh-long,zh-sparse,en-long}-{links,one-triple,all-ran
 flags=(--pairs 4 --blocks 4 --ms 6 --cpu 0)
 python3 scripts/perf/native_pair.py "$base" "$new" ab.tsv "${cells[@]}" "${flags[@]}"
 python3 scripts/perf/native_pair.py "$new" "$base" ba.tsv "${cells[@]}" "${flags[@]}"
-python3 scripts/perf/native_report.py ab.tsv --reverse ba.tsv
+python3 scripts/perf/native_report.py ab.tsv --reverse ba.tsv --baseline "$base"
 ```
 
 Use the same CPU for both runs. The report checks schedules, units,
 proofs, selectors and swapped executable digests. For older files
-(including this round) verify binary order in the launch script.
+(including this round) omit `--baseline` and verify binary order in the
+launch script.
 Each clock uses the median log cost ratio within a worker pair,
 then the median across pairs. Subtract the reverse estimate and
 divide by two before converting to a relative cost. Weight each
