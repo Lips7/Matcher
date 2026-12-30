@@ -1,0 +1,6 @@
+    Blocking waiting for file lock on package cache
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/sixteenth/compose/matcher_rs)
+   Compiling matcher_node v1.0.0 (/workspace/scratch/ongoing/sixteenth/compose/matcher_node)
+   Compiling matcher_py v1.0.0 (/workspace/scratch/ongoing/sixteenth/compose/matcher_py)
+    Checking matcher_java v1.0.0 (/workspace/scratch/ongoing/sixteenth/compose/matcher_java)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 52s

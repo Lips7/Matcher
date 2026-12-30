@@ -1,0 +1,19 @@
+up cross-es +30.00% +58.94% external/xes-short-mainSingle128/is_match
+
+cross-es                         fix APIs      CPU     wall  low high
+batch                              8    8   +3.78%   -1.34%    0    0
+batch batch_is_match               8    8   +3.78%   -1.34%    0    0
+batch family mainCompound128       2    2   -2.01%  -15.75%    0    0
+batch family mainSingle128         2    2  +17.94%  +36.81%    0    0
+batch family rareCompound128       2    2   +2.88%   +3.76%    0    0
+batch family rareSingle128         2    2   -2.45%  -20.79%    0    0
+batch length medium                4    4   -3.98%   -4.87%    0    0
+batch length short                 4    4  +12.16%   +2.32%    0    0
+single                             8    8   +4.85%   +3.31%    0    1
+single family mainCompound128      2    2   -2.07%  -10.16%    0    0
+single family mainSingle128        2    2  +12.60%  +29.79%    0    1
+single family rareCompound128      2    2   +7.39%   -0.50%    0    0
+single family rareSingle128        2    2   +2.07%   -1.83%    0    0
+single is_match                    8    8   +4.85%   +3.31%    0    1
+single length medium               4    4   -0.60%   -0.97%    0    0
+single length short                4    4  +10.60%   +7.77%    0    1

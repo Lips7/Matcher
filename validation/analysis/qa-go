@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd /workspace/scratch/ongoing/sixteenth
+for job in lint native cross oracles;do
+ (
+  if test -f "qa/compose/$job.done";then exit 0;fi
+  if [[ "$job" == cross ]];then until test -f ../twelfth/qa/witness/cross.done;do sleep 20;done;fi
+  if [[ "$job" == oracles ]];then until test -f ../twelfth/qa/witness/oracles.done;do sleep 20;done;fi
+  taskset -c 0-4 nice -n 7 bash verify-release "$job" >"$job.log" 2>&1||{ tail -14 "$job.log";exit 1; }
+ )&
+done
+wait
+for job in native lint cross oracles;do test -e "qa/compose/$job.done";done
+echo 'All compose QA tasks verified'

@@ -1,0 +1,3 @@
+    Blocking waiting for file lock on package cache
+   Compiling matcher_rs v1.0.0 (/workspace/scratch/ongoing/sixteenth/compose/matcher_rs)
+    Finished `bench` profile [optimized] target(s) in 6m 18s

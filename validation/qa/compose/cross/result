@@ -1,0 +1,10 @@
+Preparing worktree (detached HEAD 7859a5c6)
+Updating files:  61% (205/334)Updating files:  62% (208/334)Updating files:  63% (211/334)Updating files:  64% (214/334)Updating files:  65% (218/334)Updating files:  66% (221/334)Updating files:  67% (224/334)Updating files:  68% (228/334)Updating files:  69% (231/334)Updating files:  70% (234/334)Updating files:  71% (238/334)Updating files:  72% (241/334)Updating files:  73% (244/334)Updating files:  74% (248/334)Updating files:  75% (251/334)Updating files:  76% (254/334)Updating files:  77% (258/334)Updating files:  78% (261/334)Updating files:  79% (264/334)Updating files:  80% (268/334)Updating files:  81% (271/334)Updating files:  82% (274/334)Updating files:  83% (278/334)Updating files:  84% (281/334)Updating files:  85% (284/334)Updating files:  86% (288/334)Updating files:  87% (291/334)Updating files:  88% (294/334)Updating files:  89% (298/334)Updating files:  90% (301/334)Updating files:  91% (304/334)Updating files:  92% (308/334)Updating files:  93% (311/334)Updating files:  94% (314/334)Updating files:  95% (318/334)Updating files:  96% (321/334)Updating files:  97% (324/334)Updating files:  98% (328/334)Updating files:  99% (331/334)Updating files: 100% (334/334)Updating files: 100% (334/334), done.
+HEAD is now at 7859a5c6 Scan stable labels through complete queries and filter edits by dictionary alphabet
+[2026-12-29T22:52:28Z] arm SHA=7859a5c66b6b98ce217f8ef84878ca69a26b8e0b
+passed=200 failed=0 ignored=0
+[2026-12-29T23:10:41Z] wasm-simd SHA=7859a5c66b6b98ce217f8ef84878ca69a26b8e0b RUSTFLAGS=-C target-feature=+simd128
+passed=307 failed=0 ignored=1
+[2026-12-29T23:14:40Z] wasm-scalar SHA=7859a5c66b6b98ce217f8ef84878ca69a26b8e0b RUSTFLAGS=-C target-feature=-simd128
+passed=307 failed=0 ignored=1
+Completed ARM plus WASM SIMD/scalar QA for 7859a5c66b6b98ce217f8ef84878ca69a26b8e0b; logs: /workspace/scratch/research/meter/logs/7859a5c6

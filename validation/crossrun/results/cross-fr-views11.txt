@@ -1,0 +1,18 @@
+
+cross-fr                         fix APIs      CPU     wall  low high
+batch                              8    8   -0.70%   -8.17%    0    0
+batch batch_is_match               8    8   -0.70%   -8.17%    0    0
+batch family mainCompound128       2    2   -0.96%  +15.01%    0    0
+batch family mainSingle128         2    2   -2.10%  -41.57%    0    0
+batch family rareCompound128       2    2   +2.73%   +0.01%    0    0
+batch family rareSingle128         2    2   -2.38%   +5.80%    0    0
+batch length medium                4    4   -3.04%  -14.32%    0    0
+batch length short                 4    4   +1.70%   -1.58%    0    0
+single                             8    8   -1.50%   +6.77%    0    0
+single family mainCompound128      2    2   -2.49%   +3.23%    0    0
+single family mainSingle128        2    2   -0.02%  -15.55%    0    0
+single family rareCompound128      2    2   -3.96%  +19.03%    0    0
+single family rareSingle128        2    2   +0.55%  +25.23%    0    0
+single is_match                    8    8   -1.50%   +6.77%    0    0
+single length medium               4    4   -2.37%   -3.29%    0    0
+single length short                4    4   -0.61%  +17.88%    0    0

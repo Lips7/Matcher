@@ -1,0 +1,20 @@
+checked16compose
+Tue Dec 29 23:07:17 UTC 2026
+rustc 1.101.0 (4fe83d837 2026-12-22)
+012d544d6c177343aa32313835d34814638beb44685d449df0935b07b8551242  /workspace/scratch/checked11folded-target/release/libmatcher_rs.rlib
+272b9bf5832c2af6fba424c56a7b67d0b56feba991a3707a061ed18adcda0188  /workspace/scratch/batchlab/profile-on-checked16compose.json
+21442bb6869e6e42b0ddf0cd0841c63ea43a0d49f9c326e4f2296a3dcfc7b912  adversarial.rs
+3a07b044d87fba936a87b8a89727f45e3059f09a1f29faf46c8c91ed32e9a581  run-checked16compose
+seed 0x645b792dd23bf91a family count 7 modes 8
+variants 1 cumulative sets 56 documents 6888 rules 1841 expected proofs 14240
+variants 2 cumulative sets 112 documents 13776 rules 3745 expected proofs 30602
+variants 3 cumulative sets 168 documents 20664 rules 5712 expected proofs 47792
+variants 4 cumulative sets 224 documents 27552 rules 7742 expected proofs 65753
+variants 5 cumulative sets 280 documents 34440 rules 9835 expected proofs 84495
+variants 6 cumulative sets 336 documents 41328 rules 11991 expected proofs 104036
+variants 7 cumulative sets 392 documents 48384 rules 14210 expected proofs 124847
+variants 8 cumulative sets 448 documents 55440 rules 16492 expected proofs 146530
+variants 9 cumulative sets 504 documents 62328 rules 18837 expected proofs 168340
+variants 10 cumulative sets 560 documents 69216 rules 21245 expected proofs 190688
+PASS 560 dictionaries 69216 document-fixture pairs 692160 interface checks
+Tue Dec 29 23:10:46 UTC 2026

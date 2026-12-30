@@ -1,0 +1,13 @@
+up hold-batch +12.91% +42.17% external/sv-medium-mixed-small/batch_find_all
+
+hold-batch                       fix APIs      CPU     wall  low high
+batch                             18   72   -0.06%   +1.69%    0    1
+batch batch_find                  18   18   +0.27%   +8.26%    0    0
+batch batch_find_all              18   18   +1.40%   -0.23%    0    1
+batch batch_is_match              18   18   -1.61%   -0.42%    0    0
+batch batch_match_ids             18   18   -0.27%   -0.56%    0    0
+batch family mixed                 9   36   +0.43%   +3.93%    0    0
+batch family mixed-small           9   36   -0.55%   -0.50%    0    1
+batch length long                  6   24   -1.36%   +1.80%    0    0
+batch length medium                6   24   +0.80%   +0.30%    0    1
+batch length short                 6   24   +0.40%   +2.99%    0    0

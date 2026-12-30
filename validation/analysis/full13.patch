@@ -1,0 +1,93 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..6ddda5f2 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -291,7 +291,7 @@ impl Compiled {
+     }
+ 
+     #[inline(never)]
+-    fn scan_normalized(
++    fn scan_normalized<const RETIRE: bool>(
+         &self,
+         index: &crate::search::Normalized,
+         group: &Group,
+@@ -303,6 +303,12 @@ impl Compiled {
+         let positions = matches!(goal, Goal::First | Goal::Positions);
+         let witness = matches!(goal, Goal::Witness);
+         index.scan(&group.index, text, |pattern, span| {
++            if RETIRE && scratch.patterns.contains(pattern) {
++                return ControlFlow::Continue(());
++            }
++            // As in the projected tail, every subscriber must prove its
++            // own spelling, boundary and threshold on this occurrence.
++            let mut complete = RETIRE;
+             for target in &*group.targets[pattern] {
+                 if target.scope == Scope::Raw {
+                     // With stable labels every participating scalar is
+@@ -312,19 +318,27 @@ impl Compiled {
+                         || (target.guard != UNCONDITIONAL
+                             && target.guard & boundary::class(text, &span) == 0)
+                     {
++                        complete = false;
+                         continue;
+                     }
+                 } else if target.guard != UNCONDITIONAL
+                     && target.guard & boundary::normalized_class(text, &span) == 0
+                 {
++                    complete = false;
+                     continue;
+                 }
+                 if positions {
+-                    scratch.record_position(target, &span);
++                    let crossed = scratch.record_position(target, &span);
++                    complete &= target.threshold == 1 || crossed;
+                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+                     scratch.ids.joined(self, target.fact, goal, witness)?;
++                } else {
++                    complete = false;
+                 }
+             }
++            if complete {
++                scratch.patterns.mark_growing(pattern);
++            }
+             ControlFlow::Continue(())
+         })
+     }
+@@ -352,8 +366,12 @@ impl Compiled {
+         scratch.positions.clear();
+         scratch.begin_terms(0);
+         let mut source_base = 0;
++        if RETIRE {
++            // Stable labels and the projected tail share pattern ordinals.
++            scratch.patterns.begin(0);
++        }
+         // Keep the interleaved byte DFA for complete blocks.
+-        if (REMAPPED || (!prefix && !RETIRE))
++        if !prefix
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+@@ -367,7 +385,12 @@ impl Compiled {
+                     return ControlFlow::Continue(true);
+                 }
+             }
+-            let Some(cut) = self.scan_normalized(index, group, text, scratch, goal)? else {
++            let cut = if RETIRE && !REMAPPED {
++                self.scan_normalized::<true>(index, group, text, scratch, goal)?
++            } else {
++                self.scan_normalized::<false>(index, group, text, scratch, goal)?
++            };
++            let Some(cut) = cut else {
+                 scratch.finish_positions();
+                 return ControlFlow::Continue(true);
+             };
+@@ -379,9 +402,6 @@ impl Compiled {
+             tail = &text[source_base..];
+             consumed = cut - source_base;
+         }
+-        if RETIRE {
+-            scratch.patterns.begin(0);
+-        }
+         loop {
+             let input = if prefix {
+                 &tail[..tail.floor_char_boundary(size)]

@@ -1,0 +1,15 @@
+up rules-eval +9.73% +65.62% external/en-short-choices/find
+
+rules-eval                       fix APIs      CPU     wall  low high
+single                            72  288   -0.34%   -1.00%    0    1
+single family choices             18   72   -0.49%   -2.17%    0    1
+single family exceptions          18   72   -0.65%   +0.42%    0    0
+single family localized           18   72   -0.65%   -2.41%    0    0
+single family topics              18   72   +0.42%   +0.21%    0    0
+single find                       72   72   -0.93%   -1.97%    0    1
+single find_all_into              72   72   -0.15%   -1.12%    0    0
+single is_match                   72   72   -0.70%   -1.48%    0    0
+single length long                24   96   -0.68%   -1.26%    0    0
+single length medium              24   96   -0.58%   -2.22%    0    0
+single length short               24   96   +0.22%   +0.51%    0    1
+single match_ids_into             72   72   +0.42%   +0.60%    0    0

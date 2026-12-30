@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;Q=$s/ongoing/fourth;X=$s/ongoing/sixteenth;U=$Q/package/validation;B=$s/batchlab
+. "$s/tool-env"
+export CARGO_BUILD_JOBS=1 PYTHONDONTWRITEBYTECODE=1
+v=compose
+q=$X/qa/$v
+mkdir -p "$q/cross"
+cd "$X/compose";ref=$(git rev-parse --short=8 HEAD);test "$(git rev-parse HEAD)" = "$(cat "$X/compose-rev")"
+git diff 59edcdab -- matcher_rs/build.rs matcher_rs/src matcher_rs/tests|cmp - "$X/solid16-all.patch"
+git diff --exit-code
+case $1 in
+native|lint)
+  sed "s@ef4d3fc5@59edcdab@g;s@ongoing/fourth@ongoing/sixteenth@g;s/blocks/$v/g;s@^cd /workspace/Matcher@cd $X/compose@" "$Q/qa/blocks/$1.sh" > "$q/$1.sh"
+  sed -i 's/compose-all.patch/solid16-all.patch/g' "$q/$1.sh"
+  bash "$q/$1.sh"  |tee "$q/$1.out";;
+cross)
+  cp "$Q"/qa/blocks/cross/{qa-cross.sh,run-wasi-test.mjs} "$q/cross/"
+  METER_TARGETS_SHA=7541140 METER_ARM_TEST_THREADS=1 bash "$q/cross/qa-cross.sh" "$ref" > "$q/cross/result" 2>&1 || { tail -20 "$q/cross/result";exit 1; }
+  cp "$s"/research/meter/logs/"$ref"/*.log "$q/cross/"
+  tail -n7 "$q/cross/result";;
+oracles)
+  export CARGO_TARGET_DIR="$s/checked11folded-target"
+  alias=checked16compose
+  log=$B/profile-on-$alias.json
+  cargo build --locked -p matcher_rs --lib --profile bench --message-format=json-render-diagnostics >"$log" 2>"$q/release-build.log"
+  sed "s/blocks/$alias/g" "$Q/qa/blocks/oracles.sh" > "$q/oracles.sh"
+  bash "$q/oracles.sh" > "$q/oracles.out" 2>&1;tail -n7 "$q/oracles.out"
+  for scope in random scalars; do
+    mkdir -p "$q/$scope";cp "$U/$scope"/*.rs "$q/$scope/"
+    sed "s/blocks/$alias/g" "$U/$scope/run-blocks" >"$q/$scope/run-$alias"
+    bash "$q/$scope/run-$alias" pinned >"$q/$scope.log" 2>&1;tail -2 "$q/$scope.log"
+  done;;
+esac
+touch "$q/$1.done"

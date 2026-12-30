@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;T=$O/sixteenth;P=$O/main;R=$O/seventeenth
+. "$s/tool-env"
+cd /workspace/Matcher
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=$PWD/scripts/perf
+base=$(cat "$O/twelfth/release-rev");tip=$(cat "$T/compose-rev")
+test "$(git rev-parse "$tip^")" = "$base"
+test "$(git -C "$T/compose" rev-parse HEAD)" = "$tip"
+test -z "$(git -C "$T/compose" status --porcelain)"
+git diff --check "$base" "$tip"
+git diff "$base" "$tip" -- matcher_rs |cmp - "$T/solid16-all.patch"
+git -C "$P/solid16" diff --exit-code "$tip" -- matcher_rs/src matcher_rs/build.rs matcher_rs/tests
+git -C "$P/source12" diff --exit-code "$base" -- matcher_rs/src matcher_rs/build.rs matcher_rs/tests
+q=$T/qa/compose
+for part in native cross lint oracles;do test -f "$q/$part.done";done
+grep -q '311 passed; 0 failed' "$q/msrv.log"
+grep -q 'Finished' "$q/final-clippy.log"
+grep -q 'Ran 41 tests' "$q/final-metrics.log"
+grep -q '^all 513 0 1' "$q/native.out"
+grep -q '^nodefault 503 0 1' "$q/native.out"
+grep -q '^extended 1 0 0' "$q/native.out"
+grep -q 'passed=200 failed=0' "$q/cross/result"
+test "$(grep -c 'passed=307 failed=0' "$q/cross/result")" = 2
+grep -q '692160 interface checks' "$q/random.log"
+grep -q '2007040 core checks' "$q/scalars.log"
+grep -q '18564 documents' "$q/oracles.out"
+test "$(git branch --show-current)" = perf/matcher
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$base"
+test "$(git ls-remote origin refs/heads/perf/matcher|cut -f1)" = "$base"
+if [[ ${1:-} == check ]];then echo 'Verified sources, QA, local and remote history';exit 0;fi
+test -s "$T/adopted.md"
+test -f "$T/repeats/all.done"
+(cd "$T/repeats";sha256sum --quiet -c preregistered workers.sha256 runs/*.sha256;python3 -B report.py|cmp - report.txt)
+for d in "$T/fusion" "$T/crossrun" "$O/thirteenth/translation" "$O/thirteenth/recheck";do
+ test -f "$d/all.done"
+ (cd "$d";sha256sum --quiet -c preregistered checksums.sha256)
+ grep -q 'TSV files validated' "$d/audits.txt"
+done
+test -f "$R/crossover/all.done"
+(cd "$R/crossover";sha256sum --quiet -c preregistered worker.sha256 runs/*.sha256;python3 -B analyze.py |cmp - analyze.txt)
+(cd "$R/measure";python3 -B cross.py |cmp - crossover.tsv)
+git merge --ff-only "$tip"
+git push origin perf/matcher
+git ls-remote origin refs/heads/perf/matcher |tee "$T/remote"
+test "$(cut -f1 "$T/remote")" = "$tip"
+echo 'Verified delivery'

@@ -1,0 +1,57 @@
+CPU/wall both-pair regressions beyond same-panel A/A p90
+natural-other external/he-long-tail128/find labels +45.06% +53.78%
+natural-other external/he-long-tail128/match_ids_into labels +43.81% +44.17%
+natural-other external/ru-long-tail512/is_match control +24.89% +88.70%
+natural-other-batch external/he-long-tail128/batch_find labels +23.50% +25.59%
+rules-eval external/en-short-choices/find outside +9.73% +65.62%
+confirm-batch external/fr-long-mixed-small/batch_find outside +16.46% +32.23%
+hold-batch external/sv-medium-mixed-small/batch_find_all outside +12.91% +42.17%
+mode scope group n weight fixed_cpu fixed_wall pp_cpu pp_wall lower higher
+batch all below 222 2.85% -1.01% -0.48% -0.029 -0.014 0 0
+batch all control 180 16.16% -1.86% -3.11% -0.301 -0.502 1 0
+batch all expected 174 19.93% -12.56% -13.71% -2.503 -2.732 61 1
+batch all labels 54 13.19% -9.35% -9.79% -1.233 -1.292 14 1
+batch all outside 972 61.06% -0.58% +0.95% -0.354 +0.580 2 2
+batch all prefix 120 6.74% -18.85% -21.36% -1.271 -1.440 47 0
+batch all rest 1374 80.07% -0.85% +0.08% -0.684 +0.064 3 2
+batch all whole 1548 100.00% -3.19% -2.67% -3.187 -2.668 64 3
+batch complete below 102 1.28% -1.29% -1.02% -0.017 -0.013 0 0
+batch complete control 90 12.33% -2.05% -2.98% -0.252 -0.367 0 0
+batch complete expected 96 16.78% -11.82% -12.67% -1.985 -2.127 38 0
+batch complete labels 36 11.91% -9.59% -10.04% -1.142 -1.196 11 0
+batch complete outside 486 47.23% -0.54% +1.31% -0.257 +0.618 1 1
+batch complete prefix 60 4.87% -17.30% -19.11% -0.843 -0.931 27 0
+batch complete rest 678 60.84% -0.86% +0.39% -0.526 +0.237 1 1
+batch complete whole 774 77.62% -3.23% -2.43% -2.510 -1.890 39 1
+batch early below 120 1.57% -0.78% -0.04% -0.012 -0.001 0 0
+batch early control 90 3.83% -1.28% -3.51% -0.049 -0.134 1 0
+batch early expected 78 3.15% -16.49% -19.22% -0.519 -0.605 23 1
+batch early labels 18 1.28% -7.10% -7.48% -0.091 -0.095 3 1
+batch early outside 486 13.83% -0.70% -0.28% -0.097 -0.038 1 1
+batch early prefix 60 1.87% -22.89% -27.23% -0.428 -0.509 20 0
+batch early rest 696 19.23% -0.82% -0.90% -0.158 -0.173 2 1
+batch early whole 774 22.38% -3.03% -3.48% -0.677 -0.778 25 2
+single all below 222 2.90% -0.19% +0.01% -0.005 +0.000 0 0
+single all control 180 16.20% -1.41% -1.26% -0.228 -0.204 0 1
+single all expected 174 19.29% -11.42% -13.31% -2.202 -2.567 55 2
+single all labels 54 13.19% -7.63% -7.91% -1.007 -1.044 12 2
+single all outside 972 61.61% -1.11% -0.64% -0.682 -0.397 0 1
+single all prefix 120 6.10% -19.60% -24.97% -1.195 -1.523 43 0
+single all rest 1374 80.71% -1.13% -0.74% -0.915 -0.601 0 2
+single all whole 1548 100.00% -3.12% -3.17% -3.117 -3.167 55 4
+single complete below 102 1.15% -0.27% +0.18% -0.003 +0.002 0 0
+single complete control 90 12.39% -1.65% -2.73% -0.205 -0.338 0 0
+single complete expected 96 16.18% -11.19% -12.54% -1.810 -2.028 32 1
+single complete labels 36 11.88% -8.08% -8.35% -0.960 -0.992 10 1
+single complete outside 486 47.44% -1.22% -1.08% -0.579 -0.511 0 0
+single complete prefix 60 4.30% -19.79% -24.11% -0.851 -1.036 22 0
+single complete rest 678 60.99% -1.29% -1.39% -0.787 -0.847 0 0
+single complete whole 774 77.16% -3.37% -3.73% -2.598 -2.876 32 1
+single early below 120 1.74% -0.13% -0.11% -0.002 -0.002 0 0
+single early control 90 3.80% -0.60% +3.52% -0.023 +0.134 0 1
+single early expected 78 3.11% -12.59% -17.31% -0.391 -0.538 23 1
+single early labels 18 1.31% -3.58% -3.94% -0.047 -0.052 2 1
+single early outside 486 14.18% -0.73% +0.81% -0.103 +0.115 0 1
+single early prefix 60 1.80% -19.12% -27.01% -0.345 -0.487 21 0
+single early rest 696 19.73% -0.65% +1.25% -0.128 +0.246 0 2
+single early whole 774 22.84% -2.27% -1.28% -0.519 -0.292 23 3

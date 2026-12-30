@@ -1,0 +1,16 @@
+dictionary	impact	loose	all	leads
+ja-medium-head128	93	145	175	4
+ja-medium-head2048	490	570	612	4
+ja-medium-head512	233	320	358	4
+ja-medium-tail128	147	251	269	4
+ja-medium-tail2048	548	618	648	4
+ja-medium-tail512	303	407	438	4
+ko-medium-head128	12	24	26	1
+ko-medium-head512	15	28	30	1
+ko-medium-tail128	9	21	29	1
+zh-medium-head128	90	101	116	4
+zh-medium-head2048	347	403	431	4
+zh-medium-head512	180	199	225	4
+zh-medium-tail128	69	150	164	4
+zh-medium-tail2048	374	430	465	4
+zh-medium-tail512	161	250	288	4

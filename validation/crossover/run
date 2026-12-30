@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing
+. "$s/tool-env"; . "$s/business-results/env"
+cd "$O/seventeenth/crossover"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+sha256sum --quiet -c preregistered
+export MATCHER_DIAG_BINARY=$s/batchlab/profile-on-switch17
+export MATCHER_BENCH_DATA=$s/rethink/mine/compounds
+until test -f ../switch17-verified.done;do
+ if grep -qsE '^error|FAILED' ../switch17-run.log "$O/main/switch17.log";then exit 1;fi
+ sleep 12
+done
+sha256sum "$MATCHER_DIAG_BINARY" >worker.sha256
+lane(){
+ local cpu=$1 name=$2;shift 2
+ local -a queries
+ mapfile -t queries <"plans/$name.txt"
+ for v in "$@";do
+  if test -s "runs/$name-$v.tsv";then sha256sum --quiet -c "runs/$name-$v.sha256";continue;fi
+  d=$(mktemp -d pending.XXXXXXXX)
+  flock "$O/verified/cpu-$cpu.lock" python3 -B "$PYTHONPATH/native_pair.py" ./mode-0 "./mode-$v" "$d/blocks.tsv" --cpu "$cpu" --pairs 2 --blocks 4 --ms 4 "${queries[@]}" >"$d/output"
+  sha256sum --quiet -c worker.sha256 preregistered
+  mv "$d/output" "runs/$name-$v.log"
+  mv "$d/blocks.tsv" "runs/$name-$v.tsv"
+  sha256sum "runs/$name-$v.tsv" >"runs/$name-$v.sha256"
+  rmdir "$d"
+ done
+ touch "$name.done"
+}
+(lane 1 ar 0 1 2;lane 1 ko 2 1 0) &
+(lane 2 he 1 2 0;lane 2 ja 0 2 1) &
+(lane 4 hi 2 0 1;lane 4 zh 1 0 2) &
+wait
+for k in ar he hi ja ko zh;do test -e "$k.done";done
+sha256sum --quiet -c worker.sha256 preregistered runs/*.sha256
+python3 -B analyze.py >analyze.txt
+touch all.done

@@ -1,0 +1,2 @@
+Long rows including dictionary reuses 396 unique docs 66
+Docs repeated across bands or sources 0

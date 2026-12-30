@@ -1,0 +1,6 @@
+matrix little False {'texts': 3165, 'reports': 50202, 'mid_cut': 9, 'mid_rewind': 6, 'crossing': 7387, 'fallback': 24}
+matrix little True {'texts': 3165, 'reports': 57741, 'mid_cut': 9, 'mid_rewind': 6, 'crossing': 7387, 'fallback': 24}
+matrix big False {'texts': 3165, 'reports': 50202, 'mid_cut': 9, 'mid_rewind': 6, 'crossing': 7387, 'fallback': 24}
+matrix big True {'texts': 3165, 'reports': 57741, 'mid_cut': 9, 'mid_rewind': 6, 'crossing': 7387, 'fallback': 24}
+matrix control, first fallback and reverse steps (16, 91)
+owners {'cases': 50421, 'replay': 27802, 'positive': 21452, 'exhausted': 116, 'negative': 1167}

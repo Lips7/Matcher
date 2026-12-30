@@ -1,0 +1,41 @@
+views11 rows.projected.retire 0x466b20 32 573 188defe8f79b 
+views11 rows.normalized.regular 0x46d820 32 628 243071f0019b 30a0fe4494ce
+views11 callback.normalized.regular 0x598690 16 1762 345d88325535 
+views11 scan.normalized.regular 0x5d76c0 0 1071 7c09e456e973 
+source12 rows.projected.retire 0x466e80 0 573 188defe8f79b 
+source12 rows.normalized.regular 0x46ddc0 0 628 243071f0019b 30a0fe4494ce
+source12 callback.normalized.regular 0x599c60 32 1415 5078f79727b0 
+source12 scan.normalized.regular 0x5da940 0 1071 7c09e456e973 
+full13 rows.projected.retire 0x466c60 32 573 188defe8f79b 
+full13 rows.normalized.retire 0x46d960 32 628 243071f0019b 30a0fe4494ce
+full13 rows.normalized.regular 0x46dbe0 32 628 243071f0019b 30a0fe4494ce
+full13 scan.normalized.regular 0x4a7490 16 1071 4eea0751d2d0 
+full13 scan.normalized.retire 0x4a78c0 0 1071 4eea0751d2d0 
+full13 callback.normalized.regular 0x599550 16 1415 eb87dc885cf0 
+full13 callback.normalized.retire 0x599ae0 32 1832 be3c1ea78a2f 
+solid16 rows.projected.retire 0x4670c0 0 573 188defe8f79b 
+solid16 rows.normalized.retire 0x46e000 0 628 243071f0019b 30a0fe4494ce
+solid16 rows.normalized.regular 0x46e280 0 628 243071f0019b 30a0fe4494ce
+solid16 scan.normalized.regular 0x4a7d70 48 1071 4eea0751d2d0 
+solid16 scan.normalized.retire 0x4a81a0 32 1071 4eea0751d2d0 
+solid16 callback.normalized.regular 0x59b3d0 16 1415 eb87dc885cf0 
+solid16 callback.normalized.retire 0x59b960 32 1832 be3c1ea78a2f 
+switch17 rows.projected.retire 0x467160 32 573 188defe8f79b 
+switch17 rows.normalized.retire 0x46e0a0 32 628 243071f0019b 30a0fe4494ce
+switch17 rows.normalized.regular 0x46e320 32 628 243071f0019b 30a0fe4494ce
+switch17 scan.normalized.regular 0x4a7e50 16 1071 4eea0751d2d0 
+switch17 scan.normalized.retire 0x4a8280 0 1071 4eea0751d2d0 
+switch17 callback.normalized.regular 0x59b4b0 48 1415 eb87dc885cf0 
+switch17 callback.normalized.retire 0x59ba40 0 1832 be3c1ea78a2f 
+segments12 rows.projected.retire 0x467320 32 692 e7871e8b284d 
+segments12 rows.normalized.regular 0x46db90 16 628 243071f0019b 30a0fe4494ce
+segments12 callback.normalized.regular 0x596ce0 32 1762 345d88325535 
+segments12 scan.normalized.regular 0x5d7c30 48 1071 7c09e456e973 
+extended12 rows.projected.retire 0x466c30 48 573 188defe8f79b 
+extended12 rows.normalized.regular 0x46d930 48 628 243071f0019b 30a0fe4494ce
+extended12 callback.normalized.regular 0x597a50 16 1762 345d88325535 
+extended12 scan.normalized.regular 0x5d6b80 0 1071 7c09e456e973 
+weave13 rows.projected.retire 0x486bf0 48 573 188defe8f79b 
+weave13 rows.normalized.regular 0x48d8f0 48 628 243071f0019b 30a0fe4494ce
+weave13 callback.normalized.regular 0x5b8760 32 1762 345d88325535 
+weave13 scan.normalized.regular 0x5f7790 16 1071 7c09e456e973 

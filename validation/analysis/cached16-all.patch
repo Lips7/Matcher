@@ -1,0 +1,626 @@
+diff --git a/matcher_rs/src/compiler/frontier.rs b/matcher_rs/src/compiler/frontier.rs
+index b7177bdd..203a0afa 100644
+--- a/matcher_rs/src/compiler/frontier.rs
++++ b/matcher_rs/src/compiler/frontier.rs
+@@ -23,7 +23,14 @@ pub(crate) enum Start {
+     Unique(Owner),
+ }
+ 
++#[derive(Clone, Copy, Default)]
++pub(crate) struct Probe {
++    pub pattern: u32,
++    pub state: u32,
++}
++
+ pub(crate) struct Starts {
++    pub probes: Option<Box<[Probe]>>,
+     pub actions: Box<[Start]>,
+     words: Box<[u8]>,
+ }
+@@ -73,12 +80,43 @@ impl Starts {
+         {
+             return None;
+         }
+-        Self::build(source, layout)
++        let index = match groups {
++            [group]
++                if group.pipeline == Transform::NORMALIZE
++                    && group.quads.is_none()
++                    && (matches!(input, InputPlan::Combined(_))
++                        || matches!(source.plan, super::EvaluationPlan::JointFold(_))) =>
++            {
++                group.index.dfa().map(|dfa| (group, dfa))
++            }
++            _ => None,
++        };
++        Self::build(source, layout, index)
+     }
+ 
+-    fn build(source: &RuleInput<'_>, layout: &Layout) -> Option<Box<Self>> {
++    fn build(
++        source: &RuleInput<'_>,
++        layout: &Layout,
++        index: Option<(&Group, &crate::search::Dfa)>,
++    ) -> Option<Box<Self>> {
+         // Intern secondary spellings by fact. Each scope keeps its exact bytes.
+         let facts = layout.terms.iter().copied().max()?.checked_add(1)?;
++        // Secondary checks refer only to single-spelling facts. Resolve
++        // them against the final posting order, including remapped aliases.
++        let mut probes = index.map(|_| vec![Probe::default(); facts]);
++        let mut spellings = Vec::new();
++        if let Some((group, dfa)) = index {
++            let rows = dfa.unique_rows();
++            spellings.resize(facts, Probe::default());
++            for (pattern, targets) in group.targets.iter().enumerate() {
++                for target in &**targets {
++                    spellings[target.fact] = Probe {
++                        pattern: pattern as u32,
++                        state: rows[pattern],
++                    };
++                }
++            }
++        }
+         let mut offsets = vec![None; facts];
+         let mut words = Vec::new();
+         let mut uses: Vec<_> = (0..facts).map(|_| Start::Negative).collect();
+@@ -122,6 +160,9 @@ impl Starts {
+                 } else {
+                     let other = if terms.len() == 1 { 0 } else { 1 - i };
+                     let fact = layout.terms[rule.term_start + other];
++                    if let Some(probes) = &mut probes {
++                        probes[layout.terms[rule.term_start + i]] = spellings[fact];
++                    }
+                     let next = u32::try_from(words.len()).ok()?;
+                     *offsets[fact].get_or_insert_with(|| {
+                         words.extend_from_slice(word.as_bytes());
+@@ -149,6 +190,7 @@ impl Starts {
+         }
+         Some(Box::new(Self {
+             actions: uses.into_boxed_slice(),
++            probes: probes.map(Vec::into_boxed_slice),
+             words: words.into_boxed_slice(),
+         }))
+     }
+diff --git a/matcher_rs/src/query/frontier.rs b/matcher_rs/src/query/frontier.rs
+index 2e457fec..0663b586 100644
+--- a/matcher_rs/src/query/frontier.rs
++++ b/matcher_rs/src/query/frontier.rs
+@@ -4,6 +4,7 @@ use super::Scratch;
+ use crate::{
+     Match,
+     compiler::{Check, Compiled, Group, Owner, Scope, Start, Starts},
++    search::OrderedEnds,
+     syntax::{UNCONDITIONAL, boundary},
+     views::{Projected, ProjectionBuffer, Transform},
+ };
+@@ -80,6 +81,164 @@ impl Group {
+     }
+ }
+ 
++impl Starts {
++    // Keep buffer setup and speculative checks shared by both kinds
++    // of folded scan. On failure, feed the untouched ordered ends to
++    // their original collector, including all aliases and suffixes.
++    #[inline(never)]
++    pub(super) fn first_from_ends(
++        &self,
++        group: &Group,
++        text: &str,
++        view: &Projected<'_>,
++        replay: &mut dyn FnMut(usize, std::ops::Range<usize>) -> ControlFlow<usize>,
++    ) -> Option<Option<Match>> {
++        group.index.with_ends(&view.text, |ends| {
++            if let ControlFlow::Break(found) = self.ordered_first(group, text, view, &ends) {
++                return found;
++            }
++            for (state, end) in ends.iter() {
++                for pattern in ends.dfa.outputs(state) {
++                    let span = end - ends.dfa.pattern_len(pattern)..end;
++                    let result = replay(pattern, span);
++                    debug_assert!(result.is_continue());
++                }
++            }
++            None
++        })
++    }
++
++    // Every primary spelling supplies a possible start. For a unique
++    // owner, resolve its one remaining condition against the complete
++    // ordered ends, without searching or normalizing the document again.
++    // A failed proof has not changed the ordinary evidence collector.
++    fn ordered_first(
++        &self,
++        group: &Group,
++        text: &str,
++        view: &Projected<'_>,
++        ends: &OrderedEnds<'_>,
++    ) -> ControlFlow<Option<Match>> {
++        let probes = self.probes.as_deref().unwrap();
++        let mut best: Option<Match> = None;
++        let mut limit = usize::MAX;
++        let mut budget = 4;
++        let width = ends.dfa.max_pattern_len();
++        let mut later = ends.iter();
++        while let Some((state, end)) = later.next() {
++            // End order bounds every following start. A tie in a scalar
++            // expansion still needs all the competing ends and rule IDs.
++            let at = end.saturating_sub(width);
++            let lower = view.original(at..end).start;
++            if best.is_some_and(|m| m.start < lower.min(limit)) {
++                return ControlFlow::Break(best);
++            }
++            if limit < lower {
++                return ControlFlow::Continue(());
++            }
++            for pattern in ends.dfa.outputs(state) {
++                let span = end - ends.dfa.pattern_len(pattern)..end;
++                let source = view.original(span.clone());
++                if best.is_some_and(|m| source.start > m.start) {
++                    continue;
++                }
++                for target in &*group.targets[pattern] {
++                    let action = &self.actions[target.fact];
++                    if matches!(action, Start::Negative) {
++                        continue;
++                    }
++                    let raw = target.scope == Scope::Raw;
++                    let (hay, range) = if raw {
++                        let word = group.raw_words.get(pattern).and_then(|w| w.as_deref());
++                        let exact = if let Some(word) = word {
++                            &text[source.clone()] == word
++                        } else if matches!(view.text, std::borrow::Cow::Owned(_)) {
++                            text[source.clone()] == view.text[span.clone()]
++                        } else {
++                            !group.ascii_folded
++                                || !text.as_bytes()[source.clone()]
++                                    .iter()
++                                    .any(u8::is_ascii_uppercase)
++                        };
++                        if !exact {
++                            continue;
++                        }
++                        (text, &source)
++                    } else {
++                        (&*view.text, &span)
++                    };
++                    if target.guard != UNCONDITIONAL
++                        && target.guard & boundary::class(hay, range) == 0
++                    {
++                        continue;
++                    }
++                    let Start::Unique(owner) = action else {
++                        limit = limit.min(source.start);
++                        continue;
++                    };
++                    if best.is_some_and(|m| {
++                        (source.start, source.end, owner.id) >= (m.start, m.end, m.id)
++                    }) {
++                        continue;
++                    }
++                    let mut finish = source.end;
++                    if !matches!(owner.check, Check::Complete) {
++                        if budget == 0 {
++                            limit = limit.min(source.start);
++                            continue;
++                        }
++                        budget -= 1;
++                        let probe = probes[target.fact];
++                        let id = probe.pattern as usize;
++                        // Repetition requires the next occurrence, including
++                        // overlaps inside one expansion. Vetoes and other
++                        // positives must also inspect the preceding ends.
++                        let mut search = if matches!(owner.check, Check::Repeat) {
++                            later.clone()
++                        } else {
++                            ends.iter()
++                        };
++                        let found = search.find_map(|(row, at)| {
++                            if probe.state != 0 {
++                                if row != probe.state {
++                                    return None;
++                                }
++                            } else if !ends.dfa.outputs(row).any(|other| other == id) {
++                                return None;
++                            }
++                            let span = view.original(at - ends.dfa.pattern_len(id)..at);
++                            (!raw || &text.as_bytes()[span.clone()] == self.word(owner))
++                                .then_some(span.end)
++                        });
++                        if matches!(owner.check, Check::Veto) {
++                            if found.is_some() {
++                                continue;
++                            }
++                        } else if let Some(end) = found {
++                            finish = finish.max(end);
++                        } else {
++                            continue;
++                        }
++                    }
++                    let hit = Match {
++                        id: owner.id,
++                        start: source.start,
++                        end: finish,
++                    };
++                    if best.is_none_or(|m| (hit.start, hit.end, hit.id) < (m.start, m.end, m.id)) {
++                        best = Some(hit);
++                    }
++                }
++            }
++        }
++        if limit == usize::MAX || best.is_some_and(|m| m.start < limit) {
++            ControlFlow::Break(best)
++        } else {
++            ControlFlow::Continue(())
++        }
++    }
++}
++
+ impl Compiled {
+     #[inline(never)]
+     pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index ef454339..23b104fd 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -428,7 +428,7 @@ impl Compiled {
+                 })?;
+                 return ControlFlow::Continue(true);
+             }
+-            let record = |pattern: usize, span: Range<usize>| {
++            let mut record = |pattern: usize, span: Range<usize>| {
+                 if RETIRE && scratch.patterns.contains(pattern) {
+                     return ControlFlow::Continue(());
+                 }
+@@ -493,7 +493,23 @@ impl Compiled {
+                 }
+                 ControlFlow::Continue(())
+             };
+-            let found = group.independent_evidence(&view.text, witness, record);
++            // Only a whole, end-ordered DFA view can settle negative
++            // conditions from its buffered states. Keep scalar cuts and
++            // long prefix proofs on the existing paths.
++            let found = if matches!(goal, Goal::First)
++                && text.len() < super::frontier::MIN_INPUT
++                && source_base == 0
++                && consumed == 0
++                && let Some(plan) = self.starts.as_deref()
++                && plan.probes.is_some()
++                && group.independent_starts(&view.text).is_none()
++                && let Some(first) = plan.first_from_ends(group, input, &view, &mut record)
++            {
++                scratch.first = first;
++                ControlFlow::Continue(())
++            } else {
++                group.independent_evidence(&view.text, witness, record)
++            };
+             let identity = view.has_identity_offsets();
+             view.recycle(&mut scratch.projection);
+             found?;
+@@ -772,7 +788,12 @@ impl Compiled {
+         // Joined and raw scans have no competing views. Keep the shared
+         // projection setup and its buffers in the multi-view path.
+         scratch.ranges.clear();
+-        let goal = if ALL { Goal::Positions } else { Goal::First };
++        let goal = if ALL {
++            Goal::Positions
++        } else {
++            scratch.first = None;
++            Goal::First
++        };
+         if matches!(
+             self.joined_proofs(text, scratch, goal),
+             ControlFlow::Continue(false)
+@@ -796,6 +817,10 @@ impl Compiled {
+                 self.visit_views::<ALL>(text, scratch, &mut emit);
+             }
+         }
++        if !ALL && let Some(hit) = scratch.first.take() {
++            emit(hit);
++            return;
++        }
+         self.emit_positions(scratch, emit);
+     }
+ 
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..b2b40306 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -242,6 +242,7 @@ impl Gaps {
+ 
+ #[derive(Default)]
+ pub(crate) struct Scratch {
++    pub(super) first: Option<crate::Match>,
+     pub(super) projection: ProjectionBuffer,
+     pub(super) ids: Ids,
+     pub(super) gaps: Gaps,
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2ce..fd551691 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -145,6 +145,27 @@ fn rare_bytes(words: &[&str], folded: bool) -> Option<(Vec<u8>, usize)> {
+     Some((keys, rewind))
+ }
+ 
++impl Dfa {
++    // Zero means that several accepting rows can report this spelling.
++    // Once a suffix is known to have several rows, all its shorter
++    // suffixes have already been visited twice too.
++    pub(crate) fn unique_rows(&self) -> Vec<State> {
++        let width = self.rows.len() - self.last_row as usize;
++        let mut rows = vec![NONE; self.patterns.len()];
++        for i in 0..self.heads.len() {
++            let state = self.last_row - (width * i) as State;
++            for pattern in self.outputs(state) {
++                match rows[pattern] {
++                    0 => break,
++                    NONE => rows[pattern] = state,
++                    _ => rows[pattern] = 0,
++                }
++            }
++        }
++        rows
++    }
++}
++
+ impl<const GENERAL: bool> Table<GENERAL> {
+     pub(super) fn build(words: &[&str], folded: bool) -> Option<Self> {
+         Self::with_budget(words, folded, FLAT_BYTES)
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb55..ab9408c2 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -57,7 +57,7 @@ impl LaneHits {
+         true
+     }
+ 
+-    fn iter(&self) -> impl Iterator<Item = (State, u32)> + '_ {
++    fn iter(&self) -> impl Iterator<Item = (State, u32)> + Clone + '_ {
+         self.states
+             .iter()
+             .zip(self.counts)
+@@ -70,6 +70,21 @@ impl LaneHits {
+     }
+ }
+ 
++// A complete, end-ordered row. No spelling or suffix has been retired.
++pub(crate) struct OrderedEnds<'a> {
++    pub(crate) dfa: &'a Dfa,
++    hits: &'a LaneHits,
++    offset: usize,
++}
++
++impl OrderedEnds<'_> {
++    pub(crate) fn iter(&self) -> impl Iterator<Item = (State, usize)> + Clone + '_ {
++        self.hits
++            .iter()
++            .map(|(state, end)| (state, self.offset + end as usize))
++    }
++}
++
+ pub(crate) struct PlainBlocks<'a> {
+     dfa: &'a Dfa,
+     bytes: &'a [u8],
+@@ -263,6 +278,22 @@ impl Index {
+         self.occurrences(text, hit)
+     }
+ 
++    // Only review a whole block already selected by evidence().
++    pub(crate) fn with_ends<T>(
++        &self,
++        text: &str,
++        run: impl FnOnce(OrderedEnds<'_>) -> T,
++    ) -> Option<T> {
++        if text.len() > BLOCK {
++            return None;
++        }
++        let block = self.blocks(text, true)?;
++        if block.bytes.len() < MIN_LANE_BYTES {
++            return None;
++        }
++        block.with_ends(run)
++    }
++
+     pub(crate) fn plain_blocks<'a>(&'a self, text: &'a str) -> Option<PlainBlocks<'a>> {
+         if text.len() < MIN_BLOCK_BYTES {
+             return None;
+@@ -334,6 +365,21 @@ impl Index {
+ }
+ 
+ impl PlainBlocks<'_> {
++    // Leave the lane buffer off the stack until the block is selected.
++    // Overflow publishes no evidence.
++    #[inline(never)]
++    fn with_ends<T>(&self, run: impl FnOnce(OrderedEnds<'_>) -> T) -> Option<T> {
++        let mut hits = LaneHits::empty();
++        if !self.scan_block(0, self.bytes.len(), &mut hits) {
++            return None;
++        }
++        Some(run(OrderedEnds {
++            dfa: self.dfa,
++            hits: &hits,
++            offset: self.offset,
++        }))
++    }
++
+     pub(crate) fn visit<B>(
+         &self,
+         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
+diff --git a/matcher_rs/src/search/mod.rs b/matcher_rs/src/search/mod.rs
+index 0ea3dd06..1dfdc835 100644
+--- a/matcher_rs/src/search/mod.rs
++++ b/matcher_rs/src/search/mod.rs
+@@ -27,7 +27,9 @@ pub(crate) use dense::Dfa;
+ use double_array::{Bytewise, Charwise};
+ pub(crate) use filter::Filter;
+ pub(crate) use first::Hit;
+-pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES};
++pub(crate) use lanes::{
++    IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, OrderedEnds,
++};
+ pub(crate) use literal::NormalizeScan;
+ use literal::failure_links;
+ pub(crate) use prefix::{Patterns, PrefixIndex};
+diff --git a/matcher_rs/tests/unit/query/frontier.rs b/matcher_rs/tests/unit/query/frontier.rs
+index 0e383b2d..23743cfa 100644
+--- a/matcher_rs/tests/unit/query/frontier.rs
++++ b/matcher_rs/tests/unit/query/frontier.rs
+@@ -257,3 +257,101 @@ fn only_non_erasing_normalization_can_supply_secondary_proofs() {
+     let text = format!("café{}cat", ".".repeat(1500));
+     assert_eq!(c.find(&text).unwrap().id, 1);
+ }
++
++fn verify_ordered(c: &Compiled, text: &str) -> Option<std::ops::ControlFlow<Option<Match>>> {
++    let plan = c.starts.as_deref().unwrap();
++    assert!(plan.probes.is_some());
++    let group = c.joint_fold().or_else(|| c.combined_index()).unwrap();
++    assert!(group.ascii_folded);
++    let mut scratch = Scratch::new();
++    let view = super::Projected::folded(text, &mut scratch.projection);
++    let result = group.index.with_ends(&view.text, |ends| {
++        plan.ordered_first(group, text, &view, &ends)
++    });
++    let mut output = Vec::new();
++    c.append_find_all(text, &mut output);
++    let expected = output.into_iter().min_by_key(|m| (m.start, m.end, m.id));
++    assert_eq!(c.find(text), expected);
++    if let Some(std::ops::ControlFlow::Break(hit)) = result {
++        assert_eq!(hit, expected);
++    }
++    result
++}
++
++#[test]
++fn complete_ends_keep_raw_aliases_suffixes_and_expansion_ties() {
++    use std::ops::ControlFlow::Break;
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let c = compile(&[
++        (raw, r"\bCat\b~END"),
++        (norm, r"\bcat\b~stop"),
++        (raw, "aaa{2,}"),
++        (norm, "f{2,}"),
++        (raw, "tail&second"),
++        (norm, "x~other"),
++        (norm, "veto&ok"),
++        (raw, "red|long~never"),
++        (norm, "aaaa~last"),
++        (raw, "cat~other"),
++        (norm, "pretend~forbid"),
++        (norm, "ffix|i"),
++    ]);
++    for n in [0, 59, 127, 385, 981] {
++        for (head, tail, id) in [
++            ("Cat ", "end", 0),
++            ("Cat ", "END", 1),
++            ("CAt ", "stop", 12),
++            ("aaaa", "", 2),
++            ("ﬃ", "", 3),
++            ("ﬃx", "", 3),
++            ("tail", "second", 4),
++            ("SECOND", "tail", 11),
++            ("other x", "", 12),
++            ("Cat ", "pretEND", 1),
++            ("cat", "other stop", 12),
++        ] {
++            let text = format!("{head}{}{tail}", ".".repeat(n));
++            let result = verify_ordered(&c, &text);
++            if text.len() < 128 {
++                assert!(result.is_none());
++            } else {
++                assert!(matches!(result, Some(Break(_))));
++            }
++            assert_eq!(c.find(&text).map_or(12, |m| m.id), id);
++        }
++    }
++}
++
++#[test]
++fn exhausted_owner_budget_replays_the_complete_row() {
++    let raw = Transform::NONE;
++    let norm = Transform::NORMALIZE;
++    let c = compile(&[
++        (raw, "one&apple"),
++        (norm, "two&berry"),
++        (raw, "three&citrus"),
++        (norm, "four&date"),
++        (raw, "five&elder"),
++        (norm, "x{2,}"),
++        (raw, r"\bcat\b"),
++        (norm, r"\bdog\b"),
++    ]);
++    for n in [0, 64, 128, 384, 980] {
++        let text = format!("one two three four five{}elder", ".".repeat(n));
++        let result = verify_ordered(&c, &text);
++        if text.len() < 128 {
++            assert!(result.is_none());
++        } else {
++            assert!(result.unwrap().is_continue());
++        }
++        assert_eq!(c.find(&text).unwrap().id, 4);
++        assert!(
++            verify_ordered(&c, &format!("cat{}", ".".repeat(128)))
++                .unwrap()
++                .is_break()
++        );
++        assert!(verify_ordered(&c, "cat").is_none());
++        assert!(verify_ordered(&c, "...").is_none());
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/dense.rs b/matcher_rs/tests/unit/search/dense.rs
+index ff15f35f..5751e416 100644
+--- a/matcher_rs/tests/unit/search/dense.rs
++++ b/matcher_rs/tests/unit/search/dense.rs
+@@ -401,3 +401,24 @@ fn frequent_candidates_keep_order_and_crossing_matches() {
+         }
+     }
+ }
++
++#[test]
++fn unique_rows_include_inherited_and_aliased_outputs() {
++    for words in [
++        ["a", "aa", "aaa", "aaaa", "aa", "a", "b"],
++        ["q", "aa", "aaa", "abcd", "bc", "bc", "b"],
++        ["a", "na", "ban", "na", "banana", "anna", "an"],
++    ] {
++        let dfa = Dfa::build(&words, false).unwrap();
++        let rows = dfa.unique_rows();
++        for (id, &unique) in rows.iter().enumerate() {
++            let width = dfa.rows.len() - dfa.last_row as usize;
++            let actual: Vec<_> = (dfa.first_match..=dfa.last_row)
++                .step_by(width)
++                .filter(|&row| dfa.outputs(row).any(|p| p == id))
++                .collect();
++            assert!(!actual.is_empty());
++            assert_eq!(unique, if actual.len() == 1 { actual[0] } else { 0 });
++        }
++    }
++}
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8b..9a1915bf 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,24 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn complete_end_review_only_visits_existing_full_blocks() {
++    let filtered = Index::build(&["a", "aa", "aaa"], false).unwrap();
++    assert_eq!(filtered.with_ends(&"a".repeat(512), |_| 1), None);
++    let index = Index::build(&["a", "aa", "aaa", "b", "c", "d"], false).unwrap();
++    assert_eq!(index.with_ends(&"a".repeat(127), |_| 1), None);
++    for len in [128, 384, 1023] {
++        let text = "a".repeat(len);
++        assert_eq!(
++            index.with_ends(&text, |ends| ends.iter().count()),
++            Some(len)
++        );
++    }
++    let large = "a".repeat(LANES * super::CAPACITY + 1);
++    assert_eq!(
++        index.with_ends(&large, |_| panic!("incomplete ends")),
++        None::<()>
++    );
++    assert_eq!(index.with_ends(&"a".repeat(BLOCK + 1), |_| 1), None);
++}

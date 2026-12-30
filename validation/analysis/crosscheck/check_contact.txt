@@ -1,0 +1,7 @@
+dictionaries 7
+clear 26562
+edited 40838
+fallthrough 14276
+normalized_occurrences 14125
+raw_occurrences 8590
+wrong_guard_if_raw 6515

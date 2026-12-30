@@ -1,0 +1,20 @@
+up cross-de +45.96% +88.91% external/xde-short-mainSingle128/is_match
+up cross-de +50.03% +100.79% external/xde-short-mainSingle128/batch_is_match
+
+cross-de                         fix APIs      CPU     wall  low high
+batch                              8    8   +2.12%   +7.98%    0    1
+batch batch_is_match               8    8   +2.12%   +7.98%    0    1
+batch family mainCompound128       2    2   -4.83%   +1.69%    0    0
+batch family mainSingle128         2    2  +20.37%  +30.38%    0    1
+batch family rareCompound128       2    2   -2.48%  +21.07%    0    0
+batch family rareSingle128         2    2   -2.67%  -15.30%    0    0
+batch length medium                4    4   +4.43%  +14.52%    0    0
+batch length short                 4    4   -0.14%   +1.82%    0    1
+single                             8    8   +3.77%   +7.63%    1    1
+single family mainCompound128      2    2   -2.72%   -2.53%    0    0
+single family mainSingle128        2    2  +17.14%  +48.97%    0    1
+single family rareCompound128      2    2   -0.52%  -10.33%    1    0
+single family rareSingle128        2    2   +2.29%   +3.08%    0    0
+single is_match                    8    8   +3.77%   +7.63%    1    1
+single length medium               4    4   +7.55%  +27.55%    0    0
+single length short                4    4   +0.13%   -9.17%    1    1

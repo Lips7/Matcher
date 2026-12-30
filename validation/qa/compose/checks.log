@@ -1,0 +1,9 @@
+2f0671ca45bad868823c65d3fee8b56d69ee10a8653d231aa2b3c6861f36636e  /workspace/scratch/ongoing/sixteenth/solid16-all.patch
+cargo 1.101.0 (6b5fa4792 2026-12-16)
+rustc 1.101.0 (4fe83d837 2026-12-22)
+binary: rustc
+commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25
+commit-date: 2026-12-22
+host: x86_64-unknown-linux-gnu
+release: 1.101.0
+LLVM version: 23.1.8
