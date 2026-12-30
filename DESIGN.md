@@ -656,7 +656,17 @@ including the veto lane. A later exact occurrence can still supply them.
 Reordering the dictionary after normalization must move each spelling's
 mask with its subscribers. For stable keys, a scalar label table can prove
 the same conditions directly on the source. A relevant edit falls back
-to ordinary joined evidence. This plan leaves witnesses and ranges alone.
+to ordinary joined evidence. Cache complete deliveries for the first 64
+pattern ordinals in a separate word. A folded hit that fails a raw check
+does not set its bit. Larger ordinals always update the masks.
+
+A witness can use the same proof when every rule has a veto. A separate
+exact index can still win after one scan, especially when common words
+yield many folded hits. For stable folded byte dictionaries with such an
+index, keep the exact scan unless a full ASCII block is available. That
+block can amortize the joined scan and needs no Unicode normalization
+probe. The block size is a scheduling heuristic. Ranges still need their
+own evidence.
 
 In a mixed expression query, a separate literal group can emit IDs as
 soon as a distinct spelling appears if each rule has one posting and no
@@ -715,7 +725,7 @@ set at the first hit of a new document.
 Batches with at least eight nonempty short documents can also interleave
 a self-contained expression DFA. When offsets and boundaries match the
 source, complete ID queries with a local or scope-aware rule mask
-can update four words per document as each pattern arrives. A lane may
+can update four rule masks per document as each pattern arrives. A lane may
 refill before the tile finishes, so the proof belongs to the row. A later
 spelling can still validate a raw suffix after a folded-only hit. Visit
 all suffixes until every rule has been vetoed or a veto-free local

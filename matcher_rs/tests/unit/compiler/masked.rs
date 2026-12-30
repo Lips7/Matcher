@@ -268,6 +268,7 @@ fn tagged_ids_check_raw_positives_and_vetoes_after_remap() {
     assert!(group.local_masks().is_none());
     assert!(group.ascii_folded && !group.raw_words.is_empty());
     for (text, expected) in [
+        ("card PIN stop DENY", &[][..]),
         ("CARD PIN", &[8][..]),
         ("CARD card pin PIN STOP", &[3, 8]),
         ("card PIN stop", &[8]),
@@ -280,6 +281,11 @@ fn tagged_ids_check_raw_positives_and_vetoes_after_remap() {
             let mut ids = m.match_ids(&text);
             ids.sort_unstable();
             assert_eq!(ids, expected, "{text:?}");
+            let witness = m.find_any(&text);
+            assert_eq!(witness.is_some(), !expected.is_empty());
+            if let Some(id) = witness {
+                assert!(expected.contains(&id));
+            }
         }
     }
     assert_eq!(group.tagged_ids("card ＰＩＮ"), None);
@@ -299,6 +305,10 @@ fn tagged_ids_retry_on_relevant_scalar_changes() {
     assert_eq!(group.tagged_ids("Σ猫"), None);
     assert_eq!(m.match_ids("Σ猫"), [8]);
     assert!(m.match_ids("Σ猫 雪").is_empty());
+    assert_eq!(m.find_any("σ猫 雨"), Some(8));
+    assert_eq!(m.find_any("σ猫 雪"), Some(3));
+    assert_eq!(m.find_any("Σ猫"), Some(8));
+    assert_eq!(m.find_any("Σ猫 雪"), None);
 }
 
 #[test]
@@ -340,5 +350,32 @@ fn tagged_ids_allow_alternatives_in_a_shared_index() {
                 .filter(|i| (want & (1 << (i - 1))) != 0)
                 .collect::<Vec<_>>()
         );
+    }
+}
+
+#[test]
+fn tagged_ids_do_not_alias_spellings_outside_the_delivery_word() {
+    let mut builder = Matcher::builder();
+    for n in 0..40 {
+        let transform = if n % 2 == 0 {
+            Transform::NONE
+        } else {
+            Transform::NORMALIZE
+        };
+        let prefix = if n == 0 { "a00|b00|" } else { "" };
+        builder = builder.add_expression(n, transform, format!("{prefix}x{n:02}~z{n:02}"));
+    }
+    let m = builder.build().unwrap();
+    let group = m
+        .compiled
+        .combined_index()
+        .or_else(|| m.compiled.joint_fold())
+        .unwrap();
+    assert!(group.ascii_folded && group.literal_count() > 64);
+    // x00 and z24 are 64 ordinals apart. Neither may retire the other.
+    for text in ["x00 x24 Z24 z24", "z24 x24 X00 x00", "x24 z24 x00 x00"] {
+        assert_eq!(group.tagged_ids(text), Some(1));
+        assert_eq!(m.match_ids(text), [0]);
+        assert_eq!(m.find_any(text), Some(0));
     }
 }

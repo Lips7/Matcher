@@ -135,3 +135,81 @@ rejected variants. A stress input with width-changing edits in nearly
 every paragraph made retries cost 7–15% on two ID fixtures. Retain this
 as a fallback check. Prioritize workloads where the single-query scope
 masks helped but the batch evaluator still delivers individual facts.
+
+## Two additional archived controls
+
+Apply the same frozen panel assignments and cost weighting as above to
+`5d90696c:validation/automata/runs` and `5a5f5d43:validation/matrix/runs`.
+These results describe the archived binaries. Both experiments have
+counterexamples inside the Chinese and English panels.
+
+- columns12 lowered CPU by 3.45% single and 1.25% batch. Removing the
+  case templates gives −0.11% and +0.60%. English long exceptions
+  `find_all` alone rose 15.71%.
+- nominee24 cached the result and remaining condition at the nominating
+  fact. Position calls fell 3.04% single and 3.80% batch but ID calls
+  rose 1.34% and 1.31%. Chinese short head2048 `match_ids_into` rose
+  17.93%. The broader `validation/analysis/nominee-strata.txt` in the
+  same snapshot also shows a penalty for shared conditions. A future
+  position-only trial should preserve the ID subscriber layout.
+
+## Sharing proof across result contracts
+
+Use `ebbe78d1` as the starting point and `ab89d34a` to isolate the
+interleaved ID change. Build each checkout with the same locked bench
+profile and retain its `profile` executable. The cumulative comparison
+uses the following Bash expansion, with paths to those binaries and
+an unused TSV path.
+
+```bash
+python3 scripts/perf/native_pair.py "$base" "$candidate" "$out" \
+  --pairs 5 --blocks 4 --ms 8 --cpu 1 \
+  evidence{,-holdout}/{bank-short,bank-medium,en-medium,en-long,zh-short,zh-medium}-links/{is_match,batch_is_match,match_ids_into,batch_match_ids,find_all_into}
+```
+
+The word lists and rotations are fixed in `matcher_rs/benches/suite/evidence.rs`.
+Every rule in this panel has a veto. A separate exact dictionary alone
+already proves a witness in 314 of 387 English paragraphs, but in none
+of the 16 long documents. Unconditionally sharing the complete mask
+raised paragraph witness CPU by 23.5% despite saving 28–80% elsewhere.
+Remembering complete spellings cut that penalty to 7.4%. Testing all
+four lanes for outstanding raw subscriptions instead raised batch costs
+by 3–4% on both banking and prose paragraphs.
+
+For a transfer check set `MATCHER_BENCH_DATA` to a copy of the corpus
+directory. Replace `en-long.txt` with the first and second halves of the
+whitespace-separated words in `ab89d34a:DESIGN.md`, one space-joined
+line per partition, assigning the middle word to holdout for odd counts.
+Replace newlines in `data/corpus/kubernetes-zh-cn.txt` with spaces,
+split after each 。 and trim and discard empty pieces. Use the first
+and last 256 pieces as the two `zh-short.txt` files, one per line.
+The English halves each contain a normalization edit. After using this
+check to refine the plan, treat it as a regression fixture.
+
+### Independent document check
+
+After freezing the candidate, use the Universal Dependencies r2.17 test
+splits from `https://raw.githubusercontent.com/UniversalDependencies/UD_<treebank>/r2.17/<prefix>-ud-test.conllu`.
+Use every `# text = ` line in file order. Write one Chinese sentence per
+line in `zh-short.txt`. Split English sentences on whitespace and join
+each 1,536 consecutive words with spaces, including a final partial
+group, one line per group in `en-long.txt`. Keep the bank files unchanged.
+
+| Partition | English treebank and prefix | Chinese treebank and prefix |
+|---|---|---|
+| dev | English-LinES / en_lines | Chinese-GSD / zh_gsd |
+| holdout | English-ParTUT / en_partut | Chinese-PUD / zh_pud |
+
+Run the same comparison with 4 pairs, 4 blocks, 7 ms and CPU 3. Exclude
+banking and positions. These are CPU cost changes from `ebbe78d1` with
+`native_report.cost_mix(replay=False)` within each row. The documents
+are independent of tuning. The dictionaries are the same, including
+the simplified Chinese command vocabulary on traditional Chinese text.
+A sparse result does not establish throughput on dense dictionaries.
+
+| Documents | Single witness | Single IDs | Batch witness | Batch IDs |
+|---|---:|---:|---:|---:|
+| Chinese sentences | −68.5% | −1.9% | −68.7% | +0.5% |
+| Chinese paragraphs | −58.8% | −0.9% | −58.3% | −1.4% |
+| English paragraphs | +1.8% | −10.3% | −2.9% | −50.5% |
+| English long | −11.6% | −19.1% | −8.1% | −18.2% |

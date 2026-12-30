@@ -224,14 +224,28 @@ impl Compiled {
             if group.requires_non_ascii && text.is_ascii() {
                 return ControlFlow::Continue(true);
             }
-            // A separate raw index can already settle an early witness.
-            // Preserve that option when a combined dictionary was built
-            // only for the contracts that need all the evidence.
-            if matches!(goal, Goal::Witness)
-                && group.raw_words.is_empty()
-                && self.combined_index().is_some()
-            {
-                return ControlFlow::Continue(false);
+            if matches!(goal, Goal::Witness) {
+                // A separate raw index can settle a witness in one pass.
+                // Preserve it for short stable byte scans, where checking
+                // every folded spelling can cost more than a second pass.
+                let separate = group.raw_words.is_empty() && self.combined_index().is_some();
+                // On full blocks a joined scan can retire every rule
+                // on vetoes. Avoid a speculative normalization walk if
+                // the raw index could settle the query on its own.
+                if !group.early_witness
+                    && (!separate
+                        || !group.ascii_folded
+                        || (text.len() >= crate::search::MIN_BLOCK_BYTES && text.is_ascii()))
+                    && let Some(proved) = group.tagged_ids(text)
+                {
+                    return match super::evaluate::mask_rules(group, proved).next() {
+                        Some(id) => ControlFlow::Break(id),
+                        None => ControlFlow::Continue(true),
+                    };
+                }
+                if separate {
+                    return ControlFlow::Continue(false);
+                }
             }
             // Keep the separate raw witness plan on larger remapped inputs.
             // A failed source attempt can repeat at most one bounded probe.

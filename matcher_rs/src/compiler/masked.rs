@@ -39,7 +39,7 @@ impl super::Group {
         if !crate::views::only_ascii_case_changes(text) {
             return None;
         }
-        let mut proof = Proof(masks.initial);
+        let mut proof = Proof::new(masks);
         let _ = self.independent_evidence(text, false, |pattern, span| {
             proof.folded(self, plan, text, pattern, span)
         });
@@ -63,13 +63,16 @@ pub(crate) enum AlignedMasks<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Proof([u64; 4]);
+pub(crate) struct Proof {
+    bits: [u64; 4],
+    delivered: u64,
+}
 
 impl AlignedMasks<'_> {
     pub(crate) fn begin(&self) -> Proof {
-        Proof(match self {
-            Self::Local(masks) => masks.initial,
-            Self::Folded(_, plan) => plan.masks.initial,
+        Proof::new(match self {
+            Self::Local(masks) => masks,
+            Self::Folded(_, plan) => &plan.masks,
         })
     }
 
@@ -96,6 +99,13 @@ impl AlignedMasks<'_> {
 }
 
 impl Proof {
+    fn new(masks: &RuleMasks) -> Self {
+        Self {
+            bits: masks.initial,
+            delivered: 0,
+        }
+    }
+
     // Both scanners call this once per reported spelling. Keep the
     // four accumulating words in the caller across consecutive hits.
     #[inline(always)]
@@ -107,6 +117,12 @@ impl Proof {
         pattern: usize,
         span: std::ops::Range<usize>,
     ) -> ControlFlow<()> {
+        // Cache only complete deliveries. A folded-only match must
+        // still admit a later exact occurrence of the same spelling.
+        let bit = if pattern < 64 { 1u64 << pattern } else { 0 };
+        if self.delivered & bit != 0 {
+            return ControlFlow::Continue(());
+        }
         let hit = plan.masks.patterns[pattern];
         // A later occurrence may still prove a raw condition.
         // Scope applies equally to positive and veto subscribers.
@@ -120,12 +136,15 @@ impl Proof {
                 allow = !plan.raw;
             }
         }
+        if allow == u64::MAX {
+            self.delivered |= bit;
+        }
         self.merge(hit, allow)
     }
 
     #[inline]
     fn merge(&mut self, hit: [u64; 4], allow: u64) -> ControlFlow<()> {
-        let bits = &mut self.0;
+        let bits = &mut self.bits;
         for i in 0..4 {
             bits[i] |= hit[i] & allow;
         }
@@ -137,7 +156,7 @@ impl Proof {
     }
 
     pub(crate) fn proved(self) -> u64 {
-        let [a, b, c, veto] = self.0;
+        let [a, b, c, veto] = self.bits;
         a & b & c & !veto
     }
 }
