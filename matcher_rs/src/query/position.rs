@@ -520,11 +520,14 @@ impl Compiled {
                 }
                 if positions {
                     let crossed = scratch.record_position(target, &span);
-                    complete &= target.threshold == 1 || crossed;
+                    complete = complete
+                        && (target.threshold == 1
+                            || crossed
+                            || scratch.position_settled(target.fact));
                 } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
                     scratch.ids.joined(self, target.fact, goal, witness)?;
-                } else {
-                    complete = false;
+                } else if complete {
+                    complete = scratch.count_settled(target);
                 }
             }
             if complete {
@@ -694,9 +697,8 @@ impl Compiled {
                             complete = false;
                             continue;
                         }
-                        // For a counted condition, retire this spelling only
-                        // on the hit that records its required end. A different
-                        // alternative can still improve the first interval.
+                        // Only a new crossing updates the frontier. A previous
+                        // crossing still permits this spelling to retire.
                         if positions {
                             let crossed = scratch.record_position(
                                 target,
@@ -705,13 +707,16 @@ impl Compiled {
                             if let Some(watch) = &mut watch {
                                 watch.observe(target.fact, source.start, crossed);
                             }
-                            complete &= target.threshold == 1 || crossed;
+                            complete = complete
+                                && (target.threshold == 1
+                                    || crossed
+                                    || scratch.position_settled(target.fact));
                         } else if target.threshold == 1
                             || scratch.count(target.fact, target.threshold)
                         {
                             scratch.ids.joined(self, target.fact, goal, witness)?;
-                        } else {
-                            complete = false;
+                        } else if complete {
+                            complete = scratch.count_settled(target);
                         }
                     }
                     if complete {
@@ -1353,6 +1358,20 @@ impl Scratch {
                 ControlFlow::Continue(())
             })
         }
+    }
+
+    // Subscribers can cross different thresholds on separate hits.
+    // A prior crossing still settles this spelling. Other alternatives
+    // remain active and can improve the first source interval.
+    fn count_settled(&self, target: &Evidence) -> bool {
+        self.segments[target.fact].reached(self.view_epoch, target.threshold)
+    }
+
+    fn position_settled(&self, fact: usize) -> bool {
+        self.positions
+            .get(fact)
+            .and_then(SegmentPosition::required_end)
+            .is_some()
     }
 
     pub(super) fn record_position(&mut self, segment: &Evidence, source: &Range<usize>) -> bool {

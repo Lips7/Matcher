@@ -103,3 +103,75 @@ not execute that callback. These gains apply to these counted
 dictionaries. On 28 single-ID controls crossing 65 and 128 rules
 in both orders (14 distinct cells), the two cost-weighted changes
 were +1.3% and −0.1% respectively.
+
+## Raw witness counterexamples
+
+Relative to 59ce8f24, test three changes to the witness branch of
+`joined_proofs` separately. Keep the existing early-witness check.
+Measure both evidence partitions with single `is_match` on
+`{bank-short,bank-medium,zh-short,zh-medium,en-medium}-{alternatives,links,one-count,mixed,mostly}`.
+Use three pairs of four 5 ms blocks. For the two raw-first trials
+use four pairs and just the two banking groups for the first trial.
+
+* Always trying the tagged proof first increased weighted CPU 7.5%.
+  It already ran for the remapped banking dictionary.
+* Let an independent raw index compete even with remapped spellings
+  past the first witness window. Banking paragraphs with alternatives
+  improved 11–17% in the two orders. Conjunctions with vetoes cost
+  36–38% more and one double condition cost 50–57% more.
+* Require the local raw masks to have a single positive condition
+  for every rule as well. This preserved the gain on the alternatives
+  workload. The ordinary conjunctions barely changed. Yet the raw
+  rules alone can prove 51 of 52 development paragraphs here. A
+  query plan cannot assume that distribution.
+
+For two sparse transfer checks use five pairs of four 7 ms blocks
+and the last variant on `bank-medium-alternatives`. Supply a separate
+benchmark data root. In both partitions replace bank.txt first with
+the English prose split on whitespace into lines of ten words, then
+with banking lines excluding the case-sensitive substrings card,
+payment and account. Retain the normal five-line grouping. CPU time
+increased 95.6% on prose and 66.3% on the filtered banking requests.
+Keep the combined proof. A useful future design would reuse the first
+pass on a miss instead of speculating on raw success.
+
+## Thresholds reached at different occurrences
+
+A complete scan can retire a spelling after all its subscribers have
+enough evidence. The previous check asked whether every threshold was
+crossed on this occurrence. For a term with bounds 2 through 4, the
+lower bound crosses on occurrence 2 and the veto crosses on occurrence
+5. Requiring both events on the same occurrence kept delivering every
+subsequent hit. Count and interval state already record completion.
+
+A new hit must still update the earliest interval and report its
+crossing to the frontier before retiring the spelling. A longer
+alternative with an earlier start can finish later. It has its own
+spelling ID. The test `settled_counts_leave_longer_alternatives_live`
+also checks a late veto reversing the first result.
+
+For an isolated ID trial against 59ce8f24, change only the complete
+ID check inside the projected scan. Use both partitions, four pairs
+of four 5 ms blocks and the two range sizes on the five medium and
+long groups. Cost-weighted long single and batch CPU fell 30.0% and
+32.0%. Medium changes were within 1%. The four development single-ID
+Callgrind checks give these instructions per document.
+
+| Input | 19377597 | 59ce8f24 | Prior crossings accepted |
+|---|---:|---:|---:|
+| en-long-range-33 | 357763 | 378548 | 226871 |
+| en-long-range-129 | 360179 | 385368 | 233710 |
+| zh-long-range-33 | 266403 | 333611 | 301237 |
+| zh-long-range-129 | 315532 | 336268 | 303930 |
+
+The final trial also checks the scalar prefix and position counters.
+Compare with 19377597 using the same evidence harness for each binary,
+both partitions and three pairs of four 5 ms blocks. Run
+`{range-33,range-129}/{match_ids_into,batch_match_ids,find_all_into}`
+on the seven document groups above. All 84 signatures matched in both
+orders. Across both dictionary sizes CPU / wall time changed by
+−19.2% / −19.1% for single IDs, −18.7% / −19.0% for batch IDs and
+−32.8% / −33.1% for all positions. Chinese long documents with 33
+rules still cost 14–20% more wall time for single IDs. This dictionary
+requires 66 counters. Check the cost of indexing counters independently
+of the 64-bit pending word before expanding the plan.

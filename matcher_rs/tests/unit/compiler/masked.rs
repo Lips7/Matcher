@@ -1168,7 +1168,22 @@ fn shared_terms_can_join_without_dense_counts() {
             let expected = if (2..=4).contains(&n) { &[1][..] } else { &[] };
             assert_eq!(m.match_ids(&text), expected);
             assert_eq!(m.is_match(&text), !expected.is_empty());
+            // Force a full block. More occurrences must still cross the
+            // veto threshold, without moving the first complete interval.
+            let long = format!("{text}{}", " ".repeat(8192));
+            assert_eq!(m.match_ids(&long), expected);
+            assert_eq!(m.find_all(&long), m.find_all(&text));
+            assert_eq!(m.find(&long), m.find(&text));
         }
+        let repeated = format!("x {}", "p001 ".repeat(1600));
+        let last = format!("{repeated}p000 p000");
+        assert_eq!(m.match_ids(&last), [0]);
+        let hit = m.find(&last).unwrap();
+        assert_eq!((hit.id, hit.start, hit.end), (0, 0, last.len()));
+        assert_eq!(m.find_all(&last), [hit]);
+        let veto = format!("{last} q000");
+        assert!(m.match_ids(&veto).is_empty());
+        assert!(m.find_all(&veto).is_empty());
     }
 }
 
@@ -1209,5 +1224,35 @@ fn dense_counts_keep_raw_subscribers_after_folded_saturation() {
         single.sort_unstable();
         assert_eq!(row, want);
         assert_eq!(&single, want);
+    }
+}
+
+#[test]
+fn settled_counts_leave_longer_alternatives_live() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "x|abxxxz{2,}~stop")
+        .add_expression(2, Transform::NORMALIZE, "x{3,}")
+        .build()
+        .unwrap();
+    assert!(!m.compiled.facts.pending.is_empty());
+    let first = crate::Match {
+        id: 1,
+        start: 0,
+        end: 6,
+    };
+    let second = crate::Match {
+        id: 2,
+        start: 2,
+        end: 5,
+    };
+    for n in [900, 8192] {
+        let text = format!("abxxxz{}", ".".repeat(n));
+        assert_eq!(m.find(&text), Some(first));
+        let mut all = m.find_all(&text);
+        all.sort_by_key(|hit| hit.id);
+        assert_eq!(all, [first, second]);
+        let veto = format!("{text}stop");
+        assert_eq!(m.find(&veto), Some(second));
+        assert_eq!(m.find_all(&veto), [second]);
     }
 }
