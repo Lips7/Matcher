@@ -79,3 +79,27 @@ the joined plan. Simulated instructions rose from 4,142 to 5,091.
 Short banking queries and Chinese paragraphs took fewer instructions.
 Check whether preserving an independent raw proof can help without
 penalizing conjunctions that seldom settle on the raw view.
+
+## Holdout against 19377597
+
+Use 59ce8f24 with the command above. Pin both orders to the same
+otherwise idle CPU. In each order the median of the reported cell
+wall/CPU p90 ratios was 1.00. Discard an earlier trial whose reverse
+order had a median of 2.67. Invert each wall throughput ratio to get
+wall time per document before weighting. The entries are percent
+changes for CPU / wall time. Negative means cheaper.
+
+| Document size | Single IDs | Batch IDs | All positions | Boolean |
+|---|---:|---:|---:|---:|
+| Short | −36.7 / −37.0 | −48.7 / −48.9 | −61.4 / −61.6 | −33.3 / −33.4 |
+| Medium | −54.4 / −54.4 | −54.8 / −54.8 | −42.4 / −42.9 | −19.4 / −19.4 |
+| Long | −46.3 / −46.5 | −46.5 / −46.6 | −28.0 / −28.2 | −10.2 / −10.3 |
+
+The ID panel has 42 cells per API, six structures per document
+group. Positions and Boolean use the three upper-bound structures
+only, with three pairs at 5 ms. Their comparison used the same
+planner change before splitting the scalar ID callback. They do
+not execute that callback. These gains apply to these counted
+dictionaries. On 28 single-ID controls crossing 65 and 128 rules
+in both orders (14 distinct cells), the two cost-weighted changes
+were +1.3% and −0.1% respectively.
