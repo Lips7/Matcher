@@ -368,11 +368,15 @@ fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
             rule(19, transform, "a|aa{3,}~deny"),
             rule(45, transform, "go&a|aa{0,2}"),
             rule(99, transform, "pin{3,}~cancel"),
+            // Keep the ordinary occurrence path eligible for an early witness.
+            rule(501, transform, "seen{3,}"),
         ])
         .unwrap();
+        assert!(c.counted_index().is_none());
         let mut scratch = Scratch::default();
         for pad in [0, 62, 383, 4095, 8191] {
             for (tail, expected) in [
+                ("seen seen seen", &[501][..]),
                 ("a go", &[45][..]),
                 ("aa go", &[19]),
                 ("aa go deny", &[]),
@@ -384,5 +388,57 @@ fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
                 assert_eq!(c.any(&text, &mut scratch), expected.first().copied());
             }
         }
+    }
+}
+
+#[test]
+fn single_pipeline_counted_proofs_preserve_case_overlap_and_late_vetoes() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let c = Compiled::build(vec![
+            rule(17, transform, "PIN{3,}~stop"),
+            rule(103, transform, "a|aa{3,}~snow"),
+            rule(207, transform, "go&PIN{0,2}"),
+        ])
+        .unwrap();
+        assert!(c.counted_index().is_some());
+        assert!(c.facts.masks.is_none());
+        let mut scratch = Scratch::default();
+        for padding in [0, 63, 255, 4095, 8193] {
+            let prefix = " ".repeat(padding);
+            let raw = transform == Transform::NONE;
+            for (suffix, expected) in [
+                ("PIN PIN PIN", &[17][..]),
+                ("PIN PIN pin go", if raw { &[207] } else { &[17] }),
+                ("PIN PIN ＰＩＮ go", if raw { &[207] } else { &[17] }),
+                ("PIN PIN PIN STOP", if raw { &[17][..] } else { &[] }),
+                ("aa PIN PIN PIN", &[17, 103]),
+                ("aa go PIN PIN PIN stop snow", &[]),
+            ] {
+                let text = format!("{prefix}{suffix}");
+                check_ids(&c, &text, expected);
+                match c.any(&text, &mut scratch) {
+                    Some(id) => assert!(expected.contains(&id)),
+                    None => assert!(expected.is_empty()),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn single_pipeline_keeps_early_exits_and_boundary_checks() {
+    for rules in [
+        vec![rule(7, Transform::NONE, "x{3,}~stop")],
+        vec![
+            rule(7, Transform::NONE, "x{3,}"),
+            rule(8, Transform::NONE, "y~z"),
+        ],
+        vec![
+            rule(7, Transform::NORMALIZE, r"\bx\b{3,}~stop"),
+            rule(8, Transform::NORMALIZE, "y~z"),
+        ],
+    ] {
+        let c = Compiled::build(rules).unwrap();
+        assert!(c.counted_index().is_none());
     }
 }

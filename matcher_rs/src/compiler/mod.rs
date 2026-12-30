@@ -458,7 +458,7 @@ impl Compiled {
         groups.sort_unstable_by_key(|g| g.pipeline);
         let shared_prefixes = crate::views::SharedPrefixes::new(groups.iter().map(|g| g.pipeline));
         let existence_plan = ExistencePlan::build(&groups, literal_exists, &shared_prefixes);
-        let input = if groups.iter().all(|g| g.local_anchors().is_some()) {
+        let mut input = if groups.iter().all(|g| g.local_anchors().is_some()) {
             InputPlan::Separate
         } else {
             InputPlan::build(&groups, &source, &mut layout)
@@ -472,8 +472,27 @@ impl Compiled {
                 InputPlan::Combined(group) => group.as_ref(),
                 _ => &groups[0],
             };
-            facts.prepare_masks(&rules, group);
+            facts.masks = facts.rule_blocks(&rules, group).map(Box::new);
             facts.prepare_pending(&rules, group);
+        } else if let [group] = groups.as_slice()
+            && matches!(input, InputPlan::Separate)
+            && !matches!(evaluation_plan, EvaluationPlan::SingleVeto(_))
+            && (group.pipeline.is_empty() || group.pipeline == Transform::NORMALIZE)
+            && !group.uncounted
+            && group.unguarded
+            && !group.early_witness
+            && group.local_anchors().is_none()
+            && group.local_masks().is_none()
+            && !group.targets.is_empty()
+            && group.targets.len() <= input::MAX_TABLE_POSTINGS
+            && rules.len() <= 128
+            && let Some(table) = facts
+                .rule_blocks(&rules, group)
+                .and_then(|blocks| blocks.dense)
+        {
+            // The table owns its rows. Release temporary sparse postings
+            // and leave the joined source-verification plan disabled.
+            input = InputPlan::Counted(table);
         }
         let evaluation_plan = if literal_exists
             && groups.iter().all(Group::single_literal_proof)

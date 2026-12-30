@@ -87,8 +87,21 @@ impl Compiled {
         Some(mask_rules(group, proved).map(move |id| rules[id].id()))
     }
 
+    fn counted_proof(&self, text: &str, scratch: &mut Scratch) -> Option<[u64; 8]> {
+        let (group, table) = self.counted_index()?;
+        let view = group
+            .search_pipeline(text)
+            .apply_with(text, &mut scratch.projection.text);
+        let words = table.projected(group, &view);
+        scratch.projection.text.recycle(view);
+        Some(words)
+    }
+
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
         let rules = self.general_rules();
+        if let Some(words) = self.counted_proof(text, scratch) {
+            return dense_witness(words).break_value().map(|i| rules[i].id());
+        }
         if let Some(group) = self.direct_majority()
             && group.normalized_index(text).is_none()
         {
@@ -137,6 +150,10 @@ impl Compiled {
             return;
         }
         let rules = self.general_rules();
+        if let Some(words) = self.counted_proof(text, scratch) {
+            emit_dense(&words, |id| output.push(rules[id].id()));
+            return;
+        }
         if let Some(group) = self.combined_index().or_else(|| self.joint_fold())
             && let Some(proved) = group.tagged_ids(text)
         {

@@ -752,6 +752,13 @@ once all its counters are complete. Scan every occurrence exactly
 once until then. Each batch row starts with fresh counters. Larger
 sets of counters use ordinary evidence. See [threshold costs](scripts/perf/thresholds.md).
 
+A single raw or normalized group can also reuse packed counts.
+Prepare its view once and treat all hits in that view as exact. This
+input plan owns only the dense table. The temporary sparse lists
+can be dropped after compilation. Unguarded counts outside the table
+can consume every occurrence ID without reconstructing spans. See
+[independent counts](scripts/perf/independent-counts.md).
+
 When every rule has a veto, a complete packed row also answers
 existence queries. Return any ready global slot, or conclude absence
 if none is ready. Where an independent raw mask is cheaper, consult

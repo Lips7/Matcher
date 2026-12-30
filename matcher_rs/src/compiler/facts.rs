@@ -273,9 +273,13 @@ impl Facts {
         self.pending = pending.into_boxed_slice();
     }
 
-    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule], group: &super::Group) {
+    pub(super) fn rule_blocks(
+        &self,
+        rules: &[CompiledRule],
+        group: &super::Group,
+    ) -> Option<RuleBlocks> {
         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
-            return;
+            return None;
         }
         let mut initial = vec![0; rules.len().div_ceil(16)];
         // Group all uses of a fact within a word. In rule order only
@@ -302,7 +306,7 @@ impl Facts {
                     // when a fact would update too many unrelated words.
                     spans[fact] += 1;
                     if spans[fact] > super::SHARED_FACT_FANOUT {
-                        return;
+                        return None;
                     }
                     let next = hits.len();
                     hits.push(hits[fact]);
@@ -314,11 +318,11 @@ impl Facts {
         }
         hits.shrink_to_fit();
         let dense = super::masked::DenseBlocks::build(group, rules, &hits, &initial);
-        self.masks = Some(Box::new(RuleBlocks {
+        Some(RuleBlocks {
             initial,
             hits,
             dense,
-        }));
+        })
     }
 
     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {

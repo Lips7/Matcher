@@ -586,7 +586,7 @@ impl DenseBlocks {
         if (rules.len() <= 64 && group.uncounted)
             || matches!(group.plan, super::GroupPlan::Tagged(_))
             || initial.len() > 8
-            || group.pipeline != crate::Transform::NORMALIZE
+            || (group.pipeline != crate::Transform::NORMALIZE && !group.pipeline.is_empty())
             || (!group.ascii_folded && !group.raw_words.is_empty())
         {
             return None;
@@ -739,30 +739,45 @@ impl DenseBlocks {
                 }
                 ControlFlow::Continue(())
             });
+        } else if let Some(plan) = &self.counts {
+            Self::scan_exact(group, text, self.counted_ids(plan, &mut proof))?;
         } else {
-            let deliver = |proof: &mut Row, p: usize| {
-                for (slot, hit) in proof.iter_mut().zip(self.patterns[p]) {
-                    *slot |= hit;
-                }
-            };
-            // Choose once per document. Presence-only dictionaries avoid
-            // clearing counters and testing for them on every occurrence.
-            if let Some(plan) = &self.counts {
-                let mut counts = [0; 64];
-                let mut live = u64::MAX;
-                Self::scan_exact(group, text, |p| {
-                    deliver(&mut proof, p);
-                    plan.advance(&mut proof, &mut counts, &mut live, p, true);
-                    ControlFlow::Continue(())
-                })?;
-            } else {
-                Self::scan_exact(group, text, |p| {
-                    deliver(&mut proof, p);
-                    ControlFlow::Continue(())
-                })?;
-            }
+            Self::scan_exact(group, text, |p| {
+                self.deliver(&mut proof, p);
+                ControlFlow::Continue(())
+            })?;
         }
         Some(proof)
+    }
+
+    fn deliver(&self, proof: &mut Row, p: usize) {
+        for (slot, hit) in proof.iter_mut().zip(self.patterns[p]) {
+            *slot |= hit;
+        }
+    }
+
+    fn counted_ids(
+        &self,
+        plan: &Thresholds,
+        proof: &mut Row,
+    ) -> impl FnMut(usize) -> ControlFlow<()> {
+        let mut counts = [0; 64];
+        let mut live = u64::MAX;
+        move |p| {
+            self.deliver(proof, p);
+            plan.advance(proof, &mut counts, &mut live, p, true);
+            ControlFlow::Continue(())
+        }
+    }
+
+    // The single input view already encodes the entire rule scope.
+    pub(crate) fn projected(&self, group: &super::Group, view: &str) -> Row {
+        let mut proof = self.initial;
+        let plan = self.counts.as_deref().expect("counted input plan");
+        let _ = group
+            .index
+            .group_ids(view, false, self.counted_ids(plan, &mut proof));
+        proof
     }
 
     fn scan_exact(

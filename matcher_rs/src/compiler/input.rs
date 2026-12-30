@@ -87,6 +87,7 @@ pub(super) enum InputPlan {
     Separate,
     Identity(Box<InputViews>),
     Combined(Box<Group>),
+    Counted(Box<super::masked::DenseBlocks>),
     Filter(Box<Required>),
     NeedsNonAscii,
 }
@@ -321,6 +322,10 @@ fn reduced_groups(
     })
 }
 
+// Bound auxiliary indexes by actual posting volume. One rule may
+// contain an arbitrary number of alternative spellings.
+pub(super) const MAX_TABLE_POSTINGS: usize = 512 * 1024;
+
 impl InputPlan {
     pub(super) fn build(
         groups: &[Group],
@@ -371,11 +376,10 @@ impl InputPlan {
         }
 
         // A single pipeline already has a cheaper companion check.
-        const MAX_IDENTITY_POSTINGS: usize = 512 * 1024;
         if rules
             .iter()
             .all(|rule| rule.transform == rules[0].transform)
-            || groups.iter().map(|g| g.posting_count).sum::<usize>() > MAX_IDENTITY_POSTINGS
+            || groups.iter().map(|g| g.posting_count).sum::<usize>() > MAX_TABLE_POSTINGS
         {
             return Self::Separate;
         }
@@ -531,6 +535,13 @@ impl Compiled {
             return None;
         };
         (views.compact_literals && views.merge_literals(text)).then(|| &self.groups[0])
+    }
+
+    pub(crate) fn counted_index(&self) -> Option<(&Group, &super::masked::DenseBlocks)> {
+        match &self.input {
+            InputPlan::Counted(table) => Some((&self.groups[0], table)),
+            _ => None,
+        }
     }
 
     pub(crate) fn combined_index(&self) -> Option<&Group> {
