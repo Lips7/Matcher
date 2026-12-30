@@ -257,6 +257,15 @@ def swapped_runs(forward, reverse, *, baseline=None):
     return samples, weights
 
 
+def order_counts(group, clock):
+    """Count strict improvements and regressions common to both binary orders."""
+    faster = slower = 0
+    for forward, reverse in group.values():
+        faster += forward[clock] < 0 and reverse[clock] < 0
+        slower += forward[clock] > 0 and reverse[clock] > 0
+    return faster, slower, len(group) - faster - slower
+
+
 def report_swapped(forward, reverse, baseline):
     samples, weights = swapped_runs(forward, reverse, baseline=baseline)
     print(f"Candidate cost relative to {baseline or 'forward side 0'} (negative is faster)")
@@ -271,6 +280,12 @@ def report_swapped(forward, reverse, baseline):
     for (suite, api), group in sorted(groups.items()):
         cpu, wall, _, _ = cost_mix(group, weights, replay=False)
         print(suite, api, len(group), f"{cpu:+.2%}", f"{wall:+.2%}", sep="\t")
+    # A cost-weighted win can hide regressions in inexpensive cases.
+    # Report direction separately, without treating it as significance.
+    print("suite", "API", "clock", "faster both", "slower both", "split or tie", sep="\t")
+    for (suite, api), group in sorted(groups.items()):
+        for clock, name in enumerate(("CPU", "wall")):
+            print(suite, api, name, *order_counts(group, clock), sep="\t")
     report_costs(samples, weights)
 
 

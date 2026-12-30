@@ -158,6 +158,16 @@ class NativeReportTests(unittest.TestCase):
             self.assertAlmostEqual(cpu, math.sqrt(0.5 * 20 / 32) - 1)
             self.assertAlmostEqual(wall, 0.5)
 
+    def test_order_counts_separate_clocks_and_keep_ties_unresolved(self):
+        group = {
+            "a": [(-1, 1), (-2, 2)],
+            "b": [(1, -1), (2, 1)],
+            "c": [(-2, 1), (1, 1)],
+            "d": [(0, -2), (-1, 0)],
+        }
+        self.assertEqual(native_report.order_counts(group, 0), (1, 1, 2))
+        self.assertEqual(native_report.order_counts(group, 1), (0, 2, 2))
+
     def test_swapped_files_must_start_with_selected_baseline(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b, binary = (Path(tmp) / name for name in ("ab", "ba", "base"))
