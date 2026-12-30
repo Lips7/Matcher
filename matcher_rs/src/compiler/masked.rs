@@ -365,6 +365,22 @@ impl Proof {
 }
 
 impl RuleMasks {
+    pub(crate) fn prove_view(&self, group: &super::Group, view: &str, witness: bool) -> u64 {
+        if self.edges.is_empty() {
+            return self.prove(&group.index, view, witness);
+        }
+        let mut proof = Proof::new(self);
+        let _ = group.independent_evidence(view, false, |p, span| {
+            let hit = if let Some(edges) = &self.edges[p] {
+                edges[boundary::class(view, &span).trailing_zeros() as usize]
+            } else {
+                self.patterns[p]
+            };
+            proof.merge(hit, u64::MAX)
+        });
+        proof.proved()
+    }
+
     pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize> + Clone) {
         if !self.edges.is_empty() {
             self.edges = order.clone().map(|i| self.edges[i].take()).collect();
@@ -386,6 +402,7 @@ impl RuleMasks {
         witness: bool,
         normalized: Option<&crate::search::Normalized>,
     ) -> Option<u64> {
+        debug_assert!(self.edges.is_empty());
         let mut masks = self.initial;
         // A witness needs one final rule. To finish a full query early,
         // every rule must be final, which is possible here without vetoes.
@@ -480,11 +497,18 @@ impl RuleMasks {
         if veto == 0 && !direct {
             return None;
         }
+        let valid = u64::MAX >> (64 - n);
+        // A standalone veto-only proof must inspect every relevant occurrence.
+        // Keep early positive witnesses on their short-circuit path.
+        let guarded_view = !direct
+            && n == metadata.len()
+            && veto == valid
+            && distinct <= super::input::MAX_TABLE_POSTINGS;
         let mut patterns = Vec::with_capacity(distinct);
         let mut edges = Vec::new();
         for row in postings.chunk_by(|a, b| a.0 == b.0) {
             let guarded = row.iter().any(|(_, sub)| sub.guard() != UNCONDITIONAL);
-            if guarded && !scoped {
+            if guarded && !scoped && !guarded_view {
                 return None;
             }
             let mut classes = guarded.then(|| Box::new([[0; 4]; 4]));
@@ -516,7 +540,6 @@ impl RuleMasks {
             }
             patterns.push(masks);
         }
-        let valid = u64::MAX >> (64 - n);
         Some(RuleMasks {
             twice,
             edges: edges.into_boxed_slice(),

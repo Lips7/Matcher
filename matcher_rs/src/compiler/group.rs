@@ -355,7 +355,7 @@ impl Group {
                     normalized = crate::search::Normalized::build_stable(&literals);
                 }
             } else if (matches!(source.plan, EvaluationPlan::Literals)
-                || (!joint && masks.is_some() && rules.len() == source.rules.len()))
+                || (!joint && unguarded && masks.is_some() && rules.len() == source.rules.len()))
                 && literals.len() > 1
                 && pipeline == Transform::NORMALIZE
                 && !ascii_folded

@@ -72,14 +72,14 @@ impl Compiled {
         let [group] = self.groups.as_slice() else {
             return None;
         };
-        let masks = group.local_masks()?;
+        let masks = group.view_masks()?;
         let buffer = &mut scratch.projection.text;
         let proved = group
             .normalized_index(text)
             .and_then(|index| masks.scan(&group.index, text, witness, Some(index)))
             .unwrap_or_else(|| {
                 let view = group.search_pipeline(text).apply_with(text, buffer);
-                let proved = masks.prove(&group.index, &view, witness);
+                let proved = masks.prove_view(group, &view, witness);
                 buffer.recycle(view);
                 proved
             });

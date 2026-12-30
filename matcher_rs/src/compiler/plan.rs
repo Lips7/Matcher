@@ -158,6 +158,13 @@ impl EvaluationPlan {
 
 impl Group {
     pub(crate) fn local_masks(&self) -> Option<&RuleMasks> {
+        if !self.unguarded {
+            return None;
+        }
+        self.view_masks()
+    }
+
+    pub(crate) fn view_masks(&self) -> Option<&RuleMasks> {
         match &self.plan {
             GroupPlan::Expressions { masks, .. } => masks.as_deref(),
             _ => None,

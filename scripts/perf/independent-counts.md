@@ -182,3 +182,25 @@ combined change includes the earlier standalone counting work.
 | match_ids_into | -4.3 / -4.5 | -36.8 / -39.0 | -32.1 / -33.8 | -32.2 / -33.9 |
 | batch_is_match | -9.4 / -10.6 | -33.0 / -33.4 | -28.8 / -29.9 | -28.9 / -30.0 |
 | batch_match_ids | -8.7 / -8.6 | -37.5 / -38.6 | -27.9 / -28.9 | -28.4 / -29.4 |
+
+## Boundary subscribers in one view
+
+Compare against 1b793e83 with the one-guard subset in both partitions.
+A single guarded subscription previously sent the whole dictionary
+through the general evaluator. Reuse the existing four boundary classes
+on a prepared view. Only spellings with guarded subscribers consult
+their neighbors. A later occurrence can have a different class.
+Do not use the unguarded scalar index or the aligned local mask shortcut
+for these rules.
+
+In 48 cells, Boolean CPU / wall changed -28.6% / -30.7% and ID cost
+changed -30.8% / -32.3%. Held-out CPU alone changed -29.0% and
+-31.4%. The earlier prototype had smaller gains (-26.3% and -28.1%
+across both partitions). This panel has one guarded rule and a veto
+on every rule. It does not establish performance for mixed witnesses.
+
+Held-out controls used one-guard with find_all_into and batch_match_ids,
+plus normalized-links with is_match and match_ids_into. Position CPU
+changed +0.8%, batch ID CPU -29.9%, unguarded CPU -0.1% and -0.6%.
+Wall time on the unguarded Boolean control rose 10.7% while compilation
+was running concurrently. Treat exact timing magnitudes as uncertain.

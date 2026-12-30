@@ -1529,3 +1529,72 @@ fn counted_witness_after_independent_raw_veto() {
         }
     }
 }
+
+#[test]
+fn guarded_view_revisits_shared_spellings_in_their_own_context() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let m = Matcher::builder()
+            .add_expression(17, transform, r"\bcat\b&go~deny")
+            .add_expression(23, transform, r"go~\bcat\b")
+            .add_expression(31, transform, "cat&go~stop")
+            .build()
+            .unwrap();
+        let group = &m.compiled.groups[0];
+        assert!(group.local_masks().is_none());
+        assert!(group.view_masks().is_some());
+        let normalized = transform == Transform::NORMALIZE;
+        let samples = [
+            ("go scatter", &[23, 31][..]),
+            ("go scatter cat", &[17, 31]),
+            ("go scatter cat deny stop", &[]),
+            ("go CAT", if normalized { &[17, 31][..] } else { &[23] }),
+            ("go ｃａｔ", if normalized { &[17, 31][..] } else { &[23] }),
+            ("go cat! stop", &[17]),
+            ("go cat deny", &[31]),
+            ("go", &[23]),
+            ("", &[]),
+        ];
+        let rows = samples
+            .iter()
+            .cycle()
+            .take(97)
+            .map(|x| x.0)
+            .collect::<Vec<_>>();
+        let batch = m.batch_match_ids(&rows);
+        for ((text, expected), mut ids) in samples.iter().cycle().zip(batch) {
+            ids.sort_unstable();
+            assert_eq!(&ids, expected, "{text}");
+            let mut ids = m.match_ids(text);
+            ids.sort_unstable();
+            assert_eq!(&ids, expected, "{text}");
+            assert_eq!(m.is_match(text), !expected.is_empty());
+            assert_eq!(m.find_any(text).is_some(), !expected.is_empty());
+        }
+    }
+}
+
+#[test]
+fn guarded_view_checks_neighbors_after_expansion() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let m = Matcher::builder()
+            .add_expression(1, transform, r"\b猫\b~烟")
+            .add_expression(2, transform, r"犬~\b猫\b")
+            .add_expression(3, transform, r"\b猫|猫\b~风")
+            .build()
+            .unwrap();
+        let expanded: &[u32] = if transform == Transform::NONE {
+            &[1, 3]
+        } else {
+            &[2]
+        };
+        for (text, expected) in [
+            ("犬 ™猫™", expanded),
+            ("犬 猫x x猫", &[2, 3]),
+            ("犬 x猫x 猫", &[1, 3]),
+        ] {
+            let mut ids = m.match_ids(text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{text}");
+        }
+    }
+}
