@@ -456,7 +456,7 @@ impl Group {
                 // A raw prefix can also prove a direct hit when every
                 // scalar in the indexed words survives all stages.
                 stable_terms: direct_majority
-                    && (!ascii_folded || masks.is_some())
+                    && (!ascii_folded || (unguarded && masks.is_some()))
                     && pipeline != Transform::NONE
                     && !pipeline.spaced()
                     && literals

@@ -190,6 +190,17 @@ impl Compiled {
             );
             return;
         }
+        // The table fully resolves this view. No scratch fact list needs
+        // clearing or a second pass to extract matching rules.
+        if let Some((group, table)) = self.counted_index() {
+            let words = table.projected(group, text, &mut scratch.projection.text);
+            for (block, &word) in words[..rules.len().div_ceil(16)].iter().enumerate() {
+                for id in block_rules(block, word) {
+                    output.push(rules[id].id());
+                }
+            }
+            return;
+        }
         let _ = self.search(text, scratch, Some(output));
         output.extend(scratch.ids.matching_indices(self).map(|id| rules[id].id()));
     }
@@ -208,14 +219,11 @@ impl Compiled {
         if self.joined_proofs(text, scratch, goal)? {
             return ControlFlow::Continue(());
         }
-        if let Some((group, table)) = self.counted_index() {
-            let words = table.projected(group, text, &mut scratch.projection.text);
-            let Some(output) = output else {
-                return dense_witness(words);
-            };
-            let rules = self.general_rules();
-            emit_dense(&words, |id| output.push(rules[id].id()));
-            return ControlFlow::Continue(());
+        if witness
+            && let Some((group, table)) = self.counted_index()
+            && !group.early_witness
+        {
+            return dense_witness(table.projected(group, text, &mut scratch.projection.text));
         }
         if let Some(group) = self.raw_expression() {
             let veto = self.deferred_veto(text);

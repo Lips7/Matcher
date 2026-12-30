@@ -1568,7 +1568,11 @@ fn guarded_view_revisits_shared_spellings_in_their_own_context() {
             ids.sort_unstable();
             assert_eq!(&ids, expected, "{text}");
             assert_eq!(m.is_match(text), !expected.is_empty());
-            assert_eq!(m.find_any(text).is_some(), !expected.is_empty());
+            let witness = m.find_any(text);
+            assert_eq!(witness.is_some(), !expected.is_empty());
+            if let Some(id) = witness {
+                assert!(expected.contains(&id), "{text}");
+            }
         }
     }
 }
@@ -1595,6 +1599,24 @@ fn guarded_view_checks_neighbors_after_expansion() {
             let mut ids = m.match_ids(text);
             ids.sort_unstable();
             assert_eq!(ids, expected, "{text}");
+        }
+    }
+}
+
+#[test]
+fn guarded_witness_cannot_return_a_provisional_lower_id() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let m = Matcher::builder()
+            .add_expression(1, transform, r"\bcat\b~deny")
+            .add_expression(9, transform, "go")
+            .add_expression(11, transform, r"\bcat\b&go~stop")
+            .build()
+            .unwrap();
+        assert!(m.compiled.groups[0].view_masks().is_some());
+        for pad in [0, 64, 4096] {
+            let text = format!("cat go {}deny stop", " ".repeat(pad));
+            assert_eq!(m.find_any(&text), Some(9));
+            assert_eq!(m.match_ids(&text), [9]);
         }
     }
 }

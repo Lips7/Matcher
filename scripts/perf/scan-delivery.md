@@ -460,3 +460,25 @@ a particular rule structure and a narrow input interval. Keep the extra
 boundary tests. For future work, measure whether exact rules already
 prove the result and whether projecting an edited suffix can be deferred
 until that proof fails, without another full scan or an extra preflight.
+
+### Continuing four overflowing rows
+
+Keep the 64 by 24 tile. If four consecutive rows have all filled
+their logs and have bytes remaining, resume the four saved DFA states
+in parallel. Buffer up to 24 additional accepting ends per row until
+one fills or reaches its end. Retain each cursor and its exact byte
+offset, then visit each row in order and finish any remaining tail.
+A regression panel checked suffix chains, UTF-8 cuts and exact fills.
+
+Compared to the shared-update prototype in [single-view](single-view.md),
+both orders of the following 40 cells showed little aggregate benefit.
+
+```bash
+cells=(evidence{,-holdout}/{bank-short,zh-short,bank-medium,zh-medium,en-medium}-{links,mixed}/{batch_find_all,batch_match_ids})
+```
+
+CPU / wall changes were -0.8% / +1.8% for all positions and +0.6% /
++1.2% for IDs. On held-out documents these were +3.8% / +7.4% and
++1.3% / +2.6%. English paragraphs alone saved 3.5% position CPU but
+cost 3.1% more ID CPU. Keep the single saved cursor per overflowing
+row. Extra logs and scheduling do not earn their cost on this panel.

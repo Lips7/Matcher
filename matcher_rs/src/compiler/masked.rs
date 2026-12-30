@@ -369,16 +369,32 @@ impl RuleMasks {
         if self.edges.is_empty() {
             return self.prove(&group.index, view, witness);
         }
+        if witness && self.no_veto != 0 {
+            self.guarded_view::<true>(group, view)
+        } else {
+            self.guarded_view::<false>(group, view)
+        }
+    }
+
+    fn guarded_view<const EARLY: bool>(&self, group: &super::Group, view: &str) -> u64 {
         let mut proof = Proof::new(self);
-        let _ = group.independent_evidence(view, false, |p, span| {
-            let hit = if let Some(edges) = &self.edges[p] {
-                edges[boundary::class(view, &span).trailing_zeros() as usize]
-            } else {
-                self.patterns[p]
+        // Repeated spellings can have different neighbors on every hit.
+        let result = group.independent_evidence(view, EARLY, |p, span| {
+            let hit = match &self.edges[p] {
+                Some(edges) => edges[boundary::class(view, &span).trailing_zeros() as usize],
+                None => self.patterns[p],
             };
-            proof.merge(hit, u64::MAX)
+            proof.merge(hit, u64::MAX).map_break(|()| 0)?;
+            if EARLY {
+                // A later veto can still invalidate the other IDs.
+                let ready = proof.proved() & self.no_veto;
+                if ready != 0 {
+                    return ControlFlow::Break(ready);
+                }
+            }
+            ControlFlow::Continue(())
         });
-        proof.proved()
+        result.break_value().unwrap_or_else(|| proof.proved())
     }
 
     pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize> + Clone) {
@@ -498,12 +514,9 @@ impl RuleMasks {
             return None;
         }
         let valid = u64::MAX >> (64 - n);
-        // A standalone veto-only proof must inspect every relevant occurrence.
-        // Keep early positive witnesses on their short-circuit path.
-        let guarded_view = !direct
-            && n == metadata.len()
-            && veto == valid
-            && distinct <= super::input::MAX_TABLE_POSTINGS;
+        // Bound standalone boundary tables just like counted projections.
+        let guarded_view =
+            !direct && n == metadata.len() && distinct <= super::input::MAX_TABLE_POSTINGS;
         let mut patterns = Vec::with_capacity(distinct);
         let mut edges = Vec::new();
         for row in postings.chunk_by(|a, b| a.0 == b.0) {
@@ -825,24 +838,32 @@ impl DenseBlocks {
         text: &str,
         buffer: &mut crate::views::TextBuffer,
     ) -> Row {
+        if group.pipeline.is_empty() {
+            return self.projected_view(group, text);
+        }
         let view = group.search_pipeline(text).apply_with(text, buffer);
+        let proof = self.projected_view(group, &view);
+        buffer.recycle(view);
+        proof
+    }
+
+    fn projected_view(&self, group: &super::Group, view: &str) -> Row {
         let mut proof = self.initial;
         let plan = self.counts.as_deref().expect("counted input plan");
         let mut counts = [0; 64];
         if view.len() >= crate::search::MIN_BLOCK_BYTES {
             let _ = group.index.group_ids(
-                &view,
+                view,
                 false,
                 self.counted_ids::<true>(plan, &mut proof, &mut counts),
             );
         } else {
             let _ = group.index.group_ids(
-                &view,
+                view,
                 false,
                 self.counted_ids::<false>(plan, &mut proof, &mut counts),
             );
         }
-        buffer.recycle(view);
         proof
     }
 

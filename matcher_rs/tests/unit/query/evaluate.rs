@@ -370,6 +370,8 @@ fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
             rule(99, transform, "pin{3,}~cancel"),
             // Keep the ordinary occurrence path eligible for an early witness.
             rule(501, transform, "seen{3,}"),
+            // Four positive terms keep the generic evaluator under test.
+            rule(502, transform, "never&alpha&beta&gamma"),
         ])
         .unwrap();
         assert!(c.counted_index().is_none());
@@ -430,10 +432,6 @@ fn single_pipeline_keeps_early_exits_and_boundary_checks() {
     for rules in [
         vec![rule(7, Transform::NONE, "x{3,}~stop")],
         vec![
-            rule(7, Transform::NONE, "x{3,}"),
-            rule(8, Transform::NONE, "y~z"),
-        ],
-        vec![
             rule(7, Transform::NORMALIZE, r"\bx\b{3,}~stop"),
             rule(8, Transform::NORMALIZE, "y~z"),
         ],
@@ -466,5 +464,53 @@ fn long_counted_views_retire_only_after_all_subscribers_finish() {
         check_ids(&c, &format!("{text} bbb"), &[1, 2, 3, 105, 169]);
         check_ids(&c, &format!("{text} aaaaa z069"), &[1, 2, 105]);
         check_ids(&c, &format!("{text} aaaaa stop deny z005 z069"), &[]);
+    }
+}
+
+#[test]
+fn complete_id_queries_can_pack_rules_with_early_witnesses() {
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let c = Compiled::build(vec![
+            rule(7, transform, "x{3,}"),
+            rule(8, transform, "y~z"),
+            rule(9, transform, "y&x{1,2}"),
+        ])
+        .unwrap();
+        let (group, _) = c.counted_index().unwrap();
+        assert!(group.early_witness);
+        let mut scratch = Scratch::default();
+        for (text, ids) in [
+            ("yxxxz", &[7][..]),
+            ("yx", &[8, 9]),
+            ("xxxy", &[7, 8]),
+            ("yxz", &[9]),
+            ("yz", &[]),
+        ] {
+            check_ids(&c, text, ids);
+            let witness = c.any(text, &mut scratch);
+            assert_eq!(witness.is_some(), !ids.is_empty());
+            if let Some(id) = witness {
+                assert!(ids.contains(&id));
+            }
+        }
+    }
+}
+
+#[test]
+fn counted_id_output_includes_the_last_partial_block() {
+    for size in [16, 17, 32, 33, 64, 65, 127, 128, 129] {
+        let mut specs = vec![rule(1, Transform::NONE, "a{3,}")];
+        for i in 2..=size {
+            specs.push(RuleSpec {
+                id: 3 * i,
+                transform: Transform::NONE,
+                kind: RuleKind::Expression,
+                text: format!("x{i:03}~z{i:03}").into(),
+            });
+        }
+        let c = Compiled::build(specs).unwrap();
+        assert_eq!(c.counted_index().is_some(), size <= 128);
+        check_ids(&c, &format!("aaa x{size:03}"), &[1, 3 * size]);
+        check_ids(&c, &format!("aaa x{size:03} z{size:03}"), &[1]);
     }
 }

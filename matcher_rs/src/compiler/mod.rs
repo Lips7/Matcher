@@ -476,11 +476,10 @@ impl Compiled {
             facts.prepare_pending(&rules, group);
         } else if let [group] = groups.as_slice()
             && matches!(input, InputPlan::Separate)
-            && !matches!(evaluation_plan, EvaluationPlan::SingleVeto(_))
+            && matches!(evaluation_plan, EvaluationPlan::General)
             && (group.pipeline.is_empty() || group.pipeline == Transform::NORMALIZE)
             && !group.uncounted
             && group.unguarded
-            && !group.early_witness
             && group.local_anchors().is_none()
             && group.local_masks().is_none()
             && !group.targets.is_empty()

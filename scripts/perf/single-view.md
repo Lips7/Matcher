@@ -74,3 +74,59 @@ Short raw Chinese messages regressed 16.8% and 20.2% CPU in the two
 held-out orders. Simulated instructions rose from 861 to 924, with a
 similar change on development (883 to 942). Keep these separate from
 normalized messages and from the much larger paragraph improvements.
+
+## Resolving the regressions
+
+Select the guarded witness visitor before scanning. It can stop only
+on a final ID. The full visitor has no per-occurrence witness check.
+The isolated 24-cell one-guard comparison against 590d6dd3 changed
+Boolean CPU / wall by -0.6% / -0.5% and ID cost by -0.4% / -3.2%.
+
+For counted dictionaries with vetoes, the existing general plan can
+build one table even if some rules permit early witnesses. Keep those
+Boolean queries on their short-circuit path. Complete ID queries have
+no reason to reset scratch state or iterate a list of fact nominations
+when the packed result is final. Emit only the populated 16-rule blocks.
+Raw views can also skip pipeline selection and text-buffer recycling.
+
+On held-out short raw Chinese messages with mixed rules, the rebuilt
+reference took 849 simulated instructions per document. The first
+packed version took 920. Reading only active result blocks took 899.
+Combining active blocks with a raw bypass took 874. Combining active
+blocks with a direct return before the general evaluator took 792.
+These are separate comparisons of the same workload.
+
+## Final comparison
+
+The final workers were built from independent targets. Reference
+1b793e83 with the same benchmark sources had SHA-256 prefix
+`4b51f565120205a0`. The candidate had prefix `dc1e4537d4eb6758`.
+Use the holdout partition with both views, six corpora and
+mixed, mixed-range, one-guard and mixed-boundary. These results
+include the initial standalone boundary change in 590d6dd3. Negative
+numbers are reductions in CPU / wall cost, in percent.
+
+| API | Short | Medium | Long | Total |
+| --- | --- | --- | --- | --- |
+| is_match | -12.3 / -12.1 | -18.4 / -18.6 | -22.6 / -23.2 | -22.1 / -22.6 |
+| match_ids_into | -18.3 / -18.7 | -37.4 / -37.9 | -25.8 / -25.2 | -26.3 / -25.8 |
+| batch_match_ids | -9.3 / -9.3 | -21.6 / -21.7 | -26.1 / -26.2 | -25.7 / -25.8 |
+
+Short raw Chinese mixed IDs now cost 772 simulated instructions, with
+CPU down 6.9% and 3.1% in the two orders. For mixed-range those numbers
+were 774 instructions and reductions of 7.7% and 1.3%. The two short
+Boolean groups across both views and languages rose 1.1% and 1.0%.
+Their witnesses still use the ordinary path. The larger pooled Boolean
+gain is mainly from boundary subscribers. Batch mixed-boundary IDs on
+medium inputs were flat.
+
+A separate 60-cell control against 590d6dd3 covered links,
+normalized-links, wide-65, raw-only-one-triple and normalized-bounded.
+Wide-65 ID CPU rose 6.5% on paragraphs and 0.6% overall. In six
+paragraph ID controls with links, normalized-links and wide-65,
+simulated instructions changed by less than 0.12%. The two wide-65
+controls went from 3,580 to 3,580 and 9,794 to 9,794. These timing
+differences are unresolved. Keep these cases as controls.
+
+Next check whether guarded thresholds can share the same prepared
+view and proof rows without slowing the ordinary unguarded visitor.

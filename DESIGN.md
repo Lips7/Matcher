@@ -756,8 +756,17 @@ A single raw or normalized group can also reuse packed counts.
 Prepare its view once and treat all hits in that view as exact. This
 input plan owns only the dense table. The temporary sparse lists
 can be dropped after compilation. Unguarded counts outside the table
-can consume every occurrence ID without reconstructing spans. See
+can consume every occurrence ID without reconstructing spans. Complete
+ID queries emit the populated blocks directly. If a rule can win early,
+Boolean queries retain the ordinary short-circuit evaluator. See
 [independent counts](scripts/perf/independent-counts.md).
+
+A single prepared view can resolve guarded presence conditions with
+the four boundary classes above. Recheck neighbors on every occurrence.
+For a witness, only a rule with no veto can be returned before the end.
+For all IDs, evaluate the entire view unless every rule has been vetoed.
+These boundary tables stay out of the ordinary aligned mask visitor,
+which cannot check neighbors. See [single-view costs](scripts/perf/single-view.md).
 
 When every rule has a veto, a complete packed row also answers
 existence queries. Return any ready global slot, or conclude absence
@@ -964,8 +973,9 @@ documents. The English chunks split a single token stream across document
 boundaries. Count the chunks and whole documents as one source when
 checking how well a result generalizes. Only the mixed shape combines
 independent winners, repeated terms and vetoes in the joined scan.
-Use `raw-only-` and `normalized-` with one-triple, all-range, bounded
-or one-guard to isolate a single pipeline with the same subscribers.
+Use `raw-only-` and `normalized-` with one-triple, all-range, bounded,
+one-guard, mixed, mixed-range, boundary or mixed-boundary to isolate
+a single pipeline with the same subscribers.
 These generated combinations measure matching mechanics. Use `--focus evidence --holdout` to change the documents
 without changing the dictionaries. Compare each shape to itself between
 builds since the shapes return different answers.
