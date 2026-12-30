@@ -89,3 +89,39 @@ from 594 to 525. Profile executable text grew by 105,056 bytes (3.3%).
   Alternative single IDs changed within 2.2% CPU. Batch positions
   saved 20–23% but batch IDs cost 19–28% more. Check whether publishing
   immediately can avoid the final pass over largely empty output slots.
+
+## Counterchecks on the wider harness
+
+Use eabd2ed4 for baseline and candidate with the selectors below.
+The scattered ring multiplies IDs by an odd integer modulo 2³².
+For these widths no adjacent pair shares a 32-bit membership word.
+Disjoint pairs give each spelling exactly one subscriber.
+
+```bash
+spread=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{shared-or-65,shared-or-256,reversed-or-256,scattered-or-256,disjoint-or-256,shared-or-1024,scattered-or-1024,disjoint-or-1024}/{match_ids_into,find_all_into})
+batch=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,bank-medium,en-medium}-normalized-{direct,or-2,or-25,shared-or-64,ring64-1024}/{batch_match_ids,batch_find_all})
+```
+
+1. For unmasked positions covered by the first-interval proof, replace
+   the offset array by the same sparse membership used for IDs. This
+   saved 5.0% CPU on English shared-256 positions but cost 7.9% on
+   scattered-256, and 8.1% on Chinese medium scattered-256. English
+   simulated instructions rose from 12,790 to 13,102 on the latter
+   distribution of public IDs.
+2. Extend that prototype by compiling one (word, bits) per spelling.
+   If all subscribers share a 32-bit word, merge them directly into
+   the generation bitmap. Otherwise use a bit after the rule words
+   for the spelling and visit the original postings only once.
+   English medium disjoint-1024 ID and position CPU fell 13.4% and
+   24.3%. Shared-256 positions saved 16.8%, scattered-256 saved
+   6.4%. But Chinese short scattered-256 positions cost 13.0% more,
+   and banking short cost 6.9% more. Simulated Chinese short disjoint
+   IDs rose from 803 to 848 at 1024 spellings. The bitmap introduces
+   work before the first hit. Keep the sparse path for now.
+3. Separately, publish new batch IDs immediately like positions.
+   With 6 ms blocks on the low-overlap panel this saved 15–21% CPU
+   on alternative IDs against the wider harness. In the batch panel
+   above it raised English medium or-25 and shared-64 ID CPU by
+   23.7% and 20.5%. Chinese medium ring64-1024 rose 26.8%. Retain
+   deferred ID delivery. Reconsider how to avoid touching empty
+   slots without moving vector writes into the scan loop.
