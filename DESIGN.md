@@ -702,6 +702,12 @@ block can amortize the joined scan and needs no Unicode normalization
 probe. The block size is a scheduling heuristic. Ranges still need their
 own evidence.
 
+When a combined index also has stable scalar labels, a witness shorter
+than two prefix windows can use one scan for both scopes. The first
+relevant normalization edit still hands off to the projected view.
+At two windows the early witness path switches to progressive projection.
+Keep the separate raw plan there so an early exact hit can finish first.
+
 In a mixed expression query, a separate literal group can emit IDs as
 soon as a distinct spelling appears if each rule has one posting and no
 companion view. This includes multiple rules sharing a spelling. Rules

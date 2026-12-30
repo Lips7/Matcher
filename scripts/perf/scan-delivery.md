@@ -352,3 +352,39 @@ python3 scripts/perf/native_pair.py "$base" "$candidate" "$out" \
 | zh-medium | -21.7 / -21.7 | -37.6 / -37.6 | -41.7 / -41.7 | -36.1 / -36.6 | -39.2 / -39.3 |
 | en-medium | +1.9 / +2.9 | -18.3 / -17.2 | -42.1 / -42.8 | -16.7 / -17.1 | -36.8 / -36.9 |
 | en-long | -59.0 / -59.0 | -37.1 / -37.1 | -39.3 / -39.3 | -37.1 / -37.2 | -40.2 / -40.2 |
+
+### Scalar witnesses after 7feeb267
+
+The aggregate short Chinese Boolean result hid a regression. In the
+mixed cell alone, CPU per query rose 36.4% on development and 35.4%
+on holdout from c85ef090. The separate raw plan could leave a second
+scan for normalized evidence. For a combined index with stable scalar
+labels, let the existing single-window scan handle both scopes before
+progressive projection starts. The selector uses the existing window
+size and dictionary properties. It does not inspect the language.
+
+Use the same native pairs with 5 pairs of 4 blocks at 7 ms per slot.
+Select both evidence partitions, the six document families above,
+`{links,mixed,mostly,normalized-links}/{is_match,batch_is_match}`.
+Each entry below compares just the mixed short Chinese cells, in
+development / holdout order. CPU is per document.
+
+| Candidate compared with | Single | Batch |
+|---|---:|---:|
+| 7feeb267 | −57.2% / −66.2% | −67.8% / −67.7% |
+| c85ef090 | −42.4% / −54.8% | −55.1% / −55.9% |
+| 7feeb267 on UD, swapped binaries | −59.1% / −63.5% | −61.3% / −64.3% |
+
+On pinned inputs all four incremental comparisons improved in 20 of
+20 blocks. Single wall throughput rose 134% / 196%. For the development
+single cell, Callgrind Ir per document (five passes less one, divided by
+four times 256 documents) moved from 1,353 to 1,696 to 813 across
+c85ef090, 7feeb267 and the bounded scan. Proof stayed `54b8256ae841c8e5`.
+
+Removing the length bound raised mixed single CPU by 93% / 104% on
+ten-message groups relative to the bounded scan. Replacing zh-short.txt
+with zh-long.txt in each partition raised it by 401% / 126%. With only
+veto-bearing links those articles instead saved 44% / 32%. Grouping
+64 consecutive commands per line gave essentially flat links results.
+Keep early exit available on long inputs. The longer all-veto path merits
+a separate experiment with more than one dictionary and edit density.

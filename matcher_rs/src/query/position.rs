@@ -243,7 +243,9 @@ impl Compiled {
                         None => ControlFlow::Continue(true),
                     };
                 }
-                if separate {
+                // In a single witness window stable scalar labels can
+                // settle both scopes without a second normalization pass.
+                if separate && (group.normalized.is_none() || text.len() >= 2 * WITNESS_PREFIX) {
                     return ControlFlow::Continue(false);
                 }
             }

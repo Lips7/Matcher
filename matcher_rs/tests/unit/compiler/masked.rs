@@ -535,3 +535,45 @@ fn joined_masks_check_late_raw_hits_and_vetoes_across_lanes() {
         }
     }
 }
+
+#[test]
+fn scalar_witness_keeps_counts_and_late_vetoes_across_window_sizes() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "猫&犬~雨")
+        .add_expression(2, Transform::NORMALIZE, "猫{2,}&会社~雪")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.normalized.is_some() && group.raw_words.is_empty());
+    assert!(group.tagged_ids("猫").is_none());
+    for size in [24, 127, 128, 255, 256, 257] {
+        for (head, tail, expected) in [
+            ("猫㍿", "猫", Some(2)),
+            ("猫㍿", "", None),
+            ("猫㍿猫", "雪", None),
+            ("猫犬", "雪", Some(1)),
+            ("猫犬㍿猫", "雨雪", None),
+        ] {
+            let text = format!("{head}{}{tail}", " ".repeat(size - head.len() - tail.len()));
+            assert_eq!(m.find_any(&text), expected);
+            assert_eq!(m.is_match(&text), expected.is_some());
+            assert_eq!(m.batch_is_match(&[&text, ""]), [expected.is_some(), false]);
+        }
+    }
+}
+
+#[test]
+fn scalar_witness_can_finish_in_either_scope() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "猫&犬")
+        .add_expression(2, Transform::NORMALIZE, "猫&会社")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.early_witness && group.normalized.is_some() && group.raw_words.is_empty());
+    for (head, expected) in [("猫㍿", Some(2)), ("猫犬", Some(1)), ("猫", None)] {
+        let text = format!("{head}{}", " ".repeat(255 - head.len()));
+        assert_eq!(m.find_any(&text), expected);
+        assert_eq!(m.is_match(&text), expected.is_some());
+    }
+}
