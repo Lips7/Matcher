@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+repo=$(git rev-parse --show-toplevel)
+export PYTHONPATH="$repo/scripts/perf" PYTHONDONTWRITEBYTECODE=1
+cd "$repo/research"
+sha256sum --quiet -c CHECKSUMS
+(cd dispatch;sha256sum --quiet -c SHA256SUMS)
+python3 -B evidence/verify.py "$repo"
+for name in literal25 ordinal25 ready25;do cmp proof/oracle.tsv "proof/$name.tsv";done
+test "$(wc -l <proof/oracle.tsv)" = 577
+for name in literal25 ready25;do cmp hold/oracle.tsv "hold/$name.tsv";done
+test "$(wc -l <hold/oracle.tsv)" = 61
+(cd certify;sha256sum --quiet -c preregistered runs/*.sha256;python3 -B report.py|cmp - report.txt)
+test "$(find certify/runs -name '*.tsv'|wc -l)" = 8
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/index";rmdir "$tmp"' EXIT
+export GIT_INDEX_FILE=$tmp/index
+for patch in component/component25-all.patch dispatch/dispatch24-all.patch evidence/{literal,ready,ordinal}25-all.patch;do
+    git -C "$repo" read-tree 7859a5c6
+    git -C "$repo" apply --cached --check "$PWD/$patch"
+done
+echo 'Verified 5 source patches, 8 paired tables and both reference sets'

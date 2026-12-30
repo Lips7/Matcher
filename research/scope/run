@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;B=$s/batchlab
+cd "$O/twentyfifth/scope"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1 MATCHER_BENCH_DATA=$PWD/prepared/data
+sha256sum --quiet -c preregistered worker.sha256
+(cd prepared/data/external;sha256sum --quiet -c ../../generated.sha256)
+lane(){
+ local cpu=$1 t dst p
+ for p in plans/$cpu-*.tsv;do
+   dst=runs/${p##*/}
+   if test -s "$dst.sha256";then sha256sum --quiet -c "$dst.sha256";continue;fi
+   test ! -e "$dst"
+   t=$(mktemp -d pending.XXXXXXXX)
+   flock "$O/verified/cpu-$cpu.lock" python3 -B measure.py "$p" "$B/profile-on-solid16" "$cpu" "$t/raw"
+   sha256sum --quiet -c worker.sha256 preregistered
+   mv "$t/raw" "$dst";rmdir "$t"
+   sha256sum "$dst" >"$dst.sha256"
+   echo "$p done"
+ done
+}
+jobs=()
+for i in 0 1 2 3 4;do lane "$i" &jobs+=("$!");done
+for j in "${jobs[@]}";do wait "$j";done
+sha256sum --quiet -c worker.sha256 preregistered runs/*.sha256
+touch all.done

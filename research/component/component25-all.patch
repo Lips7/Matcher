@@ -1,0 +1,293 @@
+diff --git a/matcher_rs/src/compiler/facts.rs b/matcher_rs/src/compiler/facts.rs
+index a1675252..74040395 100644
+--- a/matcher_rs/src/compiler/facts.rs
++++ b/matcher_rs/src/compiler/facts.rs
+@@ -10,6 +10,16 @@ pub(crate) struct Facts {
+     heads: Vec<usize>,
+     next: Vec<usize>,
+     pub(crate) masks: Option<Box<RuleBlocks>>,
++    pub(crate) witness: Box<[Witness]>,
++}
++
++// A private positive component can finish without a nomination. Rule
++// indices here are internal slots, not caller IDs.
++#[derive(Clone, Copy)]
++pub(crate) enum Witness {
++    General,
++    Single(u32),
++    Pair { rule: u32, mate: u32 },
+ }
+ 
+ // Pack sixteen rules per word. In each four-bit field the low three
+@@ -163,11 +173,56 @@ impl Layout {
+             heads,
+             next,
+             masks: None,
++            witness: Box::default(),
+         }
+     }
+ }
+ 
+ impl Facts {
++    pub(super) fn prepare_witness(&mut self, rules: &[CompiledRule]) {
++        if self.terms.is_empty()
++            || self.heads.len() > u32::MAX as usize
++            || rules.len() > u32::MAX as usize
++        {
++            return;
++        }
++        // Count *all* uses after interning, including vetoes and rules
++        // nominated by another fact. Sharing a spelling alone is harmless.
++        let mut uses = vec![0u8; self.heads.len()];
++        for &fact in &self.terms {
++            uses[fact] = uses[fact].saturating_add(1);
++        }
++        let mut actions = Vec::new();
++        for (i, spec) in rules.iter().enumerate() {
++            if spec.has_negative || spec.positive > 2 {
++                continue;
++            }
++            let terms = self.conditions(rules, i);
++            if terms.iter().any(|&f| uses[f] != 1) {
++                continue;
++            }
++            if actions.is_empty() {
++                actions.resize(uses.len(), Witness::General);
++            }
++            let rule = i as u32;
++            match *terms {
++                [a] => actions[a] = Witness::Single(rule),
++                [a, b] => {
++                    actions[a] = Witness::Pair {
++                        rule,
++                        mate: b as u32,
++                    };
++                    actions[b] = Witness::Pair {
++                        rule,
++                        mate: a as u32,
++                    };
++                }
++                _ => unreachable!(),
++            }
++        }
++        self.witness = actions.into_boxed_slice();
++    }
++
+     pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
+             return;
+diff --git a/matcher_rs/src/compiler/mod.rs b/matcher_rs/src/compiler/mod.rs
+index 3ebfbee0..a1cf520e 100644
+--- a/matcher_rs/src/compiler/mod.rs
++++ b/matcher_rs/src/compiler/mod.rs
+@@ -11,6 +11,7 @@ mod plan;
+ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroUsize, ops::Deref, sync::Arc};
+ 
+ pub(crate) use anchors::AnchorPlan;
++pub(crate) use facts::Witness;
+ pub(crate) use frontier::{Check, Owner, Start, Starts};
+ use input::InputPlan;
+ pub(crate) use masked::RuleMasks;
+@@ -458,6 +459,7 @@ impl Compiled {
+         if matches!(input, InputPlan::Combined(_))
+             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
+         {
++            facts.prepare_witness(&rules);
+             facts.prepare_masks(&rules);
+         }
+         let evaluation_plan = if literal_exists
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index acd663d5..443169df 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -254,7 +254,7 @@ impl Compiled {
+                     continue;
+                 }
+                 if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
+-                    scratch.ids.notify(self, target.fact, true)?;
++                    scratch.ids.folded_witness(self, target.fact)?;
+                 }
+             }
+             ControlFlow::Continue(())
+@@ -332,7 +332,7 @@ impl Compiled {
+                             .iter()
+                             .any(u8::is_ascii_uppercase)
+                     {
+-                        scratch.ids.notify(self, target.fact, true)?;
++                        scratch.ids.folded_witness(self, target.fact)?;
+                     }
+                 }
+                 ControlFlow::Continue(())
+diff --git a/matcher_rs/src/query/scratch.rs b/matcher_rs/src/query/scratch.rs
+index b23e5655..1f8c533d 100644
+--- a/matcher_rs/src/query/scratch.rs
++++ b/matcher_rs/src/query/scratch.rs
+@@ -74,8 +74,33 @@ impl Ids {
+         if matches!(goal, super::stream::Goal::MaskedIds) {
+             self.mask_fact(compiled, fact);
+             ControlFlow::Continue(())
++        } else if witness {
++            self.folded_witness(compiled, fact)
+         } else {
+-            self.notify(compiled, fact, witness)
++            self.notify(compiled, fact, false)
++        }
++    }
++
++    // Only a joined witness delivers every completed fact through this
++    // collector. Keep partial pairs in the usual bitmap so a speculative
++    // restart clears them together with the other evidence.
++    #[inline(never)]
++    pub(super) fn folded_witness(
++        &mut self,
++        compiled: &Compiled,
++        fact: usize,
++    ) -> ControlFlow<usize> {
++        use crate::compiler::Witness;
++        match compiled.facts.witness.get(fact).copied() {
++            Some(Witness::Single(rule)) => ControlFlow::Break(rule as usize),
++            Some(Witness::Pair { rule, mate }) => {
++                if self.proved.mark_growing(fact) && self.proved.contains(mate as usize) {
++                    ControlFlow::Break(rule as usize)
++                } else {
++                    ControlFlow::Continue(())
++                }
++            }
++            _ => self.notify(compiled, fact, true),
+         }
+     }
+ 
+diff --git a/matcher_rs/tests/unit/query/scratch.rs b/matcher_rs/tests/unit/query/scratch.rs
+index 855b2d17..33778f19 100644
+--- a/matcher_rs/tests/unit/query/scratch.rs
++++ b/matcher_rs/tests/unit/query/scratch.rs
+@@ -356,3 +356,129 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
+         assert_eq!(rule.match_ids(text).len(), usize::from(allowed));
+     }
+ }
++
++#[test]
++fn private_joint_witnesses_skip_nominations_in_both_orders() {
++    use crate::{Matcher, Transform as T, compiler::Witness};
++    use std::ops::ControlFlow::{Break, Continue};
++
++    let m = Matcher::builder()
++        .add_expression(1, T::NONE, r"\bcat\b")
++        .add_expression(2, T::NORMALIZE, "red|blue&ss{2,}")
++        .add_expression(3, T::NORMALIZE, "mist&sun")
++        .add_expression(4, T::NORMALIZE, "moon~mist")
++        .add_expression(5, T::NONE, "moon~exit")
++        .add_expression(6, T::NORMALIZE, "sun&rain")
++        .add_expression(u32::MAX, T::NORMALIZE, "sea{2,}")
++        .build()
++        .unwrap();
++    let c = &m.compiled;
++    assert!(c.joint_fold().unwrap().source_witness);
++    let facts = |id| c.facts.conditions(c.general_rules(), id);
++    let mut ids = super::Ids::default();
++    let &[a, b] = facts(1) else { panic!() };
++    for (first, last) in [(a, b), (b, a)] {
++        ids.clear();
++        assert_eq!(ids.folded_witness(c, first), Continue(()));
++        assert_eq!(ids.folded_witness(c, first), Continue(()));
++        assert!(ids.nominations.is_empty());
++        assert_eq!(ids.live, 0);
++        assert_eq!(ids.folded_witness(c, last), Break(1));
++        ids.clear();
++        assert_eq!(ids.folded_witness(c, last), Continue(()));
++    }
++    for id in [0, 6] {
++        ids.clear();
++        let fact = facts(id)[0];
++        assert_eq!(ids.folded_witness(c, fact), Break(id));
++        assert!(!ids.proved.contains(fact));
++    }
++    for id in 2..=5 {
++        for &fact in facts(id) {
++            assert!(matches!(c.facts.witness[fact], Witness::General));
++        }
++    }
++}
++
++#[test]
++fn private_pairs_survive_projection_and_never_span_restarts_or_documents() {
++    use crate::{Matcher, Transform as T};
++
++    for raw in [r"\bcat\b", r"\bCat\b"] {
++        let entries = [
++            (0, T::NONE, raw),
++            (1, T::NORMALIZE, "red|blue&ss{2,}"),
++            (2, T::NORMALIZE, "mist&sun"),
++            (3, T::NORMALIZE, "moon~mist"),
++            (4, T::NONE, "moon~exit"),
++            (5, T::NORMALIZE, "sun&rain"),
++            (6, T::NORMALIZE, "tiny{1}"),
++            (u32::MAX, T::NORMALIZE, "sea{2,}"),
++        ];
++        let m = entries
++            .into_iter()
++            .fold(Matcher::builder(), |builder, (id, t, expr)| {
++                builder.add_expression(id, t, expr)
++            })
++            .build()
++            .unwrap();
++        let singles = entries.map(|(id, t, expr)| {
++            Matcher::builder()
++                .add_expression(id, t, expr)
++                .build()
++                .unwrap()
++        });
++        let c = &m.compiled;
++        assert!(
++            c.joint_fold()
++                .or_else(|| c.combined_index())
++                .unwrap()
++                .source_witness
++        );
++        for pad in [0, 127, 128, 384, 513, 4096] {
++            let gap = ".".repeat(pad);
++            let docs = [
++                ("red", "ss™"),
++                ("ss", "ss"),
++                ("red", "ßß"),
++                ("ss ss", "ＢＬＵＥ"),
++                ("BLUE", "ss ss"),
++                ("moon", "ＭＩＳＴ exit"),
++                ("mist", "SUN"),
++                ("moon", "exit"),
++                ("sun", "rain"),
++                ("tiny", "ＴＩＮＹ"),
++                ("Cat", "cat"),
++                ("SEA", "ＳＥＡ"),
++                ("red", ""),
++            ]
++            .map(|(head, tail)| format!("{head}{gap}{tail}"));
++            let texts = docs.each_ref().map(String::as_str);
++            let any = m.batch_find_any(&texts);
++            let found = m.batch_is_match(&texts);
++            for (i, text) in texts.into_iter().enumerate() {
++                let hits = singles
++                    .iter()
++                    .filter_map(|one| one.find(text))
++                    .collect::<Vec<_>>();
++                let ids = hits.iter().map(|h| h.id).collect::<Vec<_>>();
++                for winner in [m.find_any(text), any[i]] {
++                    assert_eq!(winner.is_some(), !hits.is_empty());
++                    assert!(winner.is_none_or(|id| ids.contains(&id)));
++                }
++                assert_eq!(m.is_match(text), !hits.is_empty());
++                assert_eq!(found[i], !hits.is_empty());
++                let mut all = m.match_ids(text);
++                all.sort_unstable();
++                assert_eq!(all, ids);
++                let mut positions = m.find_all(text);
++                positions.sort_by_key(|m| m.id);
++                assert_eq!(positions, hits);
++                assert_eq!(
++                    m.find(text),
++                    hits.into_iter().min_by_key(|m| (m.start, m.end, m.id))
++                );
++            }
++        }
++    }
++}

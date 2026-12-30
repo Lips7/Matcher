@@ -1,0 +1,149 @@
+diff --git a/matcher_rs/src/query/position.rs b/matcher_rs/src/query/position.rs
+index acd663d5..162c6d19 100644
+--- a/matcher_rs/src/query/position.rs
++++ b/matcher_rs/src/query/position.rs
+@@ -426,8 +426,21 @@ impl Compiled {
+             // Stable labels and the projected tail share pattern ordinals.
+             scratch.patterns.begin(0);
+         }
++        // Only stable non-ASCII scalar dictionaries with no transformed
++        // guards can ignore edits producing solely ASCII. A clean probe
++        // reuses the ordinary trie and its existing evidence callback.
++        let pending = if RETIRE
++            && !REMAPPED
++            && group.normalized.is_some()
++            && group.normalization_check == Some(crate::views::NON_ASCII_FOLD)
++        {
++            crate::views::pending_non_ascii_fold(text)
++        } else {
++            Some(text)
++        };
+         // Keep the interleaved byte DFA for complete blocks.
+         if !prefix
++            && let Some(rest) = pending
+             && let Some(index) = &group.normalized
+             && (witness
+                 || text.len() < crate::search::MIN_EVIDENCE_BYTES
+@@ -437,7 +450,9 @@ impl Compiled {
+             // only if normalization cannot create an occurrence either.
+             if !REMAPPED && group.index.scalar_start(text).is_none() {
+                 let bits = group.normalization_check.unwrap_or(group.pipeline.bits());
+-                if bits == 0 || !crate::views::may_change(text, bits) {
++                // Only the edit test can skip the certified prefix. A
++                // later edit can still finish a word that started there.
++                if bits == 0 || !crate::views::may_change(rest, bits) {
+                     return ControlFlow::Continue(true);
+                 }
+             }
+@@ -464,9 +479,11 @@ impl Compiled {
+             } else {
+                 tail
+             };
+-            // The folded DFA maps ASCII case in its byte classes. This
+-            // preserves all boundaries and offsets when no other edit is needed.
+-            let view = if group.ascii_folded {
++            let view = if pending.is_none() {
++                Transform::NONE.projected_with(input, &mut scratch.projection)
++            } else if group.ascii_folded {
++                // The folded DFA maps ASCII case in its byte classes. This
++                // preserves all boundaries and offsets when no other edit is needed.
+                 Projected::folded(input, &mut scratch.projection)
+             } else if !REMAPPED
+                 && let crate::search::Index::Prefix(prefix) = &group.index
+diff --git a/matcher_rs/src/views/mapping/mod.rs b/matcher_rs/src/views/mapping/mod.rs
+index 796983e3..4195d282 100644
+--- a/matcher_rs/src/views/mapping/mod.rs
++++ b/matcher_rs/src/views/mapping/mod.rs
+@@ -189,6 +189,16 @@ fn untested(text: &str, _bits: u16) -> &str {
+     text
+ }
+ 
++// A stable non-ASCII dictionary may borrow the input if no replacement
++// contains a non-ASCII scalar. Let the vector probe reject a clean prefix,
++// but never start an unbounded scalar preflight on a dense block. The
++// largest vector step leaves at most 64 bytes after a successful scan.
++pub(crate) fn pending_non_ascii_fold(text: &str) -> Option<&str> {
++    let bit = super::NON_ASCII_FOLD;
++    let rest = untested(text, bit);
++    (rest.len() > 64 || may_change(rest, bit)).then_some(rest)
++}
++
+ pub(crate) fn may_change(text: &str, bits: u16) -> bool {
+     changed_suffix(text, bits).is_some()
+ }
+diff --git a/matcher_rs/src/views/mod.rs b/matcher_rs/src/views/mod.rs
+index 470bdd92..8e66776e 100644
+--- a/matcher_rs/src/views/mod.rs
++++ b/matcher_rs/src/views/mod.rs
+@@ -62,7 +62,9 @@ pub(crate) use mapping::{
+     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
+     romanization_preserves,
+ };
+-pub(crate) use mapping::{may_change, normalization_keys, required::Required};
++pub(crate) use mapping::{
++    may_change, normalization_keys, pending_non_ascii_fold, required::Required,
++};
+ mod pipeline;
+ mod prefix;
+ mod projection;
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index a476ae94..b3021ffe 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1873,6 +1873,25 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
+             );
+         }
+     }
++    // Both scopes can use the same raw proof on an edit-free input.
++    // A late edit may also complete a count or invalidate a prior proof.
++    for pad in [4095, 4096, 4097, 4159, 4160] {
++        for (head, tail, want) in [
++            ("αα", "Ａß", &[1u32, 2][..]),
++            ("α", "𝛃", &[2]),
++            ("αα", "𝛄", &[1]),
++            ("𝛂", "β", &[2]),
++            ("α", "γβ", &[]),
++            ("αß", "β", &[1, 2]),
++        ] {
++            let source = format!("{head}{}{tail}", " ".repeat(pad));
++            let hits = checked_positions(&matcher, &source);
++            assert!(
++                hits.iter().map(|h| h.id).eq(want.iter().copied()),
++                "{pad} {head} {tail}"
++            );
++        }
++    }
+     // A later original lead must not truncate an earlier mapped initial.
+     assert_eq!(group.index.scalar_start("𝛂α"), Some(4));
+     let hits = checked_positions(&matcher, "𝛂α");
+diff --git a/matcher_rs/tests/unit/views/mapping.rs b/matcher_rs/tests/unit/views/mapping.rs
+index 0c1327e2..ceac6f49 100644
+--- a/matcher_rs/tests/unit/views/mapping.rs
++++ b/matcher_rs/tests/unit/views/mapping.rs
+@@ -46,6 +46,26 @@ fn scalar_transform(text: &str, stage: &Mapping) -> Option<String> {
+     changed.then_some(output)
+ }
+ 
++#[test]
++fn non_ascii_fold_probe_only_skips_certified_scalars() {
++    let changed = |c| NORMALIZE.lookup(c).is_some_and(|s| !s.is_ascii());
++    for edge in [15, 16, 31, 32, 63, 64, 65, 127, 128, 4095, 4096] {
++        for head in [" ", "α", "क"] {
++            for key in ["ß", "Ａ", "㍿", "𝛂", "🙂"] {
++                for pad in [0, 1, 63, 64, 65, 4096] {
++                    let text = format!("{}{key}{}", head.repeat(edge), " ".repeat(pad));
++                    let rest = pending_non_ascii_fold(&text).unwrap_or_default();
++                    let clear = text.strip_suffix(rest).unwrap();
++                    assert!(!clear.chars().any(changed));
++                    if rest.len() <= 64 {
++                        assert_eq!(!rest.is_empty(), text.chars().any(changed));
++                    }
++                }
++            }
++        }
++    }
++}
++
+ #[test]
+ fn romanize_values_have_space_boundaries() {
+     for offsets in ROMANIZE.offsets.windows(2) {

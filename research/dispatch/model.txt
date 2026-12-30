@@ -1,0 +1,15 @@
+table SHA256 95d45eb8ea39bbb5e48c98ae44ef4c57eeabfd16d5b0b51be2e5dd7f780bd35c
+checked UTF-8 boundary combinations 1960
+width cohort docs raw unresolved
+0 ar 24 0 24
+16 ar 24 24 0
+32 ar 24 24 0
+64 ar 24 24 0
+0 he 18 0 18
+16 he 18 18 0
+32 he 18 18 0
+64 he 18 18 0
+0 hi 24 0 24
+16 hi 24 0 24
+32 hi 24 0 24
+64 hi 24 0 24

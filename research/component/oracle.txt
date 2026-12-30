@@ -1,0 +1,1 @@
+cheap=11031 docs=13347 early=17394 graphs=9 possible=33711 prefixes=59532

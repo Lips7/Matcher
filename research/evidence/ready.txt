@@ -1,0 +1,11 @@
+dictionaries {'project': 42, 'stream': 6}
+group docs active active_positive norm_out avoided alias_out mixed_identity mixed_avoided
+all 9783 8454 8334 210606 177203 3495 211 941
+long 976 859 859 80450 68575 956 0 0
+medium 3598 3148 3147 90138 75576 1801 0 0
+novel 7176 5847 5799 161837 128434 0 99 563
+project 8454 8454 8334 177203 177203 3495 142 627
+short 5209 4447 4328 40018 33052 738 211 941
+stream 1329 0 0 33403 0 0 69 314
+unseen 2607 2607 2535 48769 48769 3495 112 378
+counterexample search {'rows': 15792, 'uses': 173712, 'outputs': 80741, 'repeats': 51797, 'source_ties': 9926}

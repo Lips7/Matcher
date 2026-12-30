@@ -1,0 +1,24 @@
+archive/matcher-ongoing-01 908977da448d2ba709f3de40084da560766b42b2 61
+archive/matcher-ongoing-02 067ffcd194360243fc011af021c13cdd276b04a4 35
+archive/matcher-ongoing-03 46c0946413fc115d7bbfe056deebd24775ca80b6 18
+archive/matcher-ongoing-04 006bcfbbf90c98bb184b3afd83d155e5b489d5c6 44
+archive/matcher-ongoing-05 1c2501127e812ae2aabd3cf5f4250c093366feac 16
+archive/matcher-ongoing-06 b3af92c31628c25ca6d50a7d2e5c5e8b9e140f69 26
+archive/matcher-ongoing-07 dc188b6ef8936edd7f8440902610e6f764d115d5 34
+archive/matcher-ongoing-08 859e5c869f6a98a53520b18326e4d0d041e3772a 20
+archive/matcher-ongoing-09 7347136026938e4a035da426b22ed4d12773f2e3 28
+archive/matcher-ongoing-10 fe03d5a3697b869f7bb7add72bc8b68e10f74820 12
+archive/matcher-ongoing-11 989173b5bd7200371d42f721efefcd88f843a2bf 49
+archive/matcher-ongoing-12 5d90696c085beb65c09dc3bc17843ccb87c64b39 23
+archive/matcher-ongoing-13 dcc8f70fa126a3b60fda6f8e17690fb963f2fa4b 15
+archive/matcher-ongoing-14 7a836f11b2c8e8dff43cc4c29068a08ed11fe0cc 11
+archive/matcher-ongoing-15 76ba9be604c63578b6be9f3ea599e9ade5a62f61 15
+archive/matcher-ongoing-16-release fd61a2f065575d1ccf33682b56b6f588c4d52c9f 17
+patches 424 unique 346 added lines matching query 0
+group.single_posting_literals()
+7350ae74 perf(matcher): specialize literal scans by query and defer result allocation
+first_group && group.single_posting_literals()
+3cbe9640 perf: share condition evidence across views and resolve standalone query plans directly
+self.subscribers.len() == self.rules.len()
+5a69a895 refactor: centralize stream selection and literal ID collection
+7350ae74 perf(matcher): specialize literal scans by query and defer result allocation

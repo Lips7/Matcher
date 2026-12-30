@@ -1,0 +1,63 @@
+#!/bin/bash
+set -euo pipefail
+repo=/workspace/Matcher;s=/workspace/scratch;O=$s/ongoing;r=$O/twentyfifth
+cd "$r"
+tag=archive/matcher-evidence-24-25
+base=$(git -C "$repo" rev-parse 2eb0cb37)
+test ! -e release-prep
+test -z "$(git -C "$repo" tag -l "$tag")";test -z "$(git -C "$repo" ls-remote origin "refs/tags/$tag")"
+dir=$r/release-prep;d=$dir/research
+mkdir -p "$d"/{component,proof,reference,hold,scope,dispatch}
+cp -r literal/evidence "$d/"
+cp -r ../twentyfourth/dispatch/. "$d/dispatch/"
+cp -r ../twentyfourth/certify "$d/"
+cp ../twentyfourth/dispatch24-isolated.log "$d/dispatch/"
+cp component25-{all.patch,isolated.log} "$d/component/"
+cp independent/{strata.tsv,pre.txt,exposure.py,exposure.txt,graph.py,graph.txt,oracle.py,oracle.txt,evaluate.py,results.tsv} "$d/component/"
+cp scope/{generate.py,oracle.rs,oracle,plan.md,measure.py,report.py,sensitivity.py,run} "$d/scope/"
+cp scope/prepared/{source.tsv,cross.tsv,generated.sha256} "$d/scope/"
+cp reserve/{generate.py,fetch.py,README.md} "$d/reference/"
+mkdir "$d/reference/prepared"
+cp reserve/prepared/{aggregate,cross,provenance}.tsv "$d/reference/prepared/"
+cp hold/{prepare.py,plan.md,generated.sha256} "$d/hold/"
+cp {paired.py,seal-prototypes} "$d/"
+cp simulation/choose.py "$d/proof/"
+for name in literal25 ready25 ordinal25;do
+    cmp "literal/evidence/$name-all.patch" "$name-all.patch"
+    test -f "scope/$name-oracle.done"
+    cmp scope/oracle.tsv "scope/$name.tsv"
+    cp "scope/$name.tsv" "$d/proof/"
+done
+cp scope/oracle.tsv "$d/proof/"
+for name in literal25 ready25;do
+    test -f "hold/$name-oracle.done";cmp hold/oracle.tsv "hold/$name.tsv";cp "hold/$name.tsv" "$d/hold/"
+done
+cp hold/oracle.tsv "$d/hold/"
+cp prototype-notes.md "$d/README.md"
+cp verify-checkpoint "$d/verify"
+(cd "$d"; if rg -l --hidden -e 'gh[pousr]_[A-Za-z0-9]{25,}|BEGIN [A-Z ]*PRIVATE KEY|https?://[^/@ ]+:[^ /@]+@|Bearer [A-Za-z0-9._-]{15,}' .;then exit 1;fi
+test -z "$(find . \( -type l -o -name '*.rules' -o -name '*.docs' -o -name '*.conllu' -o -name '*.bin' -o -name '*.pyc' \) -print -quit)"
+find . -type f ! -name CHECKSUMS -print0|LC_ALL=C sort -z|xargs -0 sha256sum >CHECKSUMS)
+cd "$repo";test -z "$(git status --porcelain)";test "$(git branch --show-current)" = perf/matcher
+git merge-base --is-ancestor "$base" HEAD
+export GIT_INDEX_FILE=$dir/index
+git read-tree "$base"
+git --git-dir="$(git rev-parse --absolute-git-dir)" --work-tree="$dir" add -f -- research
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+rev=$(git commit-tree "$tree" -p "$base" -m 'Retain first-change dispatch counterexample, query prototypes and cross-contract oracles')
+echo "$rev" >"$r/checkpoint.rev"
+git diff --name-only "$base" "$rev" |awk '!/^research\//{exit 1}'
+git worktree add -q --detach "$r/recovery25" "$rev"
+(cd "$r/recovery25";bash research/verify;test -z "$(git status --porcelain)")
+git worktree remove "$r/recovery25"
+git tag -a "$tag" "$rev" -m 'Query research and independent validation. Candidates remain unmerged.'
+bundle=/workspace/Matcher-ongoing-25-sources.bundle
+test ! -f "$bundle"
+git bundle create "$bundle" "refs/tags/$tag" "^$base"
+git bundle verify "$bundle"
+sha256sum "$bundle" >"$bundle.sha256"
+git push origin "refs/tags/$tag"
+git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" |tee "$r/checkpoint-remote"
+test "$rev" = "$(sed -n '2p' "$r/checkpoint-remote"|cut -f1)"
+echo 'Prototype checkpoint verified'

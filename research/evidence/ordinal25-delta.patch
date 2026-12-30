@@ -1,0 +1,103 @@
+diff --git a/matcher_rs/src/compiler/input.rs b/matcher_rs/src/compiler/input.rs
+index 3afd85aa..bf697688 100644
+--- a/matcher_rs/src/compiler/input.rs
++++ b/matcher_rs/src/compiler/input.rs
+@@ -105,7 +105,6 @@ pub(super) struct InputViews {
+ pub(crate) struct FoldedLiterals {
+     pub index: crate::search::Index,
+     pub ascii_folded: bool,
+-    pub offsets: Box<[usize]>,
+     pub postings: Box<[LiteralPosting]>,
+ }
+ 
+@@ -141,18 +140,15 @@ impl FoldedLiterals {
+             rows.push((key, LiteralPosting { id: rule.id(), raw }));
+         }
+         rows.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+-        let mut keys = Vec::with_capacity(rows.len());
+-        let mut offsets = Vec::with_capacity(rows.len() + 1);
+-        offsets.push(0);
+-        let mut end = 0;
+-        for bucket in rows.chunk_by(|a, b| a.0 == b.0) {
+-            if bucket.len() >= super::SHARED_FACT_FANOUT {
+-                return None;
+-            }
+-            keys.push(bucket[0].0.as_ref());
+-            end += bucket.len();
+-            offsets.push(end);
++        if rows
++            .chunk_by(|a, b| a.0 == b.0)
++            .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
++        {
++            return None;
+         }
++        // Both DFA and trie output chains include every ordinal for equal
++        // keys. One ordinal now names exactly one posting and one rule.
++        let keys: Vec<_> = rows.iter().map(|row| row.0.as_ref()).collect();
+         let (index, ascii_folded) = if crate::views::NORMALIZE_ASCII_FOLD_SAFE
+             && let Some(index) = Index::build_ascii_folded(&keys).ok()?
+         {
+@@ -167,7 +163,6 @@ impl FoldedLiterals {
+         Some(Box::new(Self {
+             index,
+             ascii_folded,
+-            offsets: offsets.into_boxed_slice(),
+             postings: rows.into_iter().map(|(_, posting)| posting).collect(),
+         }))
+     }
+diff --git a/matcher_rs/src/query/literals/mod.rs b/matcher_rs/src/query/literals/mod.rs
+index e1d35207..001ee2c9 100644
+--- a/matcher_rs/src/query/literals/mod.rs
++++ b/matcher_rs/src/query/literals/mod.rs
+@@ -55,30 +55,28 @@ impl FoldedLiterals {
+             seen.begin(0);
+             let mut remaining = self.postings.len();
+             let _ = self.index.group_hits(&view.text, |pattern, span| {
+-                let mut source = None;
+-                for slot in self.offsets[pattern]..self.offsets[pattern + 1] {
+-                    if seen.contains(slot) {
+-                        continue;
+-                    }
+-                    let range = source.get_or_insert_with(|| view.original(span.clone()));
+-                    let posting = &self.postings[slot];
+-                    if let Some(word) = &posting.raw
+-                        && text[range.clone()] != **word
+-                    {
+-                        continue;
+-                    }
+-                    seen.mark_growing(slot);
+-                    emit(Match {
+-                        id: posting.id,
+-                        start: range.start,
+-                        end: range.end,
+-                    });
+-                    remaining -= 1;
+-                    if remaining == 0 {
+-                        return ControlFlow::Break(());
+-                    }
++                if seen.contains(pattern) {
++                    return ControlFlow::Continue(());
++                }
++                let range = view.original(span);
++                let posting = &self.postings[pattern];
++                if let Some(word) = &posting.raw
++                    && text[range.clone()] != **word
++                {
++                    return ControlFlow::Continue(());
++                }
++                seen.mark_growing(pattern);
++                emit(Match {
++                    id: posting.id,
++                    start: range.start,
++                    end: range.end,
++                });
++                remaining -= 1;
++                if remaining == 0 {
++                    ControlFlow::Break(())
++                } else {
++                    ControlFlow::Continue(())
+                 }
+-                ControlFlow::Continue(())
+             });
+             view.recycle(&mut scratch.projection);
+         });

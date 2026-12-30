@@ -1,0 +1,8 @@
+NORMALIZE.txt 213d1eb579b7b88cdd1ddf6eb20234c66d3a958b58e8c07bfc799ab85dae3ca3
+source.tsv 383b980dc831bb7138c0ed5456f16e23eb2ed8cc0228c679d47e6d1dab597dac
+cross.tsv 1d20a6401cc8dd2d6108b91bb15964cac6e9322e20bcd2daf214332cdf000640
+generated.sha256 4cd4490d7c0c7331f7a9f6b132e1cf8fc7d88eb877005a27661f12df761fbeb7
+oracle.tsv 84390e7713be8bb51cbec58b5a1d1fddc51bab3bbe6bd29dd1e942d38bbd87e9
+oracle 576 comparisons across four contracts 144 {'raw_outputs': 195049, 'mixed_outputs': 202678, 'norm_outputs': 210606}
+mixed shape {'ascii_dfa': 27, 'small_dense': 11, 'ordinary_plan': 9, 'fallback': 1}
+mixed payload {'offsets': 119448, 'postings': 359616, 'raw_payload': 75222, 'extra_patterns': 100, 'patterns': 14984}

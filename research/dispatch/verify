@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+repo=${1:-/workspace/Matcher}
+fmt=${RUSTFMT:-/workspace/scratch/rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustfmt}
+patch=$PWD/dispatch24-all.patch
+mapfile -t paths < <(sed -n 's|^--- a/||p' "$patch")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git -C "$repo" archive "$(cat revision)" rustfmt.toml "${paths[@]}" | tar -xf - -C "$tmp"
+git -C "$tmp" apply --check --whitespace=error "$patch"
+git -C "$tmp" apply --whitespace=error "$patch"
+(
+    cd "$tmp"
+    "$fmt" --edition 2024 --config-path . --config skip_children=true --check "${paths[@]}"
+)
+git -C "$tmp" apply --check --whitespace=error --reverse "$patch"
+git apply --stat "$patch"

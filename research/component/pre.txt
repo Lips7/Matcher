@@ -1,0 +1,52 @@
+group width sets eligible active docs rows activated_negative notify joined single pair rows% notify%
+books long 9 0 0 108 0 0 1837 0 0 0 0.00% 0.00%
+books medium 9 0 0 108 0 0 1588 0 0 0 0.00% 0.00%
+books short 9 0 0 108 0 0 2269 2269 0 0 0.00% 0.00%
+case long 33 33 10 687 205 0 3523 1141 175 643 29.84% 23.22%
+case medium 33 33 15 2475 1025 1 13787 6498 876 3458 41.41% 31.44%
+case short 33 33 33 4014 3824 312 18994 18994 2538 10930 95.27% 70.91%
+langs long 6 6 0 124 0 0 825 0 0 0 0.00% 0.00%
+langs medium 6 6 6 480 361 3 3795 3123 282 1377 75.21% 43.72%
+langs short 6 6 6 674 513 103 2720 2720 203 1184 76.11% 50.99%
+mixed long 18 18 18 362 295 0 5310 5310 0 1264 81.49% 23.80%
+mixed medium 18 18 18 1350 985 78 13299 13299 0 2395 72.96% 18.01%
+mixed short 18 18 18 2286 734 280 5543 5543 0 1021 32.11% 18.42%
+natural long 48 48 33 978 615 13 8841 7120 494 3431 62.88% 44.40%
+natural medium 48 48 48 3600 2764 396 21671 20810 1636 9960 76.78% 53.51%
+natural short 48 48 48 5532 3029 956 12821 12821 1086 5894 54.75% 54.44%
+ordinary long 129 105 61 2591 1115 13 29122 17049 669 5338 43.03% 20.63%
+ordinary medium 129 105 87 9705 5135 478 70439 55408 2794 17190 52.91% 28.37%
+ordinary short 129 105 105 15554 8100 1651 46958 45320 3827 19029 52.08% 48.67%
+rules long 24 0 0 440 0 0 10623 3478 0 0 0.00% 0.00%
+rules medium 24 0 0 1800 0 0 17887 11678 0 0 0.00% 0.00%
+rules short 24 0 0 3048 0 0 6880 5242 0 0 0.00% 0.00%
+software all 20 20 20 3156 2071 415 22609 22609 0 10783 65.62% 47.69%
+vocab long 9 0 0 108 0 0 151 3 0 0 0.00% 0.00%
+vocab medium 9 0 0 108 0 0 9 0 0 0 0.00% 0.00%
+vocab short 9 0 0 108 0 0 1 1 0 0 0.00% 0.00%
+api width cells active active_weight% row_share% notification_share%
+batch_is_match long 129 61 44.20% 41.21% 21.35%
+batch_is_match medium 129 87 74.74% 58.49% 36.60%
+batch_is_match short 129 105 86.79% 65.15% 49.13%
+is_match long 129 61 44.48% 41.54% 21.66%
+is_match medium 129 87 74.18% 57.94% 36.76%
+is_match short 129 105 86.71% 64.98% 49.12%
+group width per_dict_bytes_max combined_bytes
+ordinary short 36864 1010412
+ordinary medium 36864 1010412
+ordinary long 36864 1010412
+name R22_calls native_calls joined_shortcut_calls
+fr-short-mixed 3.6693 3.6693 0.2913
+en-short-mixed 3.315 3.3071 0.2441
+pt-short-mixed 2.5827 2.5827 0.3780
+hy-short-rank512n1024 3.1546 3.1546 1.7629
+zh-short-tail128 0.0709 0.0709 0.0315
+ko-short-head2048 4.0079 4.0079 2.0551
+ru-short-tail128 0.126 0.1260 0.0709
+ru-short-head512 4.3071 4.3071 1.8189
+es-short-case24 3.0866 3.0866 2.5039
+es-short-case512 4.5197 4.5197 3.2441
+en-short-case24 2.7008 2.7008 2.1024
+en-short-case512 4.3937 4.3937 3.0079
+es-short-localized 1.1102 1.1102 0.0000
+de-short-exceptions 2.4409 2.4409 0.0000
