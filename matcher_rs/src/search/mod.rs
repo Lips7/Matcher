@@ -153,6 +153,9 @@ impl Index {
     pub(crate) fn independent_prefix(words: &[&str], plan: PrefixPlan) -> Option<Self> {
         let index = if matches!(plan, PrefixPlan::Joint { .. }) {
             PrefixIndex::build(words)?
+        } else if matches!(plan, PrefixPlan::Literal) {
+            impact::Impact::literal_backend()?;
+            PrefixIndex::auxiliary(words)?
         } else {
             PrefixIndex::filtered(words)?
         };

@@ -67,6 +67,21 @@ impl PrefixIndex {
         Self::compile(words, base, false)
     }
 
+    // A literal view already has an exact fallback. Allow an auxiliary
+    // prefix table without a continuation filter within the scanner
+    // budget. Charge the rounded tag and head arrays, plus the chain,
+    // end offset and maximum copied spelling length per entry.
+    pub(super) fn auxiliary(words: &[&str]) -> Option<Box<Self>> {
+        if words.len() < 128 {
+            return Self::filtered(words);
+        }
+        let slots = words.len().checked_next_power_of_two()?;
+        if slots > super::plan::AUX_DFA_TRANSITION_BYTES / (32 + 16 * 4 + 8 + 64) {
+            return None;
+        }
+        Self::build(words)
+    }
+
     // Standalone groups retain their ordinary scanner unless we can
     // probe the four continuation bytes of the first two scalars.
     pub(super) fn filtered(words: &[&str]) -> Option<Box<Self>> {

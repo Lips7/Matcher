@@ -73,9 +73,10 @@ impl Group {
             && let Some(prefix) = self.source_prefix()
             && let Some(impact) = &prefix.impact
         {
-            // Several spellings can satisfy one rule. The source may
-            // settle all IDs long before the end of the document.
-            if matches!(goal, Goal::Ids) && !self.single_posting_literals() {
+            // A local mask can settle every ID on an early source
+            // prefix. For larger rule sets check for edits first so
+            // projection cannot require a second full document scan.
+            if matches!(goal, Goal::Ids) && self.literal_masks().is_some() {
                 return Some((prefix, Some(impact)));
             }
             if impact.clear(text) {

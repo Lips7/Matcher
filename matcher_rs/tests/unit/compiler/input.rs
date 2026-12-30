@@ -3198,3 +3198,34 @@ fn direct_position_masks_bound_guarded_facts_even_with_shared_spellings() {
         }
     }
 }
+
+#[test]
+fn wide_literal_views_preserve_shared_rows_and_normalization_edits() {
+    let mut b = Matcher::builder()
+        .add_expression(1, P::NORMALIZE, "日历|播放")
+        .add_expression(2, P::NORMALIZE, "日历|日历表")
+        .add_expression(3, P::NORMALIZE, "音乐|天气")
+        .add_expression(4, P::NORMALIZE, "狼群|银行");
+    for i in 0..510 {
+        let initial = char::from_u32(0x4e00 + i).unwrap();
+        b = b.add_expression(100 + i, P::NORMALIZE, format!("{initial}岸|{initial}湖"));
+    }
+    let m = b.build().unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(group.literal_count() > 1024);
+    #[cfg(target_arch = "x86_64")]
+    if std::is_x86_feature_detected!("avx2") {
+        assert!(group.source_prefix().is_some());
+    }
+    for n in [12, 40, 110, 128, 4000] {
+        let pad = "空".repeat(n);
+        for winner in ["日历", "㏠历"] {
+            let text = format!("{pad}{winner}表一岸音乐播放{pad}");
+            check_proofs(
+                &m,
+                &text,
+                &[(1, winner), (2, winner), (3, "音乐"), (100, "一岸")],
+            );
+        }
+    }
+}

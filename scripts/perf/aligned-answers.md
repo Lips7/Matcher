@@ -103,3 +103,31 @@ signatures and executed 3.0–7.0% fewer simulated instructions. Use the
 same three dictionaries on both partitions as controls for find_any,
 is_match, match_ids_into and find_all_into. English medium raw-only-or-25
 IDs cost 4.9% more CPU. The change does not modify the ID collector.
+
+## Testing the document cutoff
+
+Baseline ea9b2d8b. Compare with the rows selectors above for witnesses
+only (4 ms) and the following document selectors (5 ms). Keep the
+same process counts and both partitions.
+
+```bash
+docs=(evidence{,-holdout}/{zh-long,zh-sparse,en-long}-{normalized-direct,normalized-direct-256,normalized-shared-or-256,normalized-disjoint-or-1024,raw-only-or-25}/{is_match,find_any})
+```
+
+For long aligned queries, try direct raw scanning or selective scalar
+starts before general evaluation. Simply delegating on a projection
+barrier duplicates the selective start search and the prefix scan.
+Instead preserve the barrier offset, back up by the longest spelling
+length minus one byte, round toward the previous scalar boundary and
+project just that suffix. A long suffix still probes its initial 64
+bytes before projecting the whole remainder. The word abcf crossing
+the expansion in abcﬃ requires all three preceding bytes.
+
+Against ea9b2d8b technical Chinese article CPU fell 11.0% for is_match
+and 16.1% for find_any. Sparse Chinese changed +0.3% and -1.4%, English
+-1.4% and -4.6%. Relative to 7fecb302 sparse CPU was still +10.0%
+and +10.7%. On holdout sparse shared-256, simulated instructions were
+0.5% and 0.7% below 7fecb302. Returning to the short panel against
+ea9b2d8b, CPU rose 0.7% and 1.6% overall and 3.4% and 4.4% on Chinese
+short. Defer this implementation. Test an independent document helper
+that keeps tail projection outside the common short path.

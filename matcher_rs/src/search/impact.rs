@@ -12,11 +12,15 @@ pub(crate) struct Impact {
 impl Impact {
     pub(crate) const MIN_CHECK_BYTES: usize = 128;
 
+    pub(super) fn literal_backend() -> Option<simd::Backend> {
+        simd::Backend::detect().filter(|b| b.rows() >= 32)
+    }
+
     // The caller requires nonempty replacements, stable spellings and
     // no transformed guards. A disjoint replacement resets all words.
     pub(super) fn build(text: &str) -> Option<Box<Self>> {
         // Keep the ordinary preflight on the narrower backends.
-        let backend = simd::Backend::detect().filter(|b| b.rows() >= 32)?;
+        let backend = Self::literal_backend()?;
         Self::compile(backend, text.chars(), false)
     }
 
