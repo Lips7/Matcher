@@ -56,3 +56,45 @@ up IDs in the general rule table after deduplication. Chinese medium
 disjoint-or-1024 ID and position CPU rose 5.1% and 9.0% despite both
 falling over the full Chinese medium panel. Keep that width as a
 separate control for follow-up changes.
+
+## Repeated spellings on longer inputs
+
+Compare to e8eee648 with both partitions, three process pairs, four
+5 ms blocks and both binary orders. For holdout instruction counts use
+the first selector without the unsized direct case.
+
+```bash
+longids=(evidence{,-holdout}/{zh-long,zh-sparse,en-long}-normalized-{direct,direct-256,shared-or-256,scattered-or-1024,disjoint-or-1024}/match_ids_into)
+controls=(evidence{,-holdout}/{bank-short,zh-short,en-medium,zh-medium}-normalized-{direct-256,shared-or-256,disjoint-or-1024}/match_ids_into)
+```
+
+Previously, a literal group built route slots only for spellings with
+at least eight subscribers. A repeated spelling with two subscribers
+still triggered both rule lookups on every occurrence. A literal
+spelling is unconditional and its first hit delivers every subscriber.
+Use its existing index as the proof key whenever it has more than one
+subscriber. A single subscriber already has a rule membership check.
+Use distinct key ranges for a paired scan and retain the proof across
+a projected retry. Expression guards and counters keep their own routes.
+
+| Input and selector | ID CPU | ID wall | Instructions |
+| --- | ---: | ---: | ---: |
+| Chinese long shared-256 | -11.6% | -13.3% | -5.2% |
+| Chinese long scattered-1024 | -12.4% | -12.4% | -4.8% |
+| Chinese sparse shared-256 | -1.9% | -1.7% | -0.4% |
+| Chinese sparse scattered-1024 | -7.5% | -7.5% | -2.0% |
+| English long shared-256 | -25.5% | -25.8% | -21.1% |
+| English long scattered-1024 | -26.0% | -27.4% | -20.9% |
+
+All 12 instruction checks agreed on output signatures. This removes
+the literal route arrays and the intermediate hit record. After five
+distinct shared spellings, the thread's generation bitmap can now
+cover the entire selected spelling range. At 131,072 spellings the
+retained payload is 32 KiB per worker for this set.
+
+A separate 7 ms control rerun measured +12.4% and +16.3% CPU for
+Chinese short and medium disjoint-1024 IDs. Those selectors take the
+unchanged short path. Holdout instruction counts moved +0.03% and
+-0.02% respectively with matching signatures. Keep these as timing
+regressions in the controls. Instruction parity alone cannot establish
+their cause or rule out slower execution.

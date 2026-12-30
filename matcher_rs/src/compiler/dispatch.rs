@@ -1,17 +1,8 @@
 //! Translate pattern hits into rule or segment subscribers.
 use std::ops::{ControlFlow, Range};
 
-use super::{Group, LiteralHit, LiteralSubscriber, RuleIndex};
+use super::{Group, LiteralSubscriber, RuleIndex};
 use crate::syntax::{Guard, UNCONDITIONAL, boundary};
-
-impl LiteralHit<'_> {
-    pub(crate) fn rules(&self) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.subscribers
-            .iter()
-            .copied()
-            .map(LiteralSubscriber::rule)
-    }
-}
 
 impl Group {
     pub(crate) fn presence_only(&self) -> bool {
@@ -97,19 +88,6 @@ impl Group {
             }
         });
         classes
-    }
-
-    #[inline]
-    pub(crate) fn literal_hit(&self, pattern: usize) -> LiteralHit<'_> {
-        LiteralHit {
-            subscribers: self.postings(pattern),
-            fact: self
-                .route_slots
-                .get(pattern)
-                .copied()
-                .flatten()
-                .map(|i| i.get() - 1),
-        }
     }
 
     pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {

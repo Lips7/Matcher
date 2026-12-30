@@ -184,11 +184,6 @@ impl Group {
             }
             literals.push(chunk[0].0);
             if literal_exists {
-                if chunk.len() >= 8 {
-                    limits.push(1);
-                    route_slots.resize(literals.len() - 1, None);
-                    route_slots.push(NonZeroUsize::new(limits.len()));
-                }
                 if masked_literals {
                     literal_masks.push(
                         chunk

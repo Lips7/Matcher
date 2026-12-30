@@ -238,11 +238,6 @@ impl LiteralSubscriber {
     }
 }
 
-pub(crate) struct LiteralHit<'a> {
-    subscribers: &'a [LiteralSubscriber],
-    pub fact: Option<usize>,
-}
-
 #[derive(Default)]
 struct SkippedRules {
     total: usize,

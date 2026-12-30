@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     Match, RuleId,
-    compiler::{Compiled, FoldedLiterals, Group, LiteralHit, LiteralSubscriber, RuleIndex},
+    compiler::{Compiled, FoldedLiterals, Group, LiteralSubscriber},
     views::{Projected, Transform},
 };
 
@@ -443,20 +443,18 @@ impl Compiled {
         {
             let found = group.literal_exists(text);
             if found {
-                let rules = self.general_rules();
-                output.extend(group.rules.iter().map(|&id| rules[id.0].id()));
+                output.extend(group.postings(0).iter().map(|posting| posting.id));
             }
             return;
         }
-        let rules = self.general_rules();
-        let rule_count = rules.len();
+        let rule_count = self.rule_count();
         let mut seen = Seen::new(rule_count, &mut bits.rules[0]);
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text, None, false).peekable();
         while let Some(group) = groups.next() {
             let stream = group.exhaustive_stream(text, Goal::Ids, &mut groups);
-            let (extra_rules, extra_facts) = match stream {
-                Stream::Pair(next, ..) => (next.rules.len(), next.limits.len()),
+            let (extra_rules, extra_patterns) = match stream {
+                Stream::Pair(next, ..) => (next.rules.len(), next.literal_count()),
                 _ => (0, 0),
             };
             // Another view may already have proved some of these rules.
@@ -464,17 +462,17 @@ impl Compiled {
                 .saturating_add(group.rules.len())
                 .saturating_add(extra_rules)
                 .min(rule_count);
-            let mut emit = |RuleIndex(id)| {
-                if seen.insert(id) {
+            let mut emit = |posting: &LiteralSubscriber| {
+                if seen.insert(posting.rule().0) {
                     delivered += 1;
-                    output.push(rules[id].id());
+                    output.push(posting.id);
                 }
                 delivered
             };
             if group.single_literal_proof() {
                 if group.literal_exists(text) {
-                    for &id in &group.rules {
-                        emit(id);
+                    for posting in group.postings(0) {
+                        emit(posting);
                     }
                 }
             } else if !group.scan_shifts(
@@ -483,18 +481,20 @@ impl Compiled {
                 Goal::Ids,
                 |_, _, _, _| (),
                 |owner, pattern, ()| {
-                    for id in owner.pattern_rules(pattern) {
-                        emit(id);
+                    for posting in owner.postings(pattern) {
+                        emit(posting);
                     }
                 },
             ) {
-                // Fact slots are local to a group, even for a fused scan.
-                let base = group.limits.len();
-                let mut facts = Seen::new(base + extra_facts, &mut bits.facts);
-                let mut visit = |hit: LiteralHit<'_>, offset: usize| {
-                    if hit.fact.is_none_or(|id| facts.insert(offset + id)) {
-                        for id in hit.rules() {
-                            if emit(id) == limit {
+                // A spelling belongs to one view. Reuse its index directly
+                // across retries, reserving disjoint keys for a paired scan.
+                let base = group.literal_count();
+                let mut patterns = Seen::new(base + extra_patterns, &mut bits.facts);
+                let mut visit = |owner: &Group, pattern: usize, offset: usize| {
+                    let postings = owner.postings(pattern);
+                    if postings.len() == 1 || patterns.insert(offset + pattern) {
+                        for posting in postings {
+                            if emit(posting) == limit {
                                 return ControlFlow::Break(());
                             }
                         }
@@ -509,24 +509,22 @@ impl Compiled {
                             text,
                             |stage, pattern, _, _, _| {
                                 if stage == Transform::DELETE {
-                                    visit(group.literal_hit(pattern), 0)
+                                    visit(group, pattern, 0)
                                 } else {
-                                    visit(next.literal_hit(pattern), base)
+                                    visit(next, pattern, base)
                                 }
                             },
                         );
                     }
                     Stream::Single(dfa) => {
                         let _ = Transform::scan_normalize_ids(dfa, text, |pattern| {
-                            visit(group.literal_hit(pattern), 0)
+                            visit(group, pattern, 0)
                         });
                     }
                     Stream::Source(..) | Stream::Separate => {
-                        let mut one = |hit: LiteralHit<'_>| visit(hit, 0);
+                        let mut one = |pattern| visit(group, pattern, 0);
                         let complete = if let Stream::Source(prefix, deferred) = stream {
-                            prefix
-                                .visit(text, &mut |id, _| one(group.literal_hit(id)))
-                                .is_break()
+                            prefix.visit(text, &mut |id, _| one(id)).is_break()
                                 || deferred.is_none_or(|impact| impact.clear(text))
                         } else {
                             false
@@ -568,15 +566,11 @@ impl Group {
         )
     }
 
-    fn scan_literal_ids(
-        &self,
-        text: &str,
-        mut visit: impl FnMut(LiteralHit<'_>) -> ControlFlow<()>,
-    ) {
+    fn scan_literal_ids(&self, text: &str, mut visit: impl FnMut(usize) -> ControlFlow<()>) {
         // The caller deduplicates rule IDs across views and retries.
         let text = if let Some((index, start)) = self.normalized_literal_scan(text) {
             let suffix = &text[start..];
-            if self.scan_aligned(index, suffix, |id, _| visit(self.literal_hit(id))) {
+            if self.scan_aligned(index, suffix, |id, _| visit(id)) {
                 return;
             }
             suffix
@@ -584,9 +578,7 @@ impl Group {
             text
         };
         let mut scan = |input: &str| {
-            let mut search = |view: &str| {
-                self.scan_patterns(view, |pattern, _| visit(self.literal_hit(pattern)))
-            };
+            let mut search = |view: &str| self.scan_patterns(view, |pattern, _| visit(pattern));
             if !self.ascii_folded {
                 return self.search_pipeline(input).with_literal_view(input, search);
             }
