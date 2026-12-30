@@ -46,11 +46,12 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     // Grow spelling count independently of the 64-rule proof width.
     // Each block repeats the same ring as shared-or-64 with fresh words.
     if shape == "ring64" {
-        assert_eq!(words.len() % 64, 0);
+        let (blocks, tail) = words.as_chunks::<64>();
+        assert!(tail.is_empty());
         return (0..64)
             .map(|i| {
-                let expr = words
-                    .chunks_exact(64)
+                let expr = blocks
+                    .iter()
                     .flat_map(|block| [block[i], block[(i + 1) % 64]])
                     .collect::<Vec<_>>()
                     .join("|");
