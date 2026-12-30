@@ -2852,7 +2852,7 @@ fn source_alternatives_retry_only_missing_ids_and_keep_earliest_positions() {
             &format!("日历{pad}搜索"),
             &[(0, "日历"), (1, "搜索"), (2, "日历")],
         );
-        // Five source spellings promote Seen before an aligned alias
+        // Five source spellings arrive before an aligned alias
         // and an expansion complete the missing rules. The two calendar
         // alternatives start together, so the shorter source interval wins.
         check_proofs(
@@ -2918,7 +2918,7 @@ fn short_literal_retries_preserve_prior_output_and_every_alias() {
             assert_eq!(&ids[1..], &[7, 11, 17, 23]);
             assert_eq!(&all[1..], checked_positions(&m, &text));
         }
-        // Force promotion of the spelling set before projection, then
+        // Record multiple spellings before projection, then
         // query the same words again to check scratch generation reuse.
         let mut expected = vec![
             (7, "天气"),
@@ -3092,5 +3092,39 @@ fn rule_positions_settle_only_without_interior_alternatives() {
         let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
         assert_eq!(&text[hit.start..hit.end], expected);
         checked_positions(&m, text);
+    }
+}
+
+#[test]
+fn short_literal_retries_keep_rule_and_spelling_boundaries_independent() {
+    for size in [63_u32, 64, 65, 130, 320] {
+        for reversed in [false, true] {
+            let id = |i| if reversed { size - 1 - i } else { i };
+            let mut b = Matcher::builder();
+            for i in 0..size {
+                b = b.add_expression(id(i), P::NORMALIZE, format!("词{i:03}|别{i:03}"));
+            }
+            let m = b.build().unwrap();
+            let mut text = String::new();
+            let mut expected = Vec::new();
+            for i in [
+                0, 1, 2, 3, 4, 62, 63, 64, 65, 66, 67, 68, 129, 255, 256, 257, 258, 259, 260,
+            ] {
+                if i < size {
+                    let word = format!("词{i:03}");
+                    text.push_str(&word);
+                    expected.push((id(i), word));
+                }
+            }
+            // Retry after a width-changing edit. Repeated spellings and
+            // another spelling for an existing rule must not add IDs.
+            text.push_str("别000词００５词000别062");
+            expected.push((id(5), "词００５".to_owned()));
+            expected.sort_by_key(|x| x.0);
+            let expected: Vec<_> = expected.iter().map(|(i, s)| (*i, s.as_str())).collect();
+            for _ in 0..2 {
+                check_proofs(&m, &text, &expected);
+            }
+        }
     }
 }

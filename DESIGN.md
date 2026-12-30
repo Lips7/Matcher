@@ -237,6 +237,12 @@ need the transformed bytes. Positions map the first hit of each new
 spelling back to its source range. See
 [short normalized queries](scripts/perf/short-views.md).
 
+For [short row membership](scripts/perf/short-membership.md), keep
+the low 64 spelling ordinals in one word. Higher ordinals use the
+existing sparse set, so one isolated high hit does not grow a bitmap.
+Alternative ID queries use the same representation independently for
+global rule ordinals. Both sets survive a retry on the projected view.
+
 With [alternatives](scripts/perf/shared-alternatives.md), complete IDs
 can stop as soon as every rule in the selected view has a witness.
 An ASCII subset can have fewer rules than the dictionary but still

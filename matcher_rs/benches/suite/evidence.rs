@@ -242,6 +242,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-shared-or-65",
             "normalized-shared-or-256",
             "normalized-reversed-or-256",
+            "normalized-shared-or-1024",
+            "normalized-reversed-or-1024",
             "normalized-links-8",
             "normalized-links-16",
             "normalized-links-32",

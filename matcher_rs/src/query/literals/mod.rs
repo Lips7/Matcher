@@ -18,6 +18,23 @@ use crate::{
 
 const PREFIX_BYTES: usize = 64;
 
+// Keep the first word of each proof set local. Higher ordinals still
+// use the sparse set, including in reduced views with global rule IDs.
+#[inline]
+fn short_set(len: usize, bitmap: &mut super::Bitmap) -> impl FnMut(usize) -> bool + '_ {
+    let mut low = 0_u64;
+    let mut other = Seen::new(len, bitmap);
+    move |id| {
+        if id >= u64::BITS as usize {
+            return other.insert(id);
+        }
+        let bit = 1_u64 << id;
+        let fresh = low & bit == 0;
+        low |= bit;
+        fresh
+    }
+}
+
 impl Transform {
     // Literal queries run outside the general evaluator's scratch borrow.
     pub(crate) fn with_literal_view<R>(self, text: &str, visit: impl FnOnce(&str) -> R) -> R {
@@ -118,10 +135,10 @@ impl Compiled {
             let [patterns, ids, ..] = &mut bits.rules;
             // A reduced ASCII view has fewer possible witnesses but
             // its rule ordinals still index the entire dictionary.
-            let mut seen = Seen::new(self.rule_count(), ids);
+            let mut fresh = short_set(self.rule_count(), ids);
             let start = out.len();
             self.short_literals(text, false, patterns, |i, hit, count| {
-                if seen.insert(i) {
+                if fresh(i) {
                     out.push(hit.id);
                     if out.len() - start == count {
                         return ControlFlow::Break(());
@@ -214,9 +231,9 @@ impl Compiled {
         };
         let rules = self.general_rules();
         let mut remaining = group.literal_count();
-        let mut seen = Seen::new(remaining, patterns);
+        let mut fresh = short_set(remaining, patterns);
         let mut deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
-            if seen.insert(pattern) {
+            if fresh(pattern) {
                 let span = match view {
                     Some(view) => view.original(span),
                     None => span,
