@@ -752,6 +752,14 @@ once all its counters are complete. Scan every occurrence exactly
 once until then. Each batch row starts with fresh counters. Larger
 sets of counters use ordinary evidence. See [threshold costs](scripts/perf/thresholds.md).
 
+When every rule has a veto, a complete packed row also answers
+existence queries. Return any ready global slot, or conclude absence
+if none is ready. Where an independent raw mask is cheaper, consult
+it first. A raw success settles the query. After failure, two local
+masks can finish independently. Otherwise try the packed row before
+building a transformed view. A failed projection check leaves no
+partial nominations. See [witness costs](scripts/perf/witness-costs.md).
+
 A presence-only folded mask needs each scope's contribution only once. On full DFA
 blocks without a start filter, deliver an ordered window at the beginning
 and, if busy, at the end. These are actual proof updates. When each
@@ -949,8 +957,9 @@ documents. The English chunks split a single token stream across document
 boundaries. Count the chunks and whole documents as one source when
 checking how well a result generalizes. Only the mixed shape combines
 independent winners, repeated terms and vetoes in the joined scan.
-The generated combinations test matching mechanics, not the accuracy of
-a classifier. Use `--focus evidence --holdout` to change the documents
+Use `raw-only-` and `normalized-` with one-triple, all-range, bounded
+or one-guard to isolate a single pipeline with the same subscribers.
+These generated combinations measure matching mechanics. Use `--focus evidence --holdout` to change the documents
 without changing the dictionaries. Compare each shape to itself between
 builds since the shapes return different answers.
 

@@ -1495,3 +1495,37 @@ fn dense_witness_uses_global_slots_and_discards_partial_proofs() {
         }
     }
 }
+
+#[test]
+fn counted_witness_after_independent_raw_veto() {
+    let m = Matcher::builder()
+        .add_expression(70, Transform::NONE, "permit&valid~blocked")
+        .add_expression(93, Transform::NORMALIZE, "card{3,}&valid~deny")
+        .add_expression(99, Transform::NORMALIZE, "refund&valid~cancel")
+        .build()
+        .unwrap();
+    assert!(m.compiled.combined_index().is_some());
+    assert!(m.compiled.groups[0].local_masks().is_some());
+    assert!(m.compiled.groups[1].local_masks().is_none());
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    for pad in [0, 128, 255, 512, 4096] {
+        let prefix = format!("permit valid {}card CARD ", " ".repeat(pad));
+        let folded = prefix.replace("valid", "VALID");
+        assert_eq!(m.find_any(&folded), None);
+        assert_eq!(m.find_any(&format!("{folded}CaRd")), Some(93));
+        for (suffix, expected) in [
+            ("deny", Some(70)),
+            ("blocked", None),
+            ("CaRd blocked", Some(93)),
+            ("blocked Ｃａｒｄ", Some(93)),
+            ("blocked CaRd ＤＥＮＹ", None),
+            ("blocked refund", Some(99)),
+            ("blocked refund CANCEL", None),
+        ] {
+            let text = format!("{prefix}{suffix}");
+            assert_eq!(m.find_any(&text), expected, "{suffix} at {pad}");
+            assert_eq!(m.is_match(&text), expected.is_some());
+            assert_eq!(m.match_ids(&text), expected.into_iter().collect::<Vec<_>>());
+        }
+    }
+}

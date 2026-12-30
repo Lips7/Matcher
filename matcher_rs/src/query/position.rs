@@ -162,6 +162,42 @@ const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
 const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
 
 impl Compiled {
+    // Every rule needs its final veto state. Use the packed proof once,
+    // either immediately or after a cheaper raw mask failed. Two local
+    // masks can settle both scopes independently.
+    pub(super) fn packed_witness(
+        &self,
+        group: &Group,
+        text: &str,
+        after_raw: bool,
+    ) -> Option<ControlFlow<usize>> {
+        if group.early_witness {
+            return None;
+        }
+        let dense = self.facts.masks.as_ref()?.dense.as_ref()?;
+        // One scalar witness window is already a single scan. Use
+        // packed labels for larger inputs until the byte path takes over.
+        let labels = group.normalized.is_some() && text.len() < crate::search::MIN_BLOCK_BYTES;
+        if labels && text.len() < 2 * WITNESS_PREFIX {
+            return None;
+        }
+        let defer = match self.groups.as_slice() {
+            [raw, normalized]
+                if !labels && text.len() > WITNESS_PREFIX && raw.local_masks().is_some() =>
+            {
+                if normalized.local_masks().is_some() {
+                    return None;
+                }
+                true
+            }
+            _ => false,
+        };
+        if defer != after_raw {
+            return None;
+        }
+        dense.scan(group, text).map(super::evaluate::dense_witness)
+    }
+
     // Compact hits that cross a deletion can retire only DELETE subscribers.
     // A later contiguous hit may still be the first proof for the same key.
     fn compact_positions(
@@ -243,24 +279,8 @@ impl Compiled {
                         None => ControlFlow::Continue(true),
                     };
                 }
-                // With a veto on every rule even the first witness needs
-                // the complete input. Keep a cheap independent raw mask
-                // for longer inputs where it can avoid folding entirely.
-                if !group.early_witness
-                    && (text.len() <= WITNESS_PREFIX
-                        || self.combined_index().is_none()
-                        || self.groups[0].local_masks().is_none())
-                    && let Some(dense) = self.facts.masks.as_ref().and_then(|m| m.dense.as_ref())
-                    && let Some(words) = dense.scan(group, text)
-                {
-                    return match words
-                        .into_iter()
-                        .enumerate()
-                        .find_map(|(block, word)| super::evaluate::block_rules(block, word).next())
-                    {
-                        Some(id) => ControlFlow::Break(id),
-                        None => ControlFlow::Continue(true),
-                    };
+                if let Some(result) = self.packed_witness(group, text, false) {
+                    return result.map_continue(|()| true);
                 }
                 // In a single witness window stable scalar labels can
                 // settle both scopes without a second normalization pass.

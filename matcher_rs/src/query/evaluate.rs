@@ -26,6 +26,15 @@ fn ready_bits(word: u64) -> u64 {
 pub(super) fn block_rules(block: usize, word: u64) -> impl Iterator<Item = usize> {
     ready_rules(block, ready_bits(word))
 }
+
+pub(super) fn dense_witness(words: [u64; 8]) -> ControlFlow<usize> {
+    words
+        .into_iter()
+        .enumerate()
+        .find_map(|(block, word)| block_rules(block, word).next())
+        .map_or(ControlFlow::Continue(()), ControlFlow::Break)
+}
+
 // Compute every field before walking set bits so the compiler can vectorize
 // the test and discard an entire empty row.
 #[inline]
@@ -247,6 +256,16 @@ impl Compiled {
                         return ControlFlow::Break(global);
                     };
                     output.push(rules[global].id());
+                }
+                // The raw mask has ruled out its whole scope. A packed
+                // scan can still answer the remaining transformed rules
+                // without materializing a view or nominating candidates.
+                if witness
+                    && group.pipeline.is_empty()
+                    && let Some(joint) = self.combined_index()
+                    && let Some(result) = self.packed_witness(joint, text, true)
+                {
+                    return result;
                 }
                 continue;
             }
