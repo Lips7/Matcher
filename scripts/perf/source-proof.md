@@ -140,3 +140,45 @@ other workers shared the VM. Avoid interpreting small shifts as gains.
 On Vue the corresponding single Boolean wall costs were −19.5 / −17.8%
 and −50.2 / −52.4%. Sparse batch ID timing changed sign. The Boolean
 speedup cannot be extrapolated to all IDs or to positions.
+
+## Pinned results at 956b3947
+
+The default builds used the same harness in both trees. Percent CPU
+change per document below follows the same forward / reversed convention.
+
+| Vocabulary and source | is_match | match_ids_into | batch_is_match | batch_match_ids |
+|---|---:|---:|---:|---:|
+| Technical on articles | −6.3 / −8.4 | −15.5 / −16.2 | −4.6 / −4.7 | −14.2 / −14.7 |
+| Commands on articles | −35.5 / −37.7 | −4.0 / −4.0 | −36.8 / −39.7 | −3.8 / −3.4 |
+| Short commands | −3.2 / −0.7 | −1.1 / −1.4 | −4.0 / +1.2 | +0.3 / −1.7 |
+| Command paragraphs | −3.9 / +1.7 | +0.3 / +0.4 | −2.8 / −0.4 | −1.2 / −1.1 |
+| Banking paragraphs | +0.9 / +1.0 | −0.1 / −2.1 | +0.8 / −0.6 | +1.2 / +0.4 |
+| English paragraphs | +0.8 / +0.6 | −3.4 / +1.2 | −0.2 / +0.7 | −0.7 / −4.5 |
+| English long | −0.2 / −2.2 | −0.3 / +1.1 | −1.0 / −0.7 | +1.2 / −0.1 |
+
+The main win is specific to reusing a stable exact proof. A source miss
+with a relevant edit may still cost an extra raw pass. Command paragraphs
+also show a small increase in simulated work. No language test or special
+length threshold was introduced.
+
+The same source-proof count on the Vue documents was 18/24 and 20/24
+for technical terms versus 3/24 and 0/24 for commands. The independent
+data supports the benefit when most queries have to consider both scopes.
+
+A separate 102-cell screen covered both evidence partitions, the seven
+families above except zh-sparse plus bank-short, crossed with mixed
+and normalized-links, and corpus-{dev,holdout} bank-normalize,
+zh-short-normalize and en-long-normalize. Use is_match, match_ids_into
+and find_all_into, 4 pairs of 4 blocks at 6 ms on CPU 0. Follow up
+the largest short banking concern with 8 pairs of 4 blocks at 18 ms on
+CPU 1, both binary orders, both partitions of bank-short-mixed. Boolean
+single CPU rose 4.8% / 4.3%, wall 5.0% / 2.8%, batch CPU +3.8% / −0.5%.
+Development single Ir was 1,241.30 / 1,241.31. This regression remains
+unattributed. It is outside the stable non-ASCII proof route.
+
+A last variant tested the zero label before the projection sentinel
+in the dense scalar walker. Both visitors were 694 bytes, placed 32
+bytes apart modulo 64. Development zh-medium-links single Ir changed
+from 3,737.62 to 3,737.10. Keep the original order. A future trial
+should target a logical reduction in scalar transitions or avoid a
+second traversal when the source misses and an edit is relevant.
