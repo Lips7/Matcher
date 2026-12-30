@@ -1,0 +1,19 @@
+
+fresh-eval                       fix APIs      CPU     wall  low high
+batch                              6   18   -2.22%   -3.26%    0    0
+batch batch_find                   6    6   -3.32%   -6.35%    0    0
+batch batch_find_all               6    6   -1.72%   -3.74%    0    0
+batch batch_match_ids              6    6   -1.62%   +0.44%    0    0
+batch family mixed                 3    9   -1.13%   +1.20%    0    0
+batch family mixed-small           3    9   -3.29%   -7.52%    0    0
+batch length long                  6   18   -2.22%   -3.26%    0    0
+single                            18   72   -1.14%   -1.33%    0    0
+single family mixed                9   36   -1.29%   +0.01%    0    0
+single family mixed-small          9   36   -0.98%   -2.65%    0    0
+single find                       18   18   -1.15%   -0.56%    0    0
+single find_all_into              18   18   -1.15%   -0.64%    0    0
+single is_match                   18   18   -0.70%   -0.13%    0    0
+single length long                 6   24   -1.44%   -0.31%    0    0
+single length medium               6   24   -0.46%   +1.12%    0    0
+single length short                6   24   -1.51%   -4.70%    0    0
+single match_ids_into             18   18   -1.55%   -3.94%    0    0

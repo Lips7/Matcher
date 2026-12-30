@@ -1,0 +1,13 @@
+
+novel-hold-s                     fix APIs      CPU     wall  low high
+single                            63  252   -0.61%   -0.44%    0    0
+single family case128             21   84   -0.35%   +0.96%    0    0
+single family case24              21   84   -0.13%   -1.33%    0    0
+single family case512             21   84   -1.33%   -0.93%    0    0
+single find                       63   63   -1.32%   -1.60%    0    0
+single find_all_into              63   63   +0.17%   +1.66%    0    0
+single is_match                   63   63   -0.50%   -2.30%    0    0
+single length long                21   84   +0.35%   +1.13%    0    0
+single length medium              21   84   -1.36%   -1.30%    0    0
+single length short               21   84   -0.80%   -1.13%    0    0
+single match_ids_into             63   63   -0.77%   +0.54%    0    0

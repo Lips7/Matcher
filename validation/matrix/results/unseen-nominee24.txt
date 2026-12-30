@@ -1,0 +1,13 @@
+up unseen +11.15% +26.99% external/ur-long-rank0n192/is_match
+
+unseen                           fix APIs      CPU     wall  low high
+single                            45  180   +1.30%   +1.50%    1    1
+single family rank0n192           24   96   +1.13%   +0.87%    1    1
+single family rank512n1024        21   84   +1.50%   +2.22%    0    0
+single find                       45   45   +3.26%   +3.24%    0    0
+single find_all_into              45   45   -0.74%   -0.58%    0    0
+single is_match                   45   45   +4.71%   +4.11%    0    1
+single length long                15   60   +1.37%   +2.29%    0    1
+single length medium              15   60   +1.92%   +2.19%    0    0
+single length short               15   60   +0.61%   +0.04%    1    0
+single match_ids_into             45   45   -1.89%   -0.68%    1    0
