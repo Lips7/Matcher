@@ -18,6 +18,19 @@ pub(super) fn mask_rules(group: &Group, mut proved: u64) -> impl Iterator<Item =
     })
 }
 
+pub(super) fn block_rules(block: usize, word: u64) -> impl Iterator<Item = usize> {
+    // Retain the low bit of a field exactly when it contains 0111.
+    let mut ready = word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
+    std::iter::from_fn(move || {
+        if ready == 0 {
+            return None;
+        }
+        let id = block * 16 + ready.trailing_zeros() as usize / 4;
+        ready &= ready - 1;
+        Some(id)
+    })
+}
+
 impl Compiled {
     // A single self-contained mask needs no shared views, fact lists
     // or reset of the general evaluator.
@@ -103,6 +116,17 @@ impl Compiled {
             return;
         }
         if let Some(masks) = &self.facts.masks {
+            if let Some(dense) = &masks.dense
+                && let Some(group) = self.combined_index().or_else(|| self.joint_fold())
+                && let Some(words) = dense.scan(group, text)
+            {
+                for (block, word) in words.into_iter().enumerate() {
+                    for id in block_rules(block, word) {
+                        output.push(rules[id].id());
+                    }
+                }
+                return;
+            }
             scratch.ids.begin_masks(masks.initial.len());
             let result = self.joined_proofs(text, scratch, Goal::MaskedIds);
             debug_assert!(matches!(result, ControlFlow::Continue(true)));

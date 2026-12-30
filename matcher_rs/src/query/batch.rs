@@ -413,6 +413,33 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                     }
                 });
             }
+            if !POS
+                && let Some(dense) = compiled
+                    .facts
+                    .masks
+                    .as_ref()
+                    .and_then(|m| m.dense.as_deref())
+            {
+                let (group, batch) = plan;
+                let rules = compiled.general_rules();
+                return aligned_tiles(group, texts, output, fallback, |active, slots| {
+                    let mut proofs = [dense.initial(); TILE];
+                    batch.visit(active, |_, row, pattern, start, end| {
+                        dense.record(group, &mut proofs[row], active[row], pattern, start..end);
+                        BatchAction::Continue
+                    });
+                    for ((words, slot), text) in proofs.into_iter().zip(slots).zip(active) {
+                        if text.is_empty() {
+                            continue;
+                        }
+                        for (block, word) in words.into_iter().enumerate() {
+                            for id in super::evaluate::block_rules(block, word) {
+                                slot.push(result(rules[id].id(), 0, 0));
+                            }
+                        }
+                    }
+                });
+            }
             return compiled.batch_proofs::<POS, _>(
                 texts,
                 plan,

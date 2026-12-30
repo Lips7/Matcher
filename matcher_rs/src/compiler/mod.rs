@@ -467,11 +467,11 @@ impl Compiled {
         if matches!(input, InputPlan::Combined(_))
             || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
         {
-            facts.prepare_masks(&rules);
             let group = match &input {
                 InputPlan::Combined(group) => group.as_ref(),
                 _ => &groups[0],
             };
+            facts.prepare_masks(&rules, group);
             facts.prepare_pending(&rules, group);
         }
         let evaluation_plan = if literal_exists

@@ -31,6 +31,7 @@ pub(crate) struct Facts {
 // bits are required facts, and the high bit represents any veto.
 // Missing requirements start satisfied. Unused fields stay zero.
 pub(crate) struct RuleBlocks {
+    pub(crate) dense: Option<Box<super::masked::DenseBlocks>>,
     pub(crate) initial: Vec<u64>,
     pub(crate) hits: Vec<BlockHit>,
 }
@@ -272,7 +273,7 @@ impl Facts {
         self.pending = pending.into_boxed_slice();
     }
 
-    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule]) {
+    pub(super) fn prepare_masks(&mut self, rules: &[CompiledRule], group: &super::Group) {
         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
             return;
         }
@@ -312,7 +313,12 @@ impl Facts {
             }
         }
         hits.shrink_to_fit();
-        self.masks = Some(Box::new(RuleBlocks { initial, hits }));
+        let dense = super::masked::DenseBlocks::build(group, rules, &hits, &initial);
+        self.masks = Some(Box::new(RuleBlocks {
+            initial,
+            hits,
+            dense,
+        }));
     }
 
     pub(crate) fn conditions(&self, rules: &[CompiledRule], id: usize) -> &[usize] {

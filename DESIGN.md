@@ -676,8 +676,8 @@ before this ordering step. A later direct subscriber sharing an earlier
 compound owner's condition still goes through normal rule evaluation.
 
 For complete IDs, a joined raw and normalized dictionary can also use
-four masks for up to 64 rules with at most three positive occurrences and
-no boundary guards. Each bit belongs to a single rule and scope.
+four masks for up to 64 rules with at most three positive occurrences.
+Each bit belongs to a single rule and scope.
 Store one extra word identifying the raw rules. When folding ASCII case,
 a spelling mismatch removes the raw bits from all four contributions,
 including the veto lane. A later exact occurrence can still supply them.
@@ -696,6 +696,21 @@ matches and suffix alternatives independently. Only retire a spelling
 after delivering every required occurrence in both scopes. Counted
 vetoes, larger counts and multiple counted conditions in one rule use
 ordinary evidence. See [the measurements](scripts/perf/counts.md).
+
+When a spelling has guarded subscribers, compile the contributions
+for all four combinations of left and right boundaries. An ASCII case
+change preserves both boundaries. With stable scalar labels, use the
+raw neighbors for exact rules and the transformed neighbors for
+normalized rules. A later occurrence may have a different class, so
+the spelling remains active.
+
+For 65 to 128 rules with no counts or guards, the compiler can follow
+the existing fact lists once to pack the contributions of each spelling
+into eight words. Each four-bit field holds three requirements and a
+veto. An inexact spelling contributes only the normalized fields.
+The first 512 spellings have completion bits. Replaying higher ordinals
+is safe because OR is idempotent. Larger rule sets keep the sparse
+lists. See [fanout and boundary costs](scripts/perf/fanout.md).
 
 A presence-only folded mask needs each scope's contribution only once. On full DFA
 blocks without a start filter, deliver an ordered window at the beginning

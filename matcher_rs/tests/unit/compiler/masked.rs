@@ -312,15 +312,15 @@ fn tagged_ids_retry_on_relevant_scalar_changes() {
 }
 
 #[test]
-fn tagged_ids_exclude_higher_counts_and_guards() {
-    for rule in [r"\bPIN\b~stop", "PIN{3,}~stop"] {
+fn tagged_ids_accept_guards_but_exclude_higher_counts() {
+    for (rule, want) in [(r"\bPIN\b~stop", Some(2)), ("PIN{3,}~stop", None)] {
         let m = Matcher::builder()
             .add_expression(1, Transform::NONE, rule)
             .add_expression(2, Transform::NORMALIZE, "card&pin~deny")
             .build()
             .unwrap();
         let group = m.compiled.combined_index().unwrap();
-        assert_eq!(group.tagged_ids("xPIN card"), None);
+        assert_eq!(group.tagged_ids("xPIN card"), want);
         assert_eq!(m.match_ids("xPIN card"), [2]);
     }
 }
@@ -432,8 +432,14 @@ fn stable_labels_keep_scope_boundaries_and_counts_across_edits() {
         .unwrap();
     let group = m.compiled.joint_fold().unwrap();
     assert!(group.normalized.is_some() && !group.ascii_folded);
-    assert_eq!(group.tagged_ids("™猫™"), None);
+    assert_eq!(group.tagged_ids("猫 犬犬"), Some(7));
     // ™ expands to word characters. Only the raw boundaries survive.
+    for text in ["™猫", "猫™", "™猫™"] {
+        assert_eq!(group.tagged_ids(text), Some(1));
+        assert_eq!(m.match_ids(text), [1]);
+    }
+    assert_eq!(group.tagged_ids("™猫™ 猫"), Some(3));
+    assert_eq!(group.tagged_ids("犬㍿"), None);
     assert_eq!(
         m.find_all("™猫™"),
         [crate::Match {
@@ -771,5 +777,245 @@ fn counted_masks_do_not_replay_a_dense_block_seam() {
     for (middle, bits) in [("aa", 0), ("aaa", 1)] {
         let text = format!("y{}{middle}{}", ".".repeat(8190), "y".repeat(8192));
         assert_eq!(group.tagged_ids(&text), Some(bits));
+    }
+}
+
+#[test]
+fn dense_blocks_keep_global_ids_and_exact_vetoes_at_word_boundaries() {
+    for size in [64, 65, 79, 80, 81, 127, 128, 129] {
+        let mut builder = Matcher::builder();
+        for i in 0..size {
+            let t = if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            builder = builder.add_expression(
+                17 + 3 * i,
+                t,
+                format!("a{i:03}|b{i:03}|c{i:03}&d{i:03}~z{i:03}"),
+            );
+        }
+        let m = builder.build().unwrap();
+        let group = m.compiled.joint_fold().unwrap();
+        assert!(group.ascii_folded);
+        assert_eq!(
+            m.compiled
+                .facts
+                .masks
+                .as_ref()
+                .is_some_and(|b| b.dense.is_some()),
+            (65..=128).contains(&size)
+        );
+        let mut text = String::new();
+        let mut expected = Vec::new();
+        for i in 0..size {
+            use std::fmt::Write;
+            write!(text, " A{i:03} D{i:03} a{i:03} d{i:03} Z{i:03}").unwrap();
+            if i % 4 == 0 {
+                write!(text, " z{i:03}").unwrap();
+            } else if i % 2 == 0 {
+                expected.push(17 + 3 * i);
+            }
+        }
+        let mut ids = m.match_ids(&text);
+        ids.sort_unstable();
+        assert_eq!(ids, expected, "{size}");
+        let last = size - 1;
+        let text = format!("a{last:03} d{last:03}");
+        assert_eq!(m.match_ids(&text), [17 + 3 * last]);
+        assert!(m.match_ids(&format!("{text} z{last:03}")).is_empty());
+        assert_eq!(m.match_ids("Ａ001 Ｄ001"), [20]);
+        assert_eq!(m.match_ids("A000 D000"), []);
+    }
+}
+
+#[test]
+fn dense_scalar_blocks_retry_edits_and_do_not_keep_partial_results() {
+    let mut builder = Matcher::builder();
+    for i in 0..96 {
+        let term = char::from_u32(0x4e00 + i).unwrap();
+        let t = if i % 2 == 0 {
+            Transform::NONE
+        } else {
+            Transform::NORMALIZE
+        };
+        builder = builder.add_expression(i, t, format!("{term}|{term}猫&会社~雪"));
+    }
+    let m = builder.build().unwrap();
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    for pad in [0, 383, 4096] {
+        let text = format!("{}一丁", " ".repeat(pad));
+        assert_eq!(m.match_ids(&format!("{text}㍿")), [1]);
+        let mut ids = m.match_ids(&format!("{text}会社"));
+        ids.sort_unstable();
+        assert_eq!(ids, [0, 1]);
+        assert!(m.match_ids(&format!("{text}会社雪")).is_empty());
+    }
+}
+
+#[test]
+fn guarded_masks_keep_later_edges_and_independent_raw_counts() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, r"\bPIN\b{2,}~\bstop\b")
+        .add_expression(2, Transform::NORMALIZE, r"\bpin\b{2,}~\bdeny\b")
+        .add_expression(3, Transform::NONE, r"cash~\bPIN\b")
+        .add_expression(4, Transform::NORMALIZE, r"pin~\blost\b")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.ascii_folded && group.index.batch_dfa().is_some());
+    let cases = [
+        ("cash xPIN pin", 12),
+        ("cash xPIN pin PIN", 10),
+        ("xPINx PINx xPIN pin PIN", 10),
+        ("PIN PIN LOST", 3),
+        ("PIN PIN xstop stop DENY", 8),
+        ("PIN PIN STOP", 11),
+    ];
+    let mut docs = Vec::new();
+    let mut expected = Vec::new();
+    for padding in [0, 32, 378, 8190] {
+        for (text, bits) in cases {
+            let doc = format!("{}{text}", " ".repeat(padding));
+            assert_eq!(group.tagged_ids(&doc), Some(bits), "{doc}");
+            docs.push(doc);
+            expected.push(
+                (1..=4)
+                    .filter(|id| bits & (1 << (id - 1)) != 0)
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+    let mut ids = m.batch_match_ids(&docs.iter().map(String::as_str).collect::<Vec<_>>());
+    for row in &mut ids {
+        row.sort_unstable();
+    }
+    assert_eq!(ids, expected);
+}
+
+#[test]
+fn scalar_guarded_vetoes_and_counts_check_each_neighbor_in_its_scope() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, r"犬~\b猫\b")
+        .add_expression(2, Transform::NORMALIZE, r"犬~\b猫\b")
+        .add_expression(3, Transform::NONE, r"\b猫\b{2,}~雨")
+        .add_expression(4, Transform::NORMALIZE, r"\b猫\b{2,}~雨")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    for (doc, bits) in [
+        ("犬 ™猫™", 2),
+        ("犬 ™猫™ 猫™", 6),
+        ("犬 ™猫™ 猫", 4),
+        ("犬 ™猫™ 猫 猫", 12),
+        ("犬 ™猫™ 猫 猫 雨", 0),
+    ] {
+        assert_eq!(group.tagged_ids(doc), Some(bits));
+        let oracle = m
+            .find_all(doc)
+            .iter()
+            .fold(0, |bits, hit| bits | (1 << (hit.id - 1)));
+        assert_eq!(oracle, bits);
+    }
+}
+
+#[test]
+fn merged_boundary_alternatives_count_a_span_once() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "cash&fee~stop")
+        .add_expression(2, Transform::NORMALIZE, r"\bPIN|pin\b{2,}~deny")
+        .build()
+        .unwrap();
+    let group = m
+        .compiled
+        .combined_index()
+        .or_else(|| m.compiled.joint_fold())
+        .unwrap();
+    for (text, want) in [(" PIN ", 0), (" PINx xpin ", 2), (" PINx xpin DENY", 0)] {
+        assert_eq!(group.tagged_ids(text), Some(want), "{text}");
+        assert_eq!(m.match_ids(text).len(), usize::from(want != 0));
+    }
+}
+
+#[test]
+fn shared_spellings_prove_each_scope_across_batches_and_edits() {
+    for n in [32u32, 64, 65, 128, 129, 256] {
+        let mut builder = Matcher::builder();
+        for i in 0..n {
+            let t = if i % 2 == 0 {
+                Transform::NONE
+            } else {
+                Transform::NORMALIZE
+            };
+            builder = builder.add_expression(7 * i + 2, t, format!("card&word{}~stop", i % 8));
+        }
+        let m = builder.build().unwrap();
+        let cases = [
+            "",
+            "card word0",
+            "CARD WORD1",
+            "card word2 STOP",
+            "card word3 STOP",
+            "card word4 ㍿",
+            "ＣＡＲＤ word5",
+            "card word6 stop",
+            "ＣＡＲＤ WORD7",
+        ];
+        let docs = cases.into_iter().cycle().take(137).collect::<Vec<_>>();
+        let mut rows = m.batch_match_ids(&docs);
+        for (text, ids) in docs.into_iter().zip(&mut rows) {
+            let mut expected = m
+                .find_all(text)
+                .into_iter()
+                .map(|hit| hit.id)
+                .collect::<Vec<_>>();
+            expected.sort_unstable();
+            ids.sort_unstable();
+            assert_eq!(*ids, expected, "{text} {n}");
+            let mut single = m.match_ids(text);
+            single.sort_unstable();
+            assert_eq!(single, expected);
+            assert_eq!(m.is_match(text), !expected.is_empty());
+        }
+    }
+}
+
+#[test]
+fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
+    let mut builder = Matcher::builder();
+    for i in 0..128u32 {
+        let t = if i % 2 == 0 {
+            Transform::NONE
+        } else {
+            Transform::NORMALIZE
+        };
+        builder = builder.add_expression(i, t, format!("a{i:03}&b{i:03}~c{i:03}~d{i:03}"));
+    }
+    let m = builder.build().unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.ascii_folded && group.index.batch_dfa().is_some());
+    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    let long = format!("{}a126 b126", " ".repeat(4096));
+    let cases = [
+        ("a000 b000 A127 B127", &[0, 127][..]),
+        ("A126 B126", &[]),
+        ("a126 b126 D126", &[126]),
+        ("a127 b127 D127", &[]),
+        ("", &[]),
+        ("Ａ127 Ｂ127", &[127]),
+        ("A126 B126 a126 b126 c126", &[]),
+        (&long, &[126]),
+    ];
+    let rows = cases
+        .iter()
+        .cycle()
+        .take(163)
+        .map(|pair| pair.0)
+        .collect::<Vec<_>>();
+    let mut ids = m.batch_match_ids(&rows);
+    for (row, (_, expected)) in ids.iter_mut().zip(cases.iter().cycle()) {
+        row.sort_unstable();
+        assert_eq!(row, expected);
     }
 }

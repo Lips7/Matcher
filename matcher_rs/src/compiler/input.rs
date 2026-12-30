@@ -381,6 +381,8 @@ impl InputPlan {
         }
         // Keep the small independent groups for early witnesses. Spend
         // the merged index budget on one normalized full scan instead.
+        // Shared terms alone do not justify two scans. With at most two
+        // facts per spelling and no independent anchors, scan both scopes together.
         if let [raw, normalized] = groups
             && raw.pipeline == Transform::NONE
             && normalized.pipeline == Transform::NORMALIZE
@@ -399,7 +401,10 @@ impl InputPlan {
                 None,
                 layout,
                 remap.then_some(groups),
-            ) && super::plan::prefer_joint(&combined, layout.max_fanout(), &group)
+            ) && ((group.presence_only
+                && groups.iter().all(|g| g.local_anchors().is_none())
+                && group.targets.iter().all(|row| row.len() <= 2))
+                || super::plan::prefer_joint(&combined, layout.max_fanout(), &group))
             {
                 return Self::Combined(Box::new(group));
             }

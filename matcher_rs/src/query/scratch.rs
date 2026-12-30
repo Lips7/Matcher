@@ -107,16 +107,7 @@ impl Ids {
     ) -> impl Iterator<Item = usize> + 'a {
         self.touched.iter().flat_map(|&block| {
             let word = self.words[block] | initial[block];
-            // Retain the low bit of a field exactly when it contains 0111.
-            let mut ready = word & (word >> 1) & (word >> 2) & !(word >> 3) & 0x1111_1111_1111_1111;
-            std::iter::from_fn(move || {
-                if ready == 0 {
-                    return None;
-                }
-                let id = block * 16 + ready.trailing_zeros() as usize / 4;
-                ready &= ready - 1;
-                Some(id)
-            })
+            super::evaluate::block_rules(block, word)
         })
     }
 

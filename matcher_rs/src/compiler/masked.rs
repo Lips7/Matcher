@@ -1,7 +1,12 @@
 use std::ops::ControlFlow;
 
 use super::{CompiledRule, CompiledSegment, Subscriber};
-use crate::{search::Index, syntax::UNCONDITIONAL};
+use crate::{
+    search::Index,
+    syntax::{UNCONDITIONAL, boundary},
+};
+
+type EdgeMasks = [[u64; 4]; 4];
 
 pub(crate) struct RuleMasks {
     // Indexed by pattern ID. The fourth lane contains all veto subscribers.
@@ -9,6 +14,8 @@ pub(crate) struct RuleMasks {
     initial: [u64; 4],
     no_veto: u64,
     twice: u64,
+    // Only guarded spellings need a separate row for each edge class.
+    edges: Box<[Option<Box<EdgeMasks>>]>,
 }
 
 pub(crate) struct TaggedMasks {
@@ -29,6 +36,9 @@ impl super::Group {
             return Some(0);
         }
         let masks = &plan.masks;
+        if !masks.edges.is_empty() {
+            return self.guarded_proof(plan, text);
+        }
 
         if !self.ascii_folded {
             // Stable labels admit only exact source symbols. An edit
@@ -87,11 +97,20 @@ impl super::Group {
         let mut proof = Proof::new(masks);
         if masks.twice != 0 {
             let _ = self.independent_evidence(text, false, |pattern, span| {
-                proof.folded::<true>(self, plan, text, pattern, span)
+                proof.aligned::<true, false>(self, plan, text, pattern, span)
             });
             return Some(proof.proved());
         }
-        let visit = |pattern, span| proof.folded::<false>(self, plan, text, pattern, span);
+        let visit = |pattern, span| proof.aligned::<false, false>(self, plan, text, pattern, span);
+        self.presence_spans(text, visit);
+        Some(proof.proved())
+    }
+
+    fn presence_spans(
+        &self,
+        text: &str,
+        visit: impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()>,
+    ) {
         // Folded masks merge by OR. Only the complete scope check can
         // retire a spelling, so overlaps and lane order are immaterial.
         let _ = if self.independent_starts(text).is_none()
@@ -101,6 +120,57 @@ impl super::Group {
         } else {
             self.independent_evidence(text, false, visit)
         };
+    }
+
+    #[inline]
+    fn exact_spelling(&self, text: &str, pattern: usize, span: std::ops::Range<usize>) -> bool {
+        match self.raw_words.get(pattern) {
+            Some(Some(word)) => &text[span] == word.as_ref(),
+            _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
+        }
+    }
+
+    #[inline(never)]
+    fn guarded_proof(&self, plan: &TaggedMasks, text: &str) -> Option<u64> {
+        let masks = &plan.masks;
+        let mut proof = Proof::new(masks);
+        if !self.ascii_folded {
+            // Stable labels preserve every participating scalar. A neighbor
+            // outside the dictionary may still change its word class.
+            debug_assert!(self.raw_words.is_empty());
+            let labels = self
+                .normalized
+                .as_deref()
+                .filter(|_| text.len() < crate::search::MIN_BLOCK_BYTES)?;
+            if let ControlFlow::Break(result) = labels.scan_until(
+                &self.index,
+                text,
+                |_| None,
+                |pattern, span| {
+                    let hit = if let Some(edges) = &masks.edges[pattern] {
+                        let raw = boundary::class(text, &span).trailing_zeros() as usize;
+                        let norm =
+                            boundary::normalized_class(text, &span).trailing_zeros() as usize;
+                        std::array::from_fn(|i| {
+                            (edges[raw][i] & plan.raw) | (edges[norm][i] & !plan.raw)
+                        })
+                    } else {
+                        masks.patterns[pattern]
+                    };
+                    proof.advance(hit, masks.twice, u64::MAX);
+                    proof.merge(hit, u64::MAX).map_break(|()| Some(0))
+                },
+            ) {
+                return result;
+            }
+            return Some(proof.proved());
+        }
+        if !crate::views::only_ascii_case_changes(text) {
+            return None;
+        }
+        let _ = self.independent_evidence(text, false, |pattern, span| {
+            proof.aligned::<true, true>(self, plan, text, pattern, span)
+        });
         Some(proof.proved())
     }
 
@@ -150,10 +220,28 @@ impl AlignedMasks<'_> {
         };
         // Choose once per tile. A counted pattern cannot retire after its first hit.
         if let Self::Folded(group, plan) = self
+            && !plan.masks.edges.is_empty()
+        {
+            batch.visit(texts, |_, row, pattern, start, end| {
+                action(proofs[row].aligned::<true, true>(
+                    group,
+                    plan,
+                    texts[row],
+                    pattern,
+                    start..end,
+                ))
+            });
+        } else if let Self::Folded(group, plan) = self
             && plan.masks.twice != 0
         {
             batch.visit(texts, |_, row, pattern, start, end| {
-                action(proofs[row].folded::<true>(group, plan, texts[row], pattern, start..end))
+                action(proofs[row].aligned::<true, false>(
+                    group,
+                    plan,
+                    texts[row],
+                    pattern,
+                    start..end,
+                ))
             });
         } else {
             batch.visit(texts, |_, row, pattern, start, end| {
@@ -179,7 +267,9 @@ impl AlignedMasks<'_> {
                 }
                 ControlFlow::Continue(())
             }
-            Self::Folded(group, plan) => proof.folded::<false>(group, plan, text, pattern, span),
+            Self::Folded(group, plan) => {
+                proof.aligned::<false, false>(group, plan, text, pattern, span)
+            }
         }
     }
 }
@@ -195,7 +285,7 @@ impl Proof {
     // Both scanners call this once per reported spelling. Keep the
     // four accumulating words in the caller across consecutive hits.
     #[inline(always)]
-    fn folded<const COUNT: bool>(
+    fn aligned<const COUNT: bool, const GUARDED: bool>(
         &mut self,
         group: &super::Group,
         plan: &TaggedMasks,
@@ -205,22 +295,24 @@ impl Proof {
     ) -> ControlFlow<()> {
         // Cache only complete deliveries. A folded-only match must
         // still admit a later exact occurrence of the same spelling.
-        let bit = if pattern < 64 { 1u64 << pattern } else { 0 };
+        let mut bit = if pattern < 64 { 1u64 << pattern } else { 0 };
         if self.delivered & bit != 0 {
             return ControlFlow::Continue(());
         }
-        let hit = plan.masks.patterns[pattern];
+        let hit = if GUARDED && let Some(edges) = &plan.masks.edges[pattern] {
+            // A later occurrence can satisfy a different edge class.
+            bit = 0;
+            edges[boundary::class(text, &span).trailing_zeros() as usize]
+        } else {
+            plan.masks.patterns[pattern]
+        };
         // A later occurrence may still prove a raw condition.
         // Scope applies equally to positive and veto subscribers.
         let mut allow = u64::MAX;
-        if (hit[0] | hit[1] | hit[2] | hit[3]) & plan.raw != 0 {
-            let exact = match group.raw_words.get(pattern) {
-                Some(Some(word)) => &text[span] == word.as_ref(),
-                _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
-            };
-            if !exact {
-                allow = !plan.raw;
-            }
+        if (hit[0] | hit[1] | hit[2] | hit[3]) & plan.raw != 0
+            && !group.exact_spelling(text, pattern, span)
+        {
+            allow = !plan.raw;
         }
         if COUNT {
             let complete = self.advance(hit, plan.masks.twice, allow);
@@ -262,7 +354,10 @@ impl Proof {
 }
 
 impl RuleMasks {
-    pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize>) {
+    pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize> + Clone) {
+        if !self.edges.is_empty() {
+            self.edges = order.clone().map(|i| self.edges[i].take()).collect();
+        }
         self.patterns = order.map(|i| self.patterns[i]).collect();
     }
 
@@ -375,12 +470,15 @@ impl RuleMasks {
             return None;
         }
         let mut patterns = Vec::with_capacity(distinct);
+        let mut edges = Vec::new();
         for row in postings.chunk_by(|a, b| a.0 == b.0) {
+            let guarded = row.iter().any(|(_, sub)| sub.guard() != UNCONDITIONAL);
+            if guarded && !scoped {
+                return None;
+            }
+            let mut classes = guarded.then(|| Box::new([[0; 4]; 4]));
             let mut masks = [0u64; 4];
             for &(_, posting) in row {
-                if posting.guard() != UNCONDITIONAL {
-                    return None;
-                }
                 let segment = &segments[posting.target()];
                 let local = segment.local_rule.0;
                 // Positive terms use their canonical offset in the rule.
@@ -393,18 +491,156 @@ impl RuleMasks {
                     segment.edge - metadata[rules[local]].term_start
                 };
                 masks[lane] |= 1u64 << local;
+                if let Some(classes) = &mut classes {
+                    for (index, class) in classes.iter_mut().enumerate() {
+                        if posting.guard() & (1 << index) != 0 {
+                            class[lane] |= 1u64 << local;
+                        }
+                    }
+                }
+            }
+            if classes.is_some() {
+                edges.resize_with(distinct, || None);
+                edges[patterns.len()] = classes;
             }
             patterns.push(masks);
         }
         let valid = u64::MAX >> (64 - n);
         Some(RuleMasks {
             twice,
+            edges: edges.into_boxed_slice(),
             patterns,
             // Unused bits are already vetoed, so a full lane proves that
             // every valid rule has been vetoed, including at n < 64.
             initial: [initial[0], initial[1], initial[2], !valid],
             no_veto: valid & !veto,
         })
+    }
+}
+
+// Eight packed blocks fit in one 64-byte row. Each spelling can update
+// the complete proof without following a chain for each of its facts.
+type Row = [u64; 8];
+
+pub(crate) struct DenseBlocks {
+    initial: Row,
+    transformed: Row,
+    patterns: Vec<Row>,
+}
+
+impl DenseBlocks {
+    pub(super) fn build(
+        group: &super::Group,
+        rules: &[CompiledRule],
+        hits: &[super::facts::BlockHit],
+        initial: &[u64],
+    ) -> Option<Box<Self>> {
+        if rules.len() <= 64
+            || initial.len() > 8
+            || !group.presence_only
+            || group.pipeline != crate::Transform::NORMALIZE
+            || (!group.ascii_folded && !group.raw_words.is_empty())
+        {
+            return None;
+        }
+        let mut plan = Box::new(Self {
+            initial: [0; 8],
+            transformed: [0; 8],
+            patterns: Vec::with_capacity(group.targets.len()),
+        });
+        plan.initial[..initial.len()].copy_from_slice(initial);
+        for (id, rule) in rules.iter().enumerate() {
+            if rule.transform == crate::Transform::NORMALIZE {
+                plan.transformed[id / 16] |= 15 << (4 * (id % 16));
+            }
+        }
+        for targets in &group.targets {
+            let mut row = [0; 8];
+            for target in targets.iter() {
+                let mut hit = hits[target.fact];
+                loop {
+                    row[hit.word] |= hit.bits;
+                    if hit.next == usize::MAX {
+                        break;
+                    }
+                    hit = hits[hit.next];
+                }
+            }
+            plan.patterns.push(row);
+        }
+        Some(plan)
+    }
+
+    pub(crate) fn initial(&self) -> Row {
+        self.initial
+    }
+
+    #[inline]
+    pub(crate) fn record(
+        &self,
+        group: &super::Group,
+        proof: &mut Row,
+        text: &str,
+        pattern: usize,
+        span: std::ops::Range<usize>,
+    ) -> bool {
+        let exact = group.exact_spelling(text, pattern, span);
+        let hit = &self.patterns[pattern];
+        for i in 0..8 {
+            proof[i] |= hit[i] & if exact { u64::MAX } else { self.transformed[i] };
+        }
+        exact
+    }
+
+    pub(crate) fn scan(&self, group: &super::Group, text: &str) -> Option<Row> {
+        if group.requires_non_ascii && text.is_ascii() {
+            return Some(self.initial);
+        }
+        let mut proof = self.initial;
+        if group.ascii_folded {
+            if !crate::views::only_ascii_case_changes(text) {
+                return None;
+            }
+            // Cache complete deliveries only. Further ordinals are safe
+            // to replay because these rows have no counted subscribers.
+            let mut seen = [0u64; 8];
+            group.presence_spans(text, |pattern, span| {
+                let bit = 1u64 << (pattern % 64);
+                let slot = seen.get_mut(pattern / 64);
+                if !matches!(slot, Some(ref word) if **word & bit != 0)
+                    && self.record(group, &mut proof, text, pattern, span)
+                    && let Some(word) = slot
+                {
+                    *word |= bit;
+                }
+                ControlFlow::Continue(())
+            });
+        } else {
+            let mut visit = |pattern: usize| {
+                for (slot, hit) in proof.iter_mut().zip(self.patterns[pattern]) {
+                    *slot |= hit;
+                }
+                ControlFlow::<()>::Continue(())
+            };
+            if text.len() < crate::search::MIN_BLOCK_BYTES
+                && let Some(labels) = group.normalized.as_deref()
+            {
+                if let ControlFlow::Continue(Some(_)) =
+                    labels.scan(&group.index, text, |p, _| visit(p))
+                {
+                    return None;
+                }
+            } else {
+                if crate::views::may_change(
+                    text,
+                    group.normalization_check.unwrap_or(group.pipeline.bits()),
+                ) {
+                    return None;
+                }
+                let _ = group.index.group_ids(text, false, visit);
+            }
+        }
+        Some(proof)
     }
 }
 
