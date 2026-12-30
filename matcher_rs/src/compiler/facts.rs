@@ -276,7 +276,7 @@ impl Facts {
     pub(super) fn rule_blocks(
         &self,
         rules: &[CompiledRule],
-        group: &super::Group,
+        dense_group: Option<&super::Group>,
     ) -> Option<RuleBlocks> {
         if self.terms.is_empty() || rules.iter().any(|r| r.positive > 3) {
             return None;
@@ -317,7 +317,8 @@ impl Facts {
             }
         }
         hits.shrink_to_fit();
-        let dense = super::masked::DenseBlocks::build(group, rules, &hits, &initial);
+        let dense = dense_group
+            .and_then(|group| super::masked::DenseBlocks::build(group, rules, &hits, &initial));
         Some(RuleBlocks {
             initial,
             hits,

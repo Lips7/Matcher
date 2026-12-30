@@ -768,6 +768,17 @@ For all IDs, evaluate the entire view unless every rule has been vetoed.
 These boundary tables stay out of the ordinary aligned mask visitor,
 which cannot check neighbors. See [single-view costs](scripts/perf/single-view.md).
 
+When a counted view also has boundary checks, each guarded spelling
+uses four contribution rows. Each row includes the unconditional
+subscribers and the subscribers whose boundaries match that class.
+The scanner selects one row per occurrence on the prepared text.
+Rows share counter slots by fact, so aliases cannot double-count a
+single occurrence. On long inputs only a completed class row can
+retire. The same spelling may still matter with other neighbors.
+The row budget applies after expansion. A joined view keeps guarded
+facts in sparse lists because raw and transformed neighbors may
+differ. See [counted boundary costs](scripts/perf/counted-edges.md).
+
 When every rule has a veto, a complete packed row also answers
 existence queries. Return any ready global slot, or conclude absence
 if none is ready. Where an independent raw mask is cheaper, consult

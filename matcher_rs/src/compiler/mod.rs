@@ -472,21 +472,24 @@ impl Compiled {
                 InputPlan::Combined(group) => group.as_ref(),
                 _ => &groups[0],
             };
-            facts.masks = facts.rule_blocks(&rules, group).map(Box::new);
+            // A joined scan may need raw and transformed neighbors for
+            // the same occurrence. Keep its guarded facts on sparse lists.
+            facts.masks = facts
+                .rule_blocks(&rules, group.unguarded.then_some(group))
+                .map(Box::new);
             facts.prepare_pending(&rules, group);
         } else if let [group] = groups.as_slice()
             && matches!(input, InputPlan::Separate)
             && matches!(evaluation_plan, EvaluationPlan::General)
             && (group.pipeline.is_empty() || group.pipeline == Transform::NORMALIZE)
             && !group.uncounted
-            && group.unguarded
             && group.local_anchors().is_none()
             && group.local_masks().is_none()
             && !group.targets.is_empty()
             && group.targets.len() <= input::MAX_TABLE_POSTINGS
             && rules.len() <= 128
             && let Some(table) = facts
-                .rule_blocks(&rules, group)
+                .rule_blocks(&rules, Some(group))
                 .and_then(|blocks| blocks.dense)
         {
             // The table owns its rows. Release temporary sparse postings

@@ -428,17 +428,53 @@ fn single_pipeline_counted_proofs_preserve_case_overlap_and_late_vetoes() {
 }
 
 #[test]
-fn single_pipeline_keeps_early_exits_and_boundary_checks() {
-    for rules in [
-        vec![rule(7, Transform::NONE, "x{3,}~stop")],
-        vec![
-            rule(7, Transform::NORMALIZE, r"\bx\b{3,}~stop"),
-            rule(8, Transform::NORMALIZE, "y~z"),
-        ],
-    ] {
-        let c = Compiled::build(rules).unwrap();
-        assert!(c.counted_index().is_none());
+fn single_veto_still_uses_its_deferred_check() {
+    let c = Compiled::build(vec![rule(7, Transform::NONE, "x{3,}~stop")]).unwrap();
+    assert!(c.counted_index().is_none());
+}
+
+#[test]
+fn guarded_counts_merge_aliases_once_and_revisit_later_edges() {
+    let c = Compiled::build(vec![
+        rule(1, Transform::NORMALIZE, r"\bA|a\b{2}~deny"),
+        rule(2, Transform::NORMALIZE, r"\ba\b{2,}~deny"),
+        rule(3, Transform::NORMALIZE, r"go&\ba\b{0,1}"),
+        rule(4, Transform::NORMALIZE, r"\bt|m\b{2}~deny"),
+        rule(5, Transform::NORMALIZE, r"\ba|aa\b{2}~deny"),
+    ])
+    .unwrap();
+    assert!(c.counted_index().is_some());
+    for pad in [0, 4096] {
+        for (text, expected) in [
+            ("A", &[][..]),
+            ("Ax xa", &[1]),
+            ("A A A", &[2]),
+            ("go xa a", &[1, 3]),
+            ("go xa a a", &[2, 5]),
+            ("go xa a a deny", &[]),
+            ("™", &[4]),
+            ("aa", &[1, 5]),
+        ] {
+            let text = format!("{}{text}", " ".repeat(pad));
+            check_ids(&c, &text, expected);
+            assert_eq!(
+                c.any(&text, &mut Scratch::default()).is_some(),
+                !expected.is_empty()
+            );
+        }
     }
+}
+
+#[test]
+fn guarded_counts_keep_raw_and_normalized_neighbors_separate() {
+    let c = Compiled::build(vec![
+        rule(1, Transform::NONE, r"\b猫\b{3,}~烟"),
+        rule(2, Transform::NORMALIZE, r"\b猫\b{3,}~烟"),
+    ])
+    .unwrap();
+    assert!(c.counted_index().is_none());
+    check_ids(&c, "™猫™ ™猫™ ™猫™", &[1]);
+    check_ids(&c, "猫 猫 猫", &[1, 2]);
 }
 
 #[test]
@@ -513,4 +549,64 @@ fn counted_id_output_includes_the_last_partial_block() {
         check_ids(&c, &format!("aaa x{size:03}"), &[1, 3 * size]);
         check_ids(&c, &format!("aaa x{size:03} z{size:03}"), &[1]);
     }
+}
+
+#[test]
+fn counted_edges_share_a_spelling_without_retiring_other_classes() {
+    let c = Compiled::build(vec![
+        rule(10, Transform::NONE, r"\bx{2,}~deny"),
+        rule(20, Transform::NONE, r"x\b{2,}~deny"),
+        rule(30, Transform::NONE, "x{3,}~deny"),
+        rule(40, Transform::NONE, r"\bx\b{2,}~deny"),
+    ])
+    .unwrap();
+    assert!(c.counted_index().is_some());
+    for n in [3, 1400] {
+        let head = "ax ".repeat(n);
+        check_ids(&c, &head, &[20, 30]);
+        check_ids(&c, &format!("{head}xa x"), &[10, 20, 30]);
+        check_ids(&c, &format!("{head}xa x x"), &[10, 20, 30, 40]);
+        check_ids(&c, &format!("{head}xa x x deny"), &[]);
+    }
+}
+
+#[test]
+fn guarded_rows_keep_direct_subscribers_outside_the_counter_budget() {
+    for size in [65, 128, 129] {
+        let mut rules = vec![rule(1, Transform::NONE, r"\ba\b{2,}~stop")];
+        for i in 2..=size {
+            rules.push(RuleSpec {
+                id: i,
+                transform: Transform::NONE,
+                kind: RuleKind::Expression,
+                text: format!(r"\bx{i:03}\b~deny{i:03}").into(),
+            });
+        }
+        let c = Compiled::build(rules).unwrap();
+        assert_eq!(c.counted_index().is_some(), size <= 128);
+        check_ids(&c, &format!("a a x{size:03}"), &[1, size]);
+        check_ids(&c, &format!("a xa x{size:03}y"), &[]);
+        check_ids(&c, &format!("a a x{size:03} deny{size:03}"), &[1]);
+    }
+}
+
+#[test]
+fn guarded_row_ordinals_above_a_word_never_alias_lower_rows() {
+    let specs = (1..=17)
+        .map(|id| RuleSpec {
+            id,
+            transform: Transform::NONE,
+            kind: RuleKind::Expression,
+            text: format!(r"\bx{id:03}\b{{2}}~stop").into(),
+        })
+        .collect();
+    let c = Compiled::build(specs).unwrap();
+    assert!(c.counted_index().is_some());
+    let mut text = " ".repeat(4096);
+    for id in 1..=17 {
+        text.push_str(&format!("x{id:03} x{id:03} "));
+    }
+    check_ids(&c, &text, &(1..=17).collect::<Vec<_>>());
+    text.push_str(" x001");
+    check_ids(&c, &text, &(2..=17).collect::<Vec<_>>());
 }

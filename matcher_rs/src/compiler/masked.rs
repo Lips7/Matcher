@@ -579,6 +579,9 @@ pub(crate) struct DenseBlocks {
 #[derive(Default)]
 struct Thresholds {
     by_pattern: Vec<u64>,
+    // Only single-view plans can classify neighbors on the prepared text.
+    // Each spelling starts a run of either one or four contribution rows.
+    classes: Vec<(usize, bool)>,
     raw: u64,
     // A fact can appear under several spellings and serve either polarity.
     steps: Vec<(u32, Row)>,
@@ -627,11 +630,29 @@ impl DenseBlocks {
         {
             return None;
         }
+        let mut rows = group.targets.len();
+        let mut counts = (!group.uncounted).then(Box::<Thresholds>::default);
+        if !group.unguarded {
+            let table = counts.as_mut()?;
+            table.classes.reserve_exact(rows);
+            rows = 0;
+            for targets in &group.targets {
+                let guarded = targets.iter().any(|t| t.guard != UNCONDITIONAL);
+                table.classes.push((rows, guarded));
+                rows += if guarded { 4 } else { 1 };
+                if rows > super::input::MAX_TABLE_POSTINGS {
+                    return None;
+                }
+            }
+        }
+        if let Some(table) = &mut counts {
+            table.by_pattern.reserve_exact(rows);
+        }
         let mut plan = Box::new(Self {
             initial: [0; 8],
             transformed: [0; 8],
-            patterns: Vec::with_capacity(group.targets.len()),
-            counts: (!group.uncounted).then(Box::default),
+            patterns: Vec::with_capacity(rows),
+            counts,
         });
         plan.initial[..initial.len()].copy_from_slice(initial);
         for (id, rule) in rules.iter().enumerate() {
@@ -640,42 +661,46 @@ impl DenseBlocks {
             }
         }
         let mut ids = std::collections::BTreeMap::new();
-        for targets in &group.targets {
-            let mut direct = [0; 8];
-            let mut pending = 0;
-            for target in targets.iter() {
-                if target.guard != UNCONDITIONAL {
-                    return None;
+        for (p, targets) in group.targets.iter().enumerate() {
+            let guarded = !group.unguarded && plan.counts.as_ref()?.classes[p].1;
+            for index in 0..if guarded { 4 } else { 1 } {
+                let class = 1 << index;
+                let mut direct = [0; 8];
+                let mut pending = 0;
+                for target in targets.iter() {
+                    if target.guard & class == 0 {
+                        continue;
+                    }
+                    let row = if target.threshold == 1 {
+                        &mut direct
+                    } else {
+                        let counts = plan.counts.as_mut()?;
+                        let id = *ids.entry(target.fact).or_insert_with(|| {
+                            counts.steps.push((target.threshold, [0; 8]));
+                            counts.steps.len() - 1
+                        });
+                        if id >= 64 {
+                            return None;
+                        }
+                        pending |= 1u64 << id;
+                        if target.scope == super::Scope::Raw {
+                            counts.raw |= 1u64 << id;
+                        }
+                        &mut counts.steps[id].1
+                    };
+                    let mut hit = hits[target.fact];
+                    loop {
+                        row[hit.word] |= hit.bits;
+                        if hit.next == usize::MAX {
+                            break;
+                        }
+                        hit = hits[hit.next];
+                    }
                 }
-                let row = if target.threshold == 1 {
-                    &mut direct
-                } else {
-                    let counts = plan.counts.as_mut()?;
-                    let id = *ids.entry(target.fact).or_insert_with(|| {
-                        counts.steps.push((target.threshold, [0; 8]));
-                        counts.steps.len() - 1
-                    });
-                    if id >= 64 {
-                        return None;
-                    }
-                    pending |= 1u64 << id;
-                    if target.scope == super::Scope::Raw {
-                        counts.raw |= 1u64 << id;
-                    }
-                    &mut counts.steps[id].1
-                };
-                let mut hit = hits[target.fact];
-                loop {
-                    row[hit.word] |= hit.bits;
-                    if hit.next == usize::MAX {
-                        break;
-                    }
-                    hit = hits[hit.next];
+                plan.patterns.push(direct);
+                if let Some(counts) = &mut plan.counts {
+                    counts.by_pattern.push(pending);
                 }
-            }
-            plan.patterns.push(direct);
-            if let Some(counts) = &mut plan.counts {
-                counts.by_pattern.push(pending);
             }
         }
         Some(plan)
@@ -819,12 +844,35 @@ impl DenseBlocks {
         }
     }
 
+    // Select a row once per occurrence. A fact subscribed through two
+    // matching alternatives still has only one bit in the selected row.
+    fn classified<const RETIRE: bool>(
+        &self,
+        plan: &Thresholds,
+        text: &str,
+        proof: &mut Row,
+        counts: &mut [u32; 64],
+    ) -> impl FnMut(usize, std::ops::Range<usize>) -> ControlFlow<()> {
+        let mut hit = self.counted_ids::<RETIRE>(plan, proof, counts);
+        move |p, span| {
+            let (first, guarded) = plan.classes[p];
+            let offset = if guarded {
+                boundary::class(text, &span).trailing_zeros() as usize
+            } else {
+                0
+            };
+            hit(first + offset)
+        }
+    }
+
     // Batch eligibility guarantees that the DFA saw this view directly.
-    pub(crate) fn projected_row(&self, row: crate::search::RowEvidence<'_>) -> Row {
+    pub(crate) fn projected_row(&self, text: &str, row: crate::search::RowEvidence<'_>) -> Row {
         let mut proof = self.initial;
         let plan = self.counts.as_deref().expect("counted input plan");
         let mut counts = [0; 64];
-        {
+        if !plan.classes.is_empty() {
+            let _ = row.visit(self.classified::<false>(plan, text, &mut proof, &mut counts));
+        } else {
             let mut hit = self.counted_ids::<false>(plan, &mut proof, &mut counts);
             let _ = row.visit(|p, _| hit(p));
         }
@@ -848,20 +896,30 @@ impl DenseBlocks {
     }
 
     fn projected_view(&self, group: &super::Group, view: &str) -> Row {
+        if view.len() >= crate::search::MIN_BLOCK_BYTES {
+            self.projected_scan::<true>(group, view)
+        } else {
+            self.projected_scan::<false>(group, view)
+        }
+    }
+
+    fn projected_scan<const RETIRE: bool>(&self, group: &super::Group, view: &str) -> Row {
         let mut proof = self.initial;
         let plan = self.counts.as_deref().expect("counted input plan");
         let mut counts = [0; 64];
-        if view.len() >= crate::search::MIN_BLOCK_BYTES {
+        if plan.classes.is_empty() {
             let _ = group.index.group_ids(
                 view,
                 false,
-                self.counted_ids::<true>(plan, &mut proof, &mut counts),
+                self.counted_ids::<RETIRE>(plan, &mut proof, &mut counts),
             );
         } else {
-            let _ = group.index.group_ids(
+            // Only a single class row can retire. The same spelling with
+            // different neighbors may still contribute to other counters.
+            let _ = group.independent_evidence(
                 view,
                 false,
-                self.counted_ids::<false>(plan, &mut proof, &mut counts),
+                self.classified::<RETIRE>(plan, view, &mut proof, &mut counts),
             );
         }
         proof

@@ -909,3 +909,30 @@ fn counted_rows_keep_exact_case_and_reset_after_refills() {
         check_batch_proofs(&m, &rows);
     }
 }
+
+#[test]
+fn guarded_counts_recheck_neighbors_after_batch_refills() {
+    let dense = format!("{}a a", "xa ".repeat(48));
+    let veto = format!("{dense} deny");
+    let upper = format!("{dense} a");
+    let rows: Vec<_> = [dense.as_str(), &veto, &upper, "a a", "xa xa", "", "Ａ a"]
+        .into_iter()
+        .cycle()
+        .take(137)
+        .collect();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder()
+            .add_expression(7, transform, r"\ba\b{2}~deny")
+            .add_expression(8, transform, "a{3,}~snow");
+        for i in 0..24 {
+            builder =
+                builder.add_expression(100 + i, transform, format!("p{i:03}{{3,}}~deny{i:03}"));
+        }
+        let m = builder.build().unwrap();
+        assert!(m.compiled.counted_index().is_some());
+        if transform == Transform::NONE {
+            assert!(m.compiled.proof_rows(&rows).is_some());
+        }
+        check_batch_proofs(&m, &rows);
+    }
+}

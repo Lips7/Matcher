@@ -233,7 +233,7 @@ impl Compiled {
                 super::evaluate::emit_dense(&proof, |id| emit(slot, rules[id].id(), 0, 0));
             };
             if let Some((_, table)) = single {
-                return emit_proof(table.projected_row(row));
+                return emit_proof(table.projected_row(text, row));
             }
             if let Some(dense) = dense {
                 return emit_proof(dense.row(group, text, row));

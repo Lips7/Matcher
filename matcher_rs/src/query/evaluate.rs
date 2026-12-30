@@ -27,12 +27,15 @@ pub(super) fn block_rules(block: usize, word: u64) -> impl Iterator<Item = usize
     ready_rules(block, ready_bits(word))
 }
 
-pub(super) fn dense_witness(words: [u64; 8]) -> ControlFlow<usize> {
+fn first_ready(words: &[u64]) -> Option<usize> {
     words
-        .into_iter()
+        .iter()
         .enumerate()
-        .find_map(|(block, word)| block_rules(block, word).next())
-        .map_or(ControlFlow::Continue(()), ControlFlow::Break)
+        .find_map(|(block, &word)| block_rules(block, word).next())
+}
+
+pub(super) fn dense_witness(words: [u64; 8]) -> ControlFlow<usize> {
+    first_ready(&words).map_or(ControlFlow::Continue(()), ControlFlow::Break)
 }
 
 // Compute every field before walking set bits so the compiler can vectorize
@@ -120,6 +123,14 @@ impl Compiled {
         }
         if let Some(mut ids) = self.mask_ids(text, scratch, true) {
             return ids.next();
+        }
+        // If every rule has a veto, even a witness needs the complete
+        // proof. Read just its populated blocks without touching scratch IDs.
+        if let Some((group, table)) = self.counted_index()
+            && !group.early_witness
+        {
+            let words = table.projected(group, text, &mut scratch.projection.text);
+            return first_ready(&words[..rules.len().div_ceil(16)]).map(|id| rules[id].id());
         }
         if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
             return Some(rules[witness].id());
@@ -218,12 +229,6 @@ impl Compiled {
         let goal = if witness { Goal::Witness } else { Goal::Ids };
         if self.joined_proofs(text, scratch, goal)? {
             return ControlFlow::Continue(());
-        }
-        if witness
-            && let Some((group, table)) = self.counted_index()
-            && !group.early_witness
-        {
-            return dense_witness(table.projected(group, text, &mut scratch.projection.text));
         }
         if let Some(group) = self.raw_expression() {
             let veto = self.deferred_veto(text);
