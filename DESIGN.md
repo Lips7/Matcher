@@ -125,6 +125,17 @@ projects only the unprocessed suffix and its overlap. Longer inputs
 keep independent early exits. Only stable raw words use the uppercase
 shortcut.
 
+For short inputs the folded automaton can also prove a witness on
+the source. Each transformed key must be stable. Raw subscribers
+check the original spelling and raw boundaries. Transformed guards
+look at the outer characters of the neighboring replacements. A rule
+without vetoes can succeed as soon as its last positive fact arrives.
+When only ASCII case changes, the scan has seen every occurrence and
+can settle the remaining rules. Any other edit could supply a missing
+term or a veto. An inconclusive scan then discards its evidence and
+restarts with projection. The source attempt is limited to 512 bytes,
+or 128 bytes if a raw spelling needs remapping.
+
 When at least half the remapped keys start outside ASCII, we can fold
 normalization into the scalar trie's label table. A transition preserves
 the source byte width. A nonempty replacement containing no dictionary
@@ -139,6 +150,14 @@ evidence and project only the suffix plus one maximum spelling width and
 a left neighbor. Suppress hits ending in the prefix, so counts survive
 the transition exactly once. Large inputs keep the interleaved byte DFA
 when available.
+
+The scalar walk can also finish a full query for stable spellings.
+On long scans its bitmap of completed spellings stays live across the
+switch to projection. Both scanners use the same pattern ordinals.
+A later occurrence of the same spelling may be skipped only after
+every subscriber has passed its own spelling, guard and count tests.
+A failed check keeps the spelling live. Other alternatives retain
+their own bits.
 
 Joined scans that need a normalized view can also fold UTF-8 bytes in
 parallel on x86 with AVX-512 VBMI, BW and F. Generated tables certify
@@ -173,6 +192,18 @@ independently. Multiple spellings that share a counter still need a
 scanner that orders all ends. A selective SIMD pair filter can skip
 the initial part of the text before the first possible prefix.
 
+A stable prefix dictionary can sometimes rule out the entire
+normalization pass. This requires nonempty replacements and no
+transformed boundary guards. The compiler collects the source scalars
+whose replacements contain any dictionary symbol. On backends with
+at least 32 filter rows it tries to encode their first three UTF-8
+bytes in the existing SIMD tables. A dictionary symbol outside the basic
+multilingual plane, a key shorter than three bytes or too many distinct
+lead bytes prevents that plan. With an empty set the original text
+is always sufficient. Otherwise the filter probes inputs of at least
+128 bytes. Only a complete negative scan can rule out projection.
+Collisions, early exits and shorter inputs keep the ordinary check.
+
 Eligible expression groups can also probe the first four bytes of each
 spelling in parallel. The compiler assigns each prefix to
 one of eight buckets. Twelve tables cover the ordered pairs of distinct
@@ -194,8 +225,9 @@ when it has at least 128 bytes and two pattern widths per lane.
 On long, full scans, projection preserves the order of each spelling's
 starts and ends.
 A bitmap lets the scan skip projection and delivery after one occurrence
-passes every subscriber's spelling and boundary checks at threshold one.
-Each alternative remains independent. Counts still see every occurrence.
+passes every subscriber's spelling and boundary checks and satisfies
+its threshold. Each alternative remains independent. A counted fact
+sees every required occurrence.
 
 An earliest range may start at any positive condition, including a
 non-nominating term or the first occurrence of a count. For raw and
