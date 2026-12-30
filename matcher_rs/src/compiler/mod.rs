@@ -506,13 +506,18 @@ impl Compiled {
             EvaluationPlan::IndependentLiterals
         } else if literal_exists
             && let [group] = groups.as_slice()
-            && group.pipeline == Transform::NORMALIZE
             && !group.has_companion
             && group.literal_only()
             && rules.len() > 1
-            && (group.normalized.is_some()
-                || group.ascii_folded
-                || matches!(input, InputPlan::AsciiLiterals(_)))
+            && match group.pipeline {
+                Transform::NONE => !group.single_posting_literals(),
+                Transform::NORMALIZE => {
+                    group.normalized.is_some()
+                        || group.ascii_folded
+                        || matches!(input, InputPlan::AsciiLiterals(_))
+                }
+                _ => false,
+            }
         {
             if group.single_posting_literals() {
                 EvaluationPlan::AlignedLiterals

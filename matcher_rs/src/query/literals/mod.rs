@@ -195,7 +195,10 @@ impl Compiled {
         patterns: &mut super::Bitmap,
         mut emit: impl FnMut(usize, Match, usize) -> ControlFlow<()>,
     ) -> bool {
-        let (group, index) = if text.is_ascii() {
+        let original = &self.groups[0];
+        let (group, index) = if original.pipeline == Transform::NONE {
+            (original, None)
+        } else if text.is_ascii() {
             let Some(group) = self.ascii_literal_view() else {
                 return true;
             };
@@ -204,11 +207,10 @@ impl Compiled {
             }
             (group, None)
         } else {
-            let group = &self.groups[0];
-            let Some(index) = group.normalized.as_deref() else {
+            let Some(index) = original.normalized.as_deref() else {
                 return false;
             };
-            (group, Some(index))
+            (original, Some(index))
         };
         let rules = self.general_rules();
         let mut remaining = group.literal_count();

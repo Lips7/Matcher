@@ -1325,7 +1325,12 @@ fn alternative_rows_preserve_suffixes_aliases_and_earlier_starts() {
 
 #[test]
 fn settled_alternatives_keep_new_suffixes_across_tile_boundaries() {
-    let p = Transform::NORMALIZE;
+    for p in [Transform::NONE, Transform::NORMALIZE] {
+        check_settled_rows(p);
+    }
+}
+
+fn check_settled_rows(p: Transform) {
     let mut b = Matcher::builder()
         .add_expression(1, p, "card|bank")
         .add_expression(2, p, "ank|coin")
@@ -1341,7 +1346,8 @@ fn settled_alternatives_keep_new_suffixes_across_tile_boundaries() {
         "bank",
         "",
         "ＣＡＲＤ bank",
-        "the",
+        "猫bank",
+        "BANK",
         "boo",
         &dense,
     ]
@@ -1349,15 +1355,76 @@ fn settled_alternatives_keep_new_suffixes_across_tile_boundaries() {
     .cycle()
     .take(195)
     .collect();
-    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+    if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
         assert!(m.compiled.first_alternative_positions());
         assert!(m.compiled.aligned_literals(&rows).is_some());
     }
     check_batch_proofs(&m, &rows);
-    for (i, hits) in m.batch_find_all(&rows).iter().enumerate().step_by(7) {
+    for (text, hits) in rows.iter().zip(m.batch_find_all(&rows)) {
+        if *text != "card bank the boon" {
+            continue;
+        }
         for (id, word) in [(1, "card"), (2, "ank"), (3, "the"), (4, "boo")] {
             let hit = hits.iter().find(|h| h.id == id).unwrap();
-            assert_eq!(&rows[i][hit.start..hit.end], word);
+            assert_eq!(&text[hit.start..hit.end], word);
         }
+    }
+}
+
+#[test]
+fn raw_alternatives_preserve_case_unicode_and_source_offsets() {
+    let p = Transform::NONE;
+    let m = Matcher::builder()
+        .add_expression(0, p, "猫|狗")
+        .add_expression(1, p, "bank|cat")
+        .add_expression(2, p, "ank|猫")
+        .add_expression(3, p, "BANK|dog")
+        .build()
+        .unwrap();
+    assert!(m.compiled.first_alternative_positions());
+    let rows = [
+        "猫bank",
+        "ＢＡＮＫ",
+        "狗BANK",
+        "bank猫",
+        "Cat",
+        "ank",
+        "cat",
+        "猫",
+    ];
+    check_batch_proofs(&m, &rows);
+    for (i, expected) in [
+        (0, &[(0, 0, 3), (1, 3, 7), (2, 0, 3)][..]),
+        (1, &[][..]),
+        (2, &[(0, 0, 3), (3, 3, 7)][..]),
+        (3, &[(0, 4, 7), (1, 0, 4), (2, 1, 4)][..]),
+        (4, &[][..]),
+    ] {
+        let mut got: Vec<_> = m
+            .find_all(rows[i])
+            .into_iter()
+            .map(|h| (h.id, h.start, h.end))
+            .collect();
+        got.sort_unstable();
+        assert_eq!(got, expected);
+    }
+}
+
+#[test]
+fn raw_alternatives_preserve_later_improvements_after_all_ids() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "b|abc")
+        .add_expression(2, Transform::NONE, "b|xyz")
+        .build()
+        .unwrap();
+    assert!(!m.compiled.first_alternative_positions());
+    for mut hits in std::iter::once(m.find_all("abc")).chain(m.batch_find_all(&["abc"; 16])) {
+        hits.sort_by_key(|h| h.id);
+        assert_eq!(
+            hits.iter()
+                .map(|h| (h.id, h.start, h.end))
+                .collect::<Vec<_>>(),
+            [(1, 0, 3), (2, 1, 2)]
+        );
     }
 }

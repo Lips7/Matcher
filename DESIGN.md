@@ -247,8 +247,14 @@ after checking both the current row boundary and the public ID. This
 allows reuse of the row index without clearing it. Competing views and
 single-rule alternatives keep their ordinary evaluation plans.
 
+A single raw literal group with alternatives uses the same short
+collectors. Select the original group before checking ASCII eligibility.
+A reduced ASCII group can also use the identity pipeline, but omits
+Unicode spellings needed on the original row. Raw queries can feed
+the entire UTF-8 row directly to the index and use byte offsets as is.
+
 For [early completion](scripts/perf/settled-alternatives.md), search
-the strict interior of each normalized spelling in the existing index.
+the strict interior of each spelling in the existing index.
 A posting for the same rule prevents the proof. Limit visits to the
 group posting count and keep comparing positions if the budget runs
 out. Scans ordered by end visit longer ties first. Probes ordered by
