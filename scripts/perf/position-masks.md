@@ -65,3 +65,57 @@ The raw-only-mixed control averaged +0.7% CPU for find_all_into and
 less than 0.1% change for find. Long inputs normally bypass this plan.
 The short and medium gains include this control and are specific to
 the sampled dictionaries and rule mix.
+
+## Position facts with word boundaries
+
+Baseline a4766e33. When a spelling has both an unconditional and a
+whole-word condition, its first occurrence can satisfy one while a later
+occurrence satisfies both. For example on `xcat cat` the initial starts
+for `cat` and `\bcat\b` are 1 and 5. Index spans by the fact that
+accepted an occurrence. Keep rechecking the two neighbors. Reuse the
+class computed by the guarded rule mask, including the normalized
+neighbor check for scalar labels. Unguarded groups retain their
+one-to-one spelling path.
+
+Every segment has at least one posting before facts are shared. Equal
+counts prove there is exactly one spelling per segment. Facts are
+shared only between identical conditions. When offsets are preserved,
+each fact therefore has constant width. Its minimum start also supplies
+its earliest finish. Require every fact ID to fit the 64 stack slots,
+even when there are fewer spellings. Continue to fall back on counts,
+alternatives and projection barriers. No additional index is built.
+
+Use both orders of the [paired procedure](shared-alternatives.md),
+three worker pairs and four 4 ms blocks in each direction. Compute
+CPU / wall deltas per API using cost_mix with replay disabled. Control
+the ID APIs on the same guard shapes, and the position APIs on
+unguarded links and counted expressions.
+
+```bash
+guarded=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-{raw-only,normalized}-{one-guard,boundary,mixed-boundary}/{find,find_all_into})
+controls=(evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{links,counted-edges,mixed-edges}/{find,find_all_into} evidence{,-holdout}/{zh-short,bank-short,zh-medium,en-medium}-normalized-{one-guard,boundary,mixed-boundary}/{is_match,match_ids_into})
+```
+
+| Input | find CPU / wall | find_all_into CPU / wall |
+| --- | ---: | ---: |
+| Chinese short | -13.0/-15.3 | -18.4/-20.5 |
+| Banking short | -14.5/-14.9 | -16.2/-17.8 |
+| Chinese medium | -19.4/-20.4 | -21.3/-21.5 |
+| English medium | -20.8/-21.0 | -20.0/-20.5 |
+| Combined | -19.7/-20.1 | -19.9/-20.4 |
+
+CPU cost fell in both orders for all 96 guarded selectors. Wall cost
+fell in both orders for 95. The controls moved -1.1/-1.2 for find,
+-0.7/-0.7 for find_all_into, -2.4/-0.4 for is_match and -2.1/-2.0
+for match_ids_into. In particular, English medium normalized mixed
+boundary IDs cost +2.8/+3.2. The guard checks for IDs share the
+visitor but do not collect spans. Treat the control deltas separately.
+
+A separate 9 ms rerun of the normalized ID controls on English medium
+and banking short gave -1.6/-2.2 for English medium mixed boundary.
+Treat the direction of this small ID difference as unresolved.
+
+For holdout instruction checks use all four inputs, each normalized
+guard shape and raw-only-boundary. Subtract one Callgrind pass from
+five and divide by four times the row count. All 32 signatures agreed.
+Instructions declined 4.5–24.0% for find and 3.3–24.7% for find_all_into.

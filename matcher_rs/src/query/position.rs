@@ -1068,7 +1068,7 @@ impl Compiled {
     ) {
         if text.len() < crate::search::MIN_BLOCK_BYTES
             && let [group] = self.groups.as_slice()
-            && let Some(masks) = group.local_masks()
+            && let Some(masks) = group.view_masks()
             && masks.direct_positions
             && self.emit_masked_positions(group, masks, text, &mut emit)
         {

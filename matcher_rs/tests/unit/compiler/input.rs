@@ -3174,3 +3174,27 @@ fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
         }
     }
 }
+
+#[test]
+fn direct_position_masks_bound_guarded_facts_even_with_shared_spellings() {
+    for extra in [false, true] {
+        let mut b = Matcher::builder();
+        for i in 0..32 {
+            b = b.add_expression(i, P::NONE, format!(r"\bword{i:02}\b~stop{i:02}"));
+        }
+        if extra {
+            // The unguarded condition is a 65th fact on the same 64 spellings.
+            b = b.add_expression(32, P::NONE, "word00~stop00");
+        }
+        let m = b.build().unwrap();
+        let group = &m.compiled.groups[0];
+        assert_eq!(group.literal_count(), 64);
+        assert_eq!(group.view_masks().unwrap().direct_positions, !extra);
+        check_proofs(&m, "word31 word00 stop00", &[(31, "word31")]);
+        if extra {
+            check_proofs(&m, "xword00", &[(32, "word00")]);
+        } else {
+            check_proofs(&m, "xword00", &[]);
+        }
+    }
+}

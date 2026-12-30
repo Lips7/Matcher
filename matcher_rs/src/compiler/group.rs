@@ -407,16 +407,26 @@ impl Group {
                     .or_else(|| crate::search::Normalized::build(&literals));
             }
             if let Some(plan) = &mut masks {
+                // A fixed spelling gives every accepted occurrence of
+                // one fact the same width. A guard may delay its first
+                // occurrence relative to other facts for that spelling.
                 plan.direct_positions = !joint
                     && rules.len() == source.rules.len()
-                    && unguarded
                     && uncounted
                     && evidence.len() == literals.len()
                     && evidence.len() <= 64
-                    && evidence
-                        .iter()
-                        .enumerate()
-                        .all(|(p, row)| row.len() == 1 && row[0].fact == p);
+                    && if unguarded {
+                        evidence
+                            .iter()
+                            .enumerate()
+                            .all(|(p, row)| row.len() == 1 && row[0].fact == p)
+                    } else {
+                        // Every segment contributes at least one posting.
+                        posting_count == count
+                            && evidence
+                                .iter()
+                                .all(|row| row.iter().all(|target| target.fact < 64))
+                    };
             }
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),

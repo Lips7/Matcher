@@ -9,7 +9,8 @@ use crate::{
 type EdgeMasks = [[u64; 4]; 4];
 
 pub(crate) struct RuleMasks {
-    // Each spelling is the sole source of the fact with the same index.
+    // Each fact has a single spelling. Only fully unguarded plans
+    // use spelling indices as fact IDs.
     pub(crate) direct_positions: bool,
     // Indexed by pattern ID. The fourth lane contains all veto subscribers.
     patterns: Vec<[u64; 4]>,
@@ -380,6 +381,18 @@ impl RuleMasks {
         } else {
             Some(group.normalized_index(text)?)
         };
+        if !self.edges.is_empty() {
+            return self.guarded_view::<false>(group, text, labels, |p, class, span| {
+                for target in &*group.targets[p] {
+                    if target.guard & class != 0 {
+                        let slot = &mut spans[target.fact];
+                        if slot.1 == 0 || span.start < usize::from(slot.0) {
+                            *slot = (span.start as u16, span.end as u16);
+                        }
+                    }
+                }
+            });
+        }
         let mut proof = Proof::new(self);
         let mut remaining = self.patterns.len();
         let visit = |p: usize, span: std::ops::Range<usize>| {
@@ -424,9 +437,9 @@ impl RuleMasks {
             return self.scan(&group.index, view, witness, labels);
         }
         if witness && self.no_veto != 0 {
-            self.guarded_view::<true>(group, view, labels)
+            self.guarded_view::<true>(group, view, labels, |_, _, _| {})
         } else {
-            self.guarded_view::<false>(group, view, labels)
+            self.guarded_view::<false>(group, view, labels, |_, _, _| {})
         }
     }
 
@@ -435,6 +448,7 @@ impl RuleMasks {
         group: &super::Group,
         view: &str,
         labels: Option<&crate::search::Normalized>,
+        mut record: impl FnMut(usize, u8, &std::ops::Range<usize>),
     ) -> Option<u64> {
         let mut proof = Proof::new(self);
         // Repeated spellings can have different neighbors on every hit.
@@ -446,9 +460,13 @@ impl RuleMasks {
                     } else {
                         boundary::class(view, &span)
                     };
+                    record(p, class, &span);
                     edges[class.trailing_zeros() as usize]
                 }
-                None => self.patterns[p],
+                None => {
+                    record(p, UNCONDITIONAL, &span);
+                    self.patterns[p]
+                }
             };
             proof.merge(hit, u64::MAX).map_break(|()| 0)?;
             if EARLY {

@@ -1684,3 +1684,100 @@ fn normalized_ids_preserve_distinct_thresholds_across_an_expansion() {
         assert_eq!(matcher.is_match(text), !ids.is_empty());
     }
 }
+
+#[test]
+fn independent_edge_facts_keep_their_first_accepted_span() {
+    for p in [Transform::NONE, Transform::NORMALIZE] {
+        let matcher = Matcher::builder()
+            .add_expression(11, p, "cat~zzz")
+            .add_expression(12, p, r"\bcat\b~zzz")
+            .add_expression(13, p, r"\bcat\b&dog~zzz")
+            .add_expression(14, p, r"\b猫\b~会社")
+            .build()
+            .unwrap();
+        assert!(
+            matcher.compiled.groups[0]
+                .view_masks()
+                .unwrap()
+                .direct_positions
+        );
+        for (text, expected) in [
+            (
+                "xcat cat dog 猫",
+                &[(11, 1, 4), (12, 5, 8), (13, 5, 12), (14, 13, 16)][..],
+            ),
+            (
+                "猫 xcat cat dog",
+                &[(11, 5, 8), (12, 9, 12), (13, 9, 16), (14, 0, 3)][..],
+            ),
+            ("xcat cat dog", &[(11, 1, 4), (12, 5, 8), (13, 5, 12)][..]),
+            ("cat dog zzz", &[][..]),
+            ("xcat catz dog", &[(11, 1, 4)][..]),
+            ("猫x 猫", &[(14, 5, 8)][..]),
+        ] {
+            let mut hits = matcher.find_all(text);
+            hits.sort_by_key(|m| m.id);
+            assert_eq!(
+                hits.iter()
+                    .map(|m| (m.id, m.start, m.end))
+                    .collect::<Vec<_>>(),
+                expected
+            );
+            assert_eq!(
+                matcher.find(text),
+                hits.iter().min_by_key(|m| (m.start, m.end, m.id)).copied()
+            );
+        }
+        let group = &matcher.compiled.groups[0];
+        assert!(
+            group
+                .view_masks()
+                .unwrap()
+                .positions(group, "猫 xcat cat dog", &mut [(0, 0); 64])
+                .is_some()
+        );
+        assert_eq!(matcher.is_match("猫 ㍿"), p == Transform::NONE);
+        assert_eq!(matcher.find("猫 ㍿").is_some(), p == Transform::NONE);
+        let alternatives = Matcher::builder()
+            .add_expression(1, p, r"\babcd\b|b~zzz")
+            .add_expression(2, p, "dog~zzz")
+            .build()
+            .unwrap();
+        assert!(
+            !alternatives.compiled.groups[0]
+                .view_masks()
+                .unwrap()
+                .direct_positions
+        );
+        let hit = alternatives.find("abcd").unwrap();
+        assert_eq!((hit.start, hit.end), (0, 4));
+    }
+}
+
+#[test]
+fn folded_edge_positions_keep_later_whole_words() {
+    let p = Transform::NORMALIZE;
+    let matcher = Matcher::builder()
+        .add_expression(1, p, "cat~skip")
+        .add_expression(2, p, r"\bcat\b~omit")
+        .add_expression(3, p, r"\bdog\b~none")
+        .add_expression(4, p, "bird~ignore")
+        .build()
+        .unwrap();
+    let group = &matcher.compiled.groups[0];
+    let masks = group.view_masks().unwrap();
+    assert!(masks.direct_positions);
+    let text = "xCat DOG CAT";
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        assert!(group.ascii_folded);
+        assert!(masks.positions(group, text, &mut [(0, 0); 64]).is_some());
+    }
+    let mut hits = matcher.find_all(text);
+    hits.sort_by_key(|m| m.id);
+    assert_eq!(
+        hits.iter()
+            .map(|m| (m.id, m.start, m.end))
+            .collect::<Vec<_>>(),
+        [(1, 1, 4), (2, 9, 12), (3, 5, 8)]
+    );
+}
