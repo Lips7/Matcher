@@ -287,6 +287,19 @@ fn generated_mask_matches_every_mapping() {
                     mask & crate::views::NON_ASCII_FOLD != 0,
                     expected.is_some_and(|value| !value.is_ascii())
                 );
+                let word = |c: char| c == '_' || c.is_alphanumeric();
+                assert_eq!(
+                    mask & crate::views::NON_ASCII_OR_EDGE_FOLD != 0,
+                    expected.is_some_and(|value| {
+                        !value.is_ascii()
+                            || value.chars().next().is_some_and(|c| word(c) != word(ch))
+                            || value
+                                .chars()
+                                .next_back()
+                                .is_some_and(|c| word(c) != word(ch))
+                    }),
+                    "{ch:?}"
+                );
             }
             assert_eq!(mask & stage.flag.bits() != 0, expected.is_some());
             assert_eq!(stage.replacement(ch), expected);
@@ -434,6 +447,7 @@ fn prefix_fallback_preserves_edits_and_offsets() {
 fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
     use crate::views::flags::NON_ASCII_NORMALIZE_KEY;
     let masks = [
+        crate::views::NON_ASCII_OR_EDGE_FOLD,
         crate::views::NON_SEPARATOR_FOLD,
         NON_ASCII_NORMALIZE_KEY,
         Transform::VARIANT.bits(),
@@ -453,6 +467,8 @@ fn transform_masks_match_scalar_checks_at_word_and_vector_boundaries() {
                 "ααaß",
                 "中💡xＡ",
                 "，：？",
+                "＿",
+                "⒈",
                 "。①",
                 "éß",
                 "A-",

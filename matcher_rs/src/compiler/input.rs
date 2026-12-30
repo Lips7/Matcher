@@ -479,12 +479,20 @@ impl Compiled {
 
 impl Group {
     pub(crate) fn normalized_index(&self, text: &str) -> Option<&crate::search::Normalized> {
+        if text.len() >= crate::search::MIN_BLOCK_BYTES {
+            return None;
+        }
+        self.normalized_prefix_index(text)
+    }
+
+    #[inline]
+    pub(crate) fn normalized_prefix_index(&self, text: &str) -> Option<&crate::search::Normalized> {
         // DELETE companions share this dictionary but still need deletion.
         if self.pipeline != Transform::NORMALIZE {
             return None;
         }
         let index = self.normalized.as_ref()?;
-        crate::search::Normalized::preferred(text).then_some(index)
+        crate::search::Normalized::preferred_prefix(text).then_some(index)
     }
 
     #[inline]

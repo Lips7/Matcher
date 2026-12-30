@@ -158,6 +158,10 @@ fn main() {
                 if !value.is_ascii() {
                     *mask |= flags::NON_ASCII_FOLD;
                 }
+                // One mask bit lets the prefix scanner test both conditions.
+                if !value.is_ascii() || word(left) != word(ch) || word(right) != word(ch) {
+                    *mask |= flags::NON_ASCII_OR_EDGE_FOLD;
+                }
             }
         }
         let ascii_keys = pairs.keys().any(|ch| ch.is_ascii());

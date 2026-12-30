@@ -97,6 +97,9 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
 
 pub(super) fn run(runner: &Runner<'_>, suite: &str) {
     let data = corpus::Options::suite(suite == "evidence-holdout", false, Vec::new());
+    // Keep every adjacent pair, including dictionaries with no hits.
+    let commands = COMMANDS.split_whitespace().collect::<Vec<_>>();
+    assert_eq!(commands.len(), 26);
     for (name, file, words, chunk) in [
         ("bank-short", "bank", BANK, 1),
         ("zh-short", "zh-short", COMMANDS, 1),
@@ -170,8 +173,22 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-mostly",
         ]
         .into_iter()
-        .map(|shape| (shape, format!("{name}-{shape}")))
-        .filter(|(_, case)| runner.selected(suite, case))
+        .map(|shape| (shape, format!("{name}-{shape}"), None))
+        .chain(
+            commands
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .enumerate()
+                .map(|(i, pair)| {
+                    (
+                        "normalized-direct",
+                        format!("{name}-normalized-direct-pair-{i:02}"),
+                        Some(pair),
+                    )
+                }),
+        )
+        .filter(|(_, case, _)| runner.selected(suite, case))
         .peekable();
         // A focused run may supply only the selected document source.
         if cases.peek().is_none() {
@@ -190,8 +207,13 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             grouped = parts.chunks(chunk).map(|c| c.join(" ")).collect::<Vec<_>>();
             grouped.iter().map(String::as_str).collect()
         };
-        for (shape, case) in cases {
-            let rules = if let Some(size) = shape
+        for (shape, case, pair) in cases {
+            let rules = if let Some(pair) = pair {
+                pair.iter()
+                    .enumerate()
+                    .map(|(i, &word)| (Transform::NORMALIZE, i as u32, word.to_owned()))
+                    .collect()
+            } else if let Some(size) = shape
                 .strip_prefix("wide-")
                 .or_else(|| shape.strip_prefix("range-"))
             {

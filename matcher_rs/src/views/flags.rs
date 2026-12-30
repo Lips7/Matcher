@@ -71,8 +71,13 @@ pub(crate) const NON_ASCII_NORMALIZE_KEY: u16 = 1 << 14;
 // Non-ASCII keys that can supply a non-ASCII byte or an ASCII
 // letter or digit. The other nonempty replacements are separators.
 pub(crate) const NON_SEPARATOR_FOLD: u16 = 1 << 13;
-const _: () =
-    assert!(Transform::MASK & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY | NON_SEPARATOR_FOLD) == 0);
+// A non-ASCII replacement or a changed word class at either edge.
+pub(crate) const NON_ASCII_OR_EDGE_FOLD: u16 = 1 << 12;
+const _: () = assert!(
+    Transform::MASK
+        & (NON_ASCII_FOLD | NON_ASCII_NORMALIZE_KEY | NON_SEPARATOR_FOLD | NON_ASCII_OR_EDGE_FOLD)
+        == 0
+);
 
 // Declaration order defines execution. Explicit bit numbers are the wire format.
 // An optional mapping after => replaces the ordinary one when EMOJI is enabled.

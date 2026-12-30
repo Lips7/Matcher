@@ -559,9 +559,13 @@ const PROJECT: u16 = u16::MAX;
 
 impl Normalized {
     pub(crate) fn preferred(text: &str) -> bool {
-        // Leave ASCII prefix filters and block-sized byte scans in place.
+        text.len() < super::MIN_BLOCK_BYTES && Self::preferred_prefix(text)
+    }
+
+    pub(crate) fn preferred_prefix(text: &str) -> bool {
+        // Early answers can finish before a full block is needed.
         const PREFIX: usize = 64;
-        text.len() < super::MIN_BLOCK_BYTES && !text.as_bytes()[..text.len().min(PREFIX)].is_ascii()
+        !text.as_bytes()[..text.len().min(PREFIX)].is_ascii()
     }
 
     pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {

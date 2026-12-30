@@ -1209,6 +1209,54 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
 }
 
 #[test]
+fn non_ascii_spelling_checks_both_normalized_neighbor_edges() {
+    let one = Matcher::builder()
+        .add_expression(1, P::NORMALIZE, r"\b見学\b~\b明日\b")
+        .build()
+        .unwrap();
+    let counted = Matcher::builder()
+        .add_expression(2, P::NORMALIZE, r"\b見学\b{2,}~\b明日\b")
+        .build()
+        .unwrap();
+    let group = &one.compiled.groups[0];
+    assert!(group.view_masks().is_some());
+    assert!(counted.compiled.counted_index().is_some());
+    // An ASCII replacement cannot participate in these spellings, but
+    // the last and first normalized scalars may change different edges.
+    for n in [0, 63, 127, 128, 4096] {
+        let pad = " ".repeat(n);
+        for (s, pipeline, expected) in [
+            ("（見学），", P::NONE, Some("見学")),
+            ("Ａ見学", P::NONE, None),
+            ("見学ß", P::NONE, None),
+            ("見学＿", P::NORMALIZE, None),
+            ("™見学", P::NORMALIZE, None),
+            ("⒈見学", P::NORMALIZE, Some("見学")),
+            ("見学㏂", P::NORMALIZE, None),
+            ("⾒学", P::NORMALIZE, Some("⾒学")),
+            ("見学，明日", P::NONE, None),
+            ("見学，明日＿", P::NORMALIZE, Some("見学")),
+        ] {
+            let text = format!("{pad}{s}");
+            assert_eq!(group.search_pipeline(&text), pipeline, "{s}");
+            check_proofs(&one, &text, expected.map(|w| (1, w)).as_slice());
+        }
+        for (s, expected) in [
+            ("見学，見学", Some("見学，見学")),
+            ("見学，見学＿", None),
+            ("見学，⾒学", Some("見学，⾒学")),
+            ("見学，見学，明日", None),
+        ] {
+            check_proofs(
+                &counted,
+                &format!("{pad}{s}"),
+                expected.map(|w| (2, w)).as_slice(),
+            );
+        }
+    }
+}
+
+#[test]
 fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
     let build = |scope| {
         Matcher::builder()
@@ -2515,5 +2563,29 @@ fn independent_literals_emit_each_alias_once_alongside_expressions() {
     ] {
         let hits = checked_positions(&m, text);
         assert!(hits.iter().map(|h| h.id).eq(ids.iter().copied()));
+    }
+}
+
+#[test]
+fn normalized_literal_witness_and_leftmost_cross_block_cuts() {
+    let m = Matcher::builder()
+        .add_literal(1, P::NORMALIZE, "見学")
+        .add_literal(2, P::NORMALIZE, "会社")
+        .add_literal(3, P::NORMALIZE, "大見学者")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    for n in [0, 63, 4094, 16384] {
+        let pad = format!("。{}", " ".repeat(n));
+        let tail = "。".repeat(1500);
+        let text = format!("{pad}大見学者{tail}");
+        assert!(group.normalized_index(&text).is_none());
+        assert!(group.normalized_prefix_index(&text).is_some());
+        assert!(m.is_match(&text));
+        let hit = m.find(&text).unwrap();
+        assert_eq!((hit.id, &text[hit.start..hit.end]), (3, "大見学者"));
+        check_proofs(&m, &format!("{pad}㍿{tail}"), &[(2, "㍿")]);
+        check_proofs(&m, &format!("{pad}⾒学{tail}"), &[(1, "⾒学")]);
+        check_proofs(&m, &format!("{pad}{tail}"), &[]);
     }
 }

@@ -208,11 +208,19 @@ impl Group {
             .iter()
             .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
         let uncounted = !literal_exists && segments.iter().all(|s| s.threshold == 1);
-        // Only a transformed guard can observe a changed neighbor.
-        // A joint scan checks raw guards against the original source.
+        // A stable, entirely non-ASCII spelling cannot consume an ASCII
+        // replacement. A guard can still observe its first or last scalar.
+        // Check both edges in a standalone normalized view. A joint scan
+        // already checks raw guards against the original source.
+        let check_edges = !unguarded
+            && !joint
+            && !has_companion
+            && pipeline == Transform::NORMALIZE
+            && rules.len() == source.rules.len();
         let normalization_barriers = pipeline.contains(Transform::NORMALIZE)
             && crate::views::NORMALIZE_NONEMPTY
             && (unguarded
+                || check_edges
                 || (joint
                     && pipeline == Transform::NORMALIZE
                     && evidence.iter().all(|row| {
@@ -487,7 +495,13 @@ impl Group {
                         .rules
                         .iter()
                         .all(|id| source.requires_non_ascii(id.0)),
-                normalization_check: normalization_barriers.then(|| pipeline.non_ascii_changes()),
+                normalization_check: normalization_barriers.then(|| {
+                    if check_edges {
+                        crate::views::NON_ASCII_OR_EDGE_FOLD
+                    } else {
+                        pipeline.non_ascii_changes()
+                    }
+                }),
                 separators_inert,
                 emoji_inert: unguarded && crate::views::emoji_inert(pipeline, &literals),
                 plan,

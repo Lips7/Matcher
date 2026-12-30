@@ -167,7 +167,7 @@ impl Group {
     }
 
     fn normalized_answer(&self, text: &str) -> Option<Option<usize>> {
-        let index = self.normalized_index(text)?;
+        let index = self.normalized_prefix_index(text)?;
         match index.scan(&self.index, text, |id, _| ControlFlow::Break(id)) {
             ControlFlow::Break(id) => Some(Some(self.first_subscriber(id).0)),
             ControlFlow::Continue(None) => Some(None),

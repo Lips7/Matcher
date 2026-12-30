@@ -211,9 +211,10 @@ ordinary view search, preserving matches across the edit. A companion
 that also deletes characters must still run its own pipeline.
 
 This plan applies to multiple keys including non-ASCII text without
-an ASCII-folded index. Inputs starting with an ASCII run of 64 bytes,
-entirely ASCII inputs and inputs of 4096 bytes or more keep the byte
-filters and block plans.
+an ASCII-folded index. Entirely ASCII inputs and inputs starting with
+64 ASCII bytes keep the byte filters. For inputs of 4096 bytes or more,
+literal witnesses and earliest matches can still use labels to finish
+early. Complete scans and expression queries retain their block plans.
 It adds a 128 KiB label table when a scalar trie is available, sharing
 its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
@@ -285,9 +286,12 @@ When every spelling is stable under normalization and contains only
 non-ASCII characters, the compiler can ignore edits with nonempty ASCII
 output. Neither the edited scalar nor its replacement can participate in
 a spelling, and each separates the surrounding runs. The folded scanner
-can keep original offsets and check raw guards on the source. A guard in
-the transformed scope still needs the normalized neighbors, since even
-an ASCII replacement can change a word boundary.
+can keep original offsets and check raw guards on the source. A transformed
+guard can observe even an ASCII substitution. For a standalone normalized
+view, a generated mask marks non-ASCII replacements and substitutions
+whose first or last word class differs from the original. If this bit is
+absent throughout the input, the original boundaries also suffice.
+See [long normalized queries](scripts/perf/long-normalization.md).
 
 A shared expression index can probe six- or nine-byte UTF-8 prefixes
 when every counted condition has just one spelling. The probes visit
