@@ -1,0 +1,3 @@
+# Reuse a completed SIMD preflight
+
+Repeat the unmodified 96-query long panel in each mode. The first two comparisons in opposite order measure the proposed classifier against solid16. Also compare with source12, the plan before stable scalar labels, as a separate contrast. Success means a lower fixed cost over both orders in preflight-clear eligible calls with no offsetting overall loss, including preflight-dense and all below-route controls. Group by what the preflight already proved, regardless of name, frequency or script. Preserve all data even if the classifier fails. No deployment on the strength of this diagnostic alone.

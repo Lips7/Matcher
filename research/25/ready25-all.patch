@@ -1,0 +1,98 @@
+diff --git a/matcher_rs/src/compiler/plan.rs b/matcher_rs/src/compiler/plan.rs
+index 5faccaf9..06cfab42 100644
+--- a/matcher_rs/src/compiler/plan.rs
++++ b/matcher_rs/src/compiler/plan.rs
+@@ -183,10 +183,10 @@ impl Group {
+     }
+ 
+     #[inline]
+-    // A stream plan has one unconditional segment per rule. Equal posting
++    // A literal plan has one unconditional segment per rule. Equal posting
+     // and rule counts therefore exclude rules with multiple alternatives.
+     pub(crate) fn single_posting_literals(&self) -> bool {
+-        matches!(self.plan, GroupPlan::Stream) && self.subscribers.len() == self.rules.len()
++        self.literal_only() && self.subscribers.len() == self.rules.len()
+     }
+ 
+     #[inline]
+diff --git a/matcher_rs/tests/unit/compiler/input.rs b/matcher_rs/tests/unit/compiler/input.rs
+index a476ae94..30ab4a43 100644
+--- a/matcher_rs/tests/unit/compiler/input.rs
++++ b/matcher_rs/tests/unit/compiler/input.rs
+@@ -1976,3 +1976,76 @@ fn stable_prefix_keeps_transformed_guards_and_raw_neighbors_separate() {
+         }
+     }
+ }
++
++#[test]
++fn one_posting_per_rule_settles_aliases_across_expansions_and_tiles() {
++    let m = Matcher::builder()
++        .add_literal(1, P::NORMALIZE, "ß")
++        .add_expression(3, P::NORMALIZE, "SS")
++        .add_literal(5, P::NORMALIZE, "fi")
++        .add_literal(7, P::NORMALIZE, "ffi")
++        .add_literal(9, P::NORMALIZE, "Α")
++        .add_expression(u32::MAX, P::NORMALIZE, "sffiα")
++        .build()
++        .unwrap();
++    let [group] = m.compiled.groups.as_slice() else {
++        panic!("expected one normalized view")
++    };
++    assert!(group.stream_index().is_none() && group.shift_plan().is_none());
++    assert!(group.single_posting_literals());
++    let expected = [
++        (1, "ß"),
++        (3, "ß"),
++        (5, "ﬃ"),
++        (7, "ﬃ"),
++        (9, "Α"),
++        (u32::MAX, "ßﬃΑ"),
++    ];
++    // The final spelling begins inside the first expansion and spans the tile cut.
++    for n in [0, crate::views::CACHE_BYTES - "ß".len()] {
++        let text = format!("{}ßﬃΑ ssffiα", ".".repeat(n));
++        check_proofs(&m, &text, &expected);
++    }
++}
++
++#[test]
++fn one_posting_retains_each_shift_alias_once() {
++    let m = Matcher::builder()
++        .add_literal(2, P::NORMALIZE, "ß")
++        .add_literal(3, P::NORMALIZE, "SS")
++        .add_expression(4, P::NORMALIZE, "fi")
++        .add_expression(5, P::NORMALIZE, "sffi")
++        .build()
++        .unwrap();
++    let group = &m.compiled.groups[0];
++    assert!(group.shift_plan().is_some() && group.single_posting_literals());
++    check_proofs(
++        &m,
++        "ßﬃ ssffi ßﬃ",
++        &[(2, "ß"), (3, "ß"), (4, "ﬃ"), (5, "ßﬃ")],
++    );
++}
++
++#[test]
++fn alternatives_and_companions_can_still_improve_a_literal_span() {
++    let m = Matcher::builder()
++        .add_expression(2, P::NORMALIZE, "xy|abc")
++        .add_literal(3, P::NORMALIZE, "abc")
++        .build()
++        .unwrap();
++    assert!(!m.compiled.groups[0].single_posting_literals());
++    check_proofs(&m, "XY ABC", &[(2, "XY"), (3, "ABC")]);
++
++    let both = P::NORMALIZE | P::DELETE;
++    let m = Matcher::builder()
++        .add_literal(4, both, "ab")
++        .add_expression(5, both, "tm")
++        .build()
++        .unwrap();
++    let text = "Ａ™b ab";
++    let groups = m.compiled.input_groups(text, None, false);
++    assert_eq!(groups.len(), 2);
++    assert!(groups.iter().all(|group| group.single_posting_literals()));
++    // Ordinary finds ab later. Compact finds it earlier but never sees tm.
++    check_proofs(&m, text, &[(4, "Ａ™b"), (5, "™")]);
++}

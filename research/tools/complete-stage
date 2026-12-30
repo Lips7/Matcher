@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+base=/workspace/scratch/ongoing
+cd "$base/$1";name=$1;shift
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf
+for d in "$@";do
+ until test -f "$d/all.done";do
+  if grep -qsE '^Traceback|AssertionError|sha256sum: WARNING|: FAILED$' "$d.log";then tail -6 "$d.log";exit 1;fi
+  sleep 30
+ done
+ echo "$d done"
+done
+if [[ "$name" == seventeenth ]];then
+ (cd measure;python3 -B cross.py >crossover.tsv)
+fi
+nice -n7 python3 -B "$base/verified/stage.py" "$name"
+cd package/validation
+nice -n7 python3 -B verify.py

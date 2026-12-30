@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;B=$s/batchlab
+. "$s/tool-env";. "$s/business-results/env"
+cd "$O/twentyfourth/certify"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/workspace/Matcher/scripts/perf MATCHER_BENCH_DATA=$s/rethink/mine/compounds
+sha256sum --quiet -c preregistered workers.sha256
+lane(){
+ local cpu=$1 name=$2
+ local -a cells
+ if [[ "$name" == single ]];then mapfile -t cells < <(cut -f1 cases.tsv|grep -v '/batch_');else mapfile -t cells < <(cut -f1 cases.tsv|grep '/batch_');fi
+ test "${#cells[@]}" = 96
+ (
+ flock 8
+ while read -r tag a b;do
+    local file=runs/$name-$tag
+    if test -s "$file.sha256";then sha256sum --quiet -c "$file.sha256";continue;fi
+    d=$(mktemp -d pending.XXXXXXXXX)
+    python3 -B "$PYTHONPATH/native_pair.py" "$B/profile-on-$a" "$B/profile-on-$b" "$d/data.tsv" --cpu "$cpu" --pairs 3 --blocks 4 --ms 4 "${cells[@]}" >"$d/data.log" </dev/null
+    mv "$d/data.tsv" "$file.tsv";mv "$d/data.log" "$file.log";rmdir "$d"
+    sha256sum "$file.tsv" >"$file.sha256"
+    echo "$name $tag done"
+ done <config
+ ) 8>>"$O/verified/cpu-$cpu.lock"
+}
+lane 3 single & a=$!;lane 4 batch & b=$!;wait "$a" && wait "$b"
+sha256sum --quiet -c preregistered workers.sha256 runs/*.sha256
+test "$(find runs -name '*.tsv' |wc -l)" = 8
+touch all.done

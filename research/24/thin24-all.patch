@@ -1,0 +1,194 @@
+diff --git a/matcher_rs/src/search/dense.rs b/matcher_rs/src/search/dense.rs
+index fab6b2c..eabc053 100644
+--- a/matcher_rs/src/search/dense.rs
++++ b/matcher_rs/src/search/dense.rs
+@@ -36,6 +36,32 @@ pub(crate) struct Table<const GENERAL: bool> {
+     tail: Box<[u8]>,
+     folded: bool,
+     inherited_heads: u64,
++    boundaries: Option<Box<BoundaryDepths>>,
++}
++
++// At a proposed split, the four bytes straddling the new lane's
++// start bound how far before it an active trie prefix could begin.
++struct BoundaryDepths([u8; 1 << 14]);
++
++impl BoundaryDepths {
++    #[inline]
++    fn slot(bytes: [u8; 4]) -> usize {
++        // Conflating ASCII case is safe for both table kinds. Collisions
++        // can increase the required overlap but can never shorten it.
++        let gram = u32::from_le_bytes(bytes);
++        ((gram | 0x2020_2020).wrapping_mul(0x9e37_79b1) >> 18) as usize
++    }
++
++    fn build(words: &[&str]) -> Box<Self> {
++        let mut depths = Box::new(Self([0; 1 << 14]));
++        for word in words {
++            for (offset, gram) in word.as_bytes().windows(4).enumerate() {
++                let depth = &mut depths.0[Self::slot(gram.try_into().unwrap())];
++                *depth = (*depth).max((offset + 1) as u8);
++            }
++        }
++        depths
++    }
+ }
+ 
+ // The cursor binds a row to its table. It starts at the root or at
+@@ -387,11 +413,45 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             min_prefix,
+             max_prefix,
+             deeper: deeper.into_boxed_slice(),
++            // Short keys have little overlap to recover. Bound the
++            // stored depth to one byte, even for an unfiltered table.
++            boundaries: (!GENERAL && starts.is_empty() && (8..=255).contains(&max_prefix))
++                .then(|| BoundaryDepths::build(words)),
+             needles: starts,
+             rewind,
+         })
+     }
+ 
++    // Try lanes with only two bytes of overlap. Lane i would start at
++    // p = i * stride. Its first owned end is at least p + 3. Any active
++    // trie prefix extending left of p must therefore contain p-1..p+3.
++    // Reducing the stride by d moves this lane's start left by i*d,
++    // while the previous lane's last end can only move right. The same
++    // gram still covers every prefix that would start before the new
++    // lane. A full pattern width remains an independent upper bound.
++    #[inline]
++    pub(super) fn lane_overlap<const N: usize>(&self, bytes: &[u8], full: usize) -> usize {
++        let Some(depths) = self.boundaries.as_deref() else {
++            return full;
++        };
++        if bytes.len() < 64 {
++            return full;
++        }
++        const { assert!(N == 4 || N == 6) };
++        let stride = (bytes.len() - 2) / N;
++        let mut shift = 0;
++        for lane in 1..N {
++            let pos = lane * stride - 1;
++            // SAFETY: stride >= 10, so pos is nonnegative. The last
++            // exclusive end is (N-1)*stride + 3 <= bytes.len(). The
++            // four-byte array requires only byte alignment.
++            let gram = unsafe { bytes.as_ptr().add(pos).cast::<[u8; 4]>().read() };
++            // All later lanes move by at least the stride reduction.
++            shift = shift.max(depths.0[BoundaryDepths::slot(gram)]);
++        }
++        full.min(2 + N * usize::from(shift))
++    }
++
+     #[inline]
+     pub(crate) fn next_state(&self, state: State, b: u8) -> State {
+         assert!(state <= self.last_row);
+diff --git a/matcher_rs/src/search/lanes.rs b/matcher_rs/src/search/lanes.rs
+index 7de2eb5..610e3a2 100644
+--- a/matcher_rs/src/search/lanes.rs
++++ b/matcher_rs/src/search/lanes.rs
+@@ -571,7 +571,8 @@ impl<const GENERAL: bool> Table<GENERAL> {
+         const N: usize = SHORT_LANES;
+         debug_assert!(!GENERAL);
+         let bytes = &bytes[start..];
+-        let overlap = self.max_pattern_len() - 1;
++        let full = self.max_pattern_len() - 1;
++        let overlap = self.lane_overlap::<N>(bytes, full);
+         let (stride, width) = layout::<N>(bytes.len(), overlap);
+         // Reuse the per-lane report budget. Sparse scans and first hits
+         // leave the unused part of the buffer untouched.
+@@ -599,8 +600,9 @@ impl<const GENERAL: bool> Table<GENERAL> {
+             ControlFlow::Break(Stop::Replay(done)) => {
+                 // Only the first lane has delivered hits, through byte done.
+                 // Restore the live prefix, then visit each remaining end once.
++                // The adjusted overlap applies only at the planned splits.
+                 let mut cursor = self.cursor();
+-                for &b in &bytes[done.saturating_sub(overlap)..done] {
++                for &b in &bytes[done.saturating_sub(full)..done] {
+                     cursor.advance(b);
+                 }
+                 for (i, &b) in bytes[done..].iter().enumerate() {
+diff --git a/matcher_rs/tests/unit/search/lanes.rs b/matcher_rs/tests/unit/search/lanes.rs
+index 5570ec8..a8e1182 100644
+--- a/matcher_rs/tests/unit/search/lanes.rs
++++ b/matcher_rs/tests/unit/search/lanes.rs
+@@ -561,3 +561,81 @@ fn ordered_columns_preserve_every_end_and_early_stop() {
+         }
+     }
+ }
++
++#[test]
++fn boundary_depths_restore_every_owned_state() {
++    use super::{Dfa, SHORT_LANES, layout};
++
++    let keys = [
++        "a",
++        "b",
++        "c",
++        "d",
++        "klmnop",
++        "efghijklmnop",
++        "pq🙂rstuv",
++        "hij",
++    ];
++    for folded in [false, true] {
++        let dfa = Dfa::build(&keys, folded).unwrap();
++        let full = dfa.max_pattern_len() - 1;
++        for len in 64..80 {
++            let mut bytes = vec![b'~'; len];
++            let proposed = (len - 2) / SHORT_LANES;
++            assert_eq!(dfa.lane_overlap::<SHORT_LANES>(&bytes, full), 2);
++            for word in &keys[4..7] {
++                let mut key = word.as_bytes().to_vec();
++                if folded {
++                    key.make_ascii_uppercase();
++                }
++                for split in 1..SHORT_LANES {
++                    let boundary = proposed * split;
++                    for pos in boundary - key.len()..=boundary + 1 {
++                        bytes[pos..pos + key.len()].copy_from_slice(&key);
++                        let overlap = dfa.lane_overlap::<SHORT_LANES>(&bytes, full);
++                        let (stride, width) = layout::<SHORT_LANES>(len, overlap);
++                        let mut serial = dfa.cursor();
++                        for lane in 0..SHORT_LANES {
++                            let mut local = dfa.cursor();
++                            for step in 0..width {
++                                let byte = bytes[lane * stride + step];
++                                let state = local.advance(byte);
++                                if lane == 0 || step >= width - stride {
++                                    // Also check nonmatching states. A later
++                                    // extension can change the earliest start.
++                                    assert_eq!(state, serial.advance(byte));
++                                }
++                            }
++                        }
++                        bytes[pos..pos + key.len()].fill(b'~');
++                    }
++                }
++            }
++        }
++    }
++}
++
++#[test]
++fn planned_overlap_does_not_shorten_ordered_replay() {
++    use super::{CAPACITY, Dfa, SHORT_LANES};
++    use std::ops::ControlFlow;
++
++    let key = b"efghijklmnop";
++    let dfa = Dfa::build(&["a", "b", "c", "d", "efghijklmnop"], false).unwrap();
++    let start = 7;
++    let stride = CAPACITY + 64;
++    let mut bytes = vec![b'.'; start + SHORT_LANES * stride + 2];
++    let replay = start + 2 + CAPACITY + 1;
++    // Lane one fills the column buffer while lane zero is halfway
++    // through the long word. Only its final six bytes remain to read.
++    bytes[start + stride + 2..start + 2 * stride + 2].fill(b'a');
++    bytes[replay - 6..replay + 6].copy_from_slice(key);
++    assert_eq!(
++        dfa.lane_overlap::<SHORT_LANES>(&bytes[start..], key.len() - 1),
++        2
++    );
++    let hit = dfa.ordered(&bytes, start, &mut |state, end| {
++        ControlFlow::Break((dfa.longest(state), end))
++    });
++    assert_eq!(hit, ControlFlow::Break((4, replay + 6)));
++}
