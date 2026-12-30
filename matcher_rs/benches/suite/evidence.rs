@@ -56,6 +56,10 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
                 ("some-range", _) if i % 5 == 0 => format!("{a}{{2,4}}&{b}~{c}"),
                 ("all-range", _) => format!("{a}{{2,4}}&{b}~{c}"),
                 ("one-triple", _) if i == 1 => format!("{a}{{3,}}&{b}~{c}"),
+                ("boundary", _) => format!(r"\b{a}\b&{b}~{c}"),
+                ("mixed-boundary", 0) => format!(r"\b{a}\b&{b}~{c}"),
+                ("mixed-boundary", 1) => format!(r"{a}~\b{b}\b"),
+                ("mixed-boundary", 2) => format!("{a}&{b}"),
                 ("one-guard", _) if i == 1 => format!(r"\b{a}\b&{b}~{c}"),
                 (
                     "one-count" | "one-triple" | "one-guard" | "links" | "raw-triple"
@@ -64,6 +68,9 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
                 )
                 | ("mostly", 0)
                 | ("mixed", 1) => format!("{a}&{b}~{c}"),
+                ("mixed-range", 0) => format!("{a}{{2,4}}&{b}~{c}"),
+                ("mixed-range", 1) => format!("{a}~{b}"),
+                ("mixed-range", 2) => format!("{a}{{3,}}"),
                 ("mixed", 2) => format!("{a}~{b}"),
                 ("mixed", 3) => format!("{a}{{2,}}"),
                 _ => a.to_string(),
@@ -123,6 +130,14 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-all-range",
             "normalized-bounded",
             "normalized-one-guard",
+            "normalized-mixed",
+            "normalized-mixed-range",
+            "raw-only-mixed-range",
+            "raw-only-mixed",
+            "normalized-boundary",
+            "raw-only-boundary",
+            "normalized-mixed-boundary",
+            "raw-only-mixed-boundary",
             "raw-only-one-triple",
             "raw-only-all-range",
             "raw-only-bounded",
