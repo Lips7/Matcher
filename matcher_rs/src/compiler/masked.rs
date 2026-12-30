@@ -743,7 +743,7 @@ impl DenseBlocks {
             Self::scan_exact(
                 group,
                 text,
-                self.counted_ids(plan, &mut proof, &mut [0; 64]),
+                self.counted_ids::<false>(plan, &mut proof, &mut [0; 64]),
             )?;
         } else {
             Self::scan_exact(group, text, |p| {
@@ -760,18 +760,39 @@ impl DenseBlocks {
         }
     }
 
-    fn counted_ids(
+    fn counted_ids<const RETIRE: bool>(
         &self,
         plan: &Thresholds,
         proof: &mut Row,
         counts: &mut [u32; 64],
     ) -> impl FnMut(usize) -> ControlFlow<()> {
         let mut live = u64::MAX;
+        // Track one word of settled spellings on full blocks. Higher
+        // ordinals can replay: the live mask already excludes reached
+        // thresholds and presence bits are idempotent.
+        let mut seen = 0u64;
         move |p| {
-            self.deliver(proof, p);
-            plan.advance(proof, counts, &mut live, p, true);
+            let bit = if RETIRE && p < 64 { 1u64 << p } else { 0 };
+            if seen & bit == 0 {
+                self.deliver(proof, p);
+                if plan.advance(proof, counts, &mut live, p, true) {
+                    seen |= bit;
+                }
+            }
             ControlFlow::Continue(())
         }
+    }
+
+    // Batch eligibility guarantees that the DFA saw this view directly.
+    pub(crate) fn projected_row(&self, row: crate::search::RowEvidence<'_>) -> Row {
+        let mut proof = self.initial;
+        let plan = self.counts.as_deref().expect("counted input plan");
+        let mut counts = [0; 64];
+        {
+            let mut hit = self.counted_ids::<false>(plan, &mut proof, &mut counts);
+            let _ = row.visit(|p, _| hit(p));
+        }
+        proof
     }
 
     // The single input view already encodes the entire rule scope.
@@ -784,11 +805,20 @@ impl DenseBlocks {
         let view = group.search_pipeline(text).apply_with(text, buffer);
         let mut proof = self.initial;
         let plan = self.counts.as_deref().expect("counted input plan");
-        let _ = group.index.group_ids(
-            &view,
-            false,
-            self.counted_ids(plan, &mut proof, &mut [0; 64]),
-        );
+        let mut counts = [0; 64];
+        if view.len() >= crate::search::MIN_BLOCK_BYTES {
+            let _ = group.index.group_ids(
+                &view,
+                false,
+                self.counted_ids::<true>(plan, &mut proof, &mut counts),
+            );
+        } else {
+            let _ = group.index.group_ids(
+                &view,
+                false,
+                self.counted_ids::<false>(plan, &mut proof, &mut counts),
+            );
+        }
         buffer.recycle(view);
         proof
     }

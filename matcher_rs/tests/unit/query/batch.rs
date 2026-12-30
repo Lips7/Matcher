@@ -872,3 +872,40 @@ fn dense_rows_keep_suffix_counts_across_lane_refills_and_tiles() {
     assert!(m.compiled.proof_rows(&docs).is_some());
     check_batch_proofs(&m, &docs);
 }
+
+#[test]
+fn counted_rows_keep_exact_case_and_reset_after_refills() {
+    let dense = format!("{} PIN PIN PIN snow", "a".repeat(96));
+    let long = format!("{}PIN PIN PIN", " ".repeat(4096));
+    let samples = [
+        "PIN PIN PIN",
+        "pin pin pin",
+        "PIN pin PIN",
+        "ＰＩＮ PIN PIN",
+        "PIN PIN PIN STOP",
+        "aa",
+        "aa snow",
+        "aa PIN PIN PIN",
+        &dense,
+        "PIN PIN",
+        "",
+        &long,
+        "p017 p017 p017",
+        "p017 p017 p017 deny017",
+    ];
+    let rows: Vec<_> = samples.into_iter().cycle().take(137).collect();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let mut builder = Matcher::builder()
+            .add_expression(7, transform, "PIN{3,}~stop")
+            .add_expression(8, transform, "a|aa{3,}~snow");
+        for i in 0..24 {
+            builder =
+                builder.add_expression(100 + i, transform, format!("p{i:03}{{3,}}~deny{i:03}"));
+        }
+        let m = builder.build().unwrap();
+        assert!(m.compiled.counted_index().is_some());
+        let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+        assert!(group.limits.is_empty());
+        check_batch_proofs(&m, &rows);
+    }
+}

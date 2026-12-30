@@ -133,3 +133,52 @@ The observed wall/CPU p90 exceeded 1.4 in both orders of that control.
 For the eight short ID controls, the mean instruction change per
 document was +33.7 with the original dispatch, +34.7 with the
 inline wrapper and −0.8 with either delayed variant.
+
+## Settled spellings and packed rows
+
+From 83655685 compare three choices with both evidence partitions,
+zh-long and en-long, raw-only and normalized, each of one-triple,
+all-range and bounded, using is_match. Keep the same sampling flags.
+These 24 selectors vary repetition and veto coverage.
+
+* Rechecking all veto fields after every occurrence lowered English
+  CPU but raised Chinese CPU. Checking only after 64 more occurrences
+  still raised Chinese CPU by 7.8% and 7.3% in the two partitions.
+  English CPU fell 9.4% and 15.1% in that paired rerun.
+* Instead, once a spelling has supplied its direct fields and no
+  subscriber has a live count, cache that spelling for this document.
+  A single word covers the first 64 ordinals. Higher ordinals can
+  replay safely. The rule fields only accumulate bits and satisfied
+  thresholds no longer advance. Apply this to full blocks of an
+  already prepared independent view. Chinese CPU fell 2.1% and 2.4%,
+  English CPU fell 14.0% and 13.5%. The two alternatives were rerun
+  serially on one CPU after overlapping jobs affected the first run.
+
+A separate 36-cell comparison used both partitions of zh-short,
+zh-medium and zh-long with one-triple, all-range and wide-65 for
+Boolean and ID queries. Replacing the scalar retry offset with a
+simple retry flag raised medium CPU by 8.0% and 7.2%. Keep the
+existing offset-aware scanner.
+
+For batch IDs, the existing aligned collector already has every
+occurrence for each eligible row. Feed these directly into the same
+counter proof with fresh state per row. Never apply the joined raw
+case check to a standalone uppercase spelling. Keep fallback rows
+and positional queries unchanged. Compared with 83655685 on the
+96-cell independent batch holdout, ID CPU dropped 9.0% for short
+inputs and 36.5% for paragraphs. Long inputs were flat. Batch Boolean
+cost changed less than 1% in each length group.
+
+## Combined holdout against 54be7c61
+
+Both orders used 96 cells per panel, covering raw and normalized views,
+one-triple, all-range, bounded and one-guard across six held-out corpora.
+Each entry is a cost-weighted percent change in CPU / wall time. The
+combined change includes the earlier standalone counting work.
+
+| API | Short | Paragraph | Long | All |
+| --- | --- | --- | --- | --- |
+| is_match | -8.2 / -8.3 | -36.4 / -36.5 | -30.2 / -30.3 | -30.3 / -30.5 |
+| match_ids_into | -4.3 / -4.5 | -36.8 / -39.0 | -32.1 / -33.8 | -32.2 / -33.9 |
+| batch_is_match | -9.4 / -10.6 | -33.0 / -33.4 | -28.8 / -29.9 | -28.9 / -30.0 |
+| batch_match_ids | -8.7 / -8.6 | -37.5 / -38.6 | -27.9 / -28.9 | -28.4 / -29.4 |

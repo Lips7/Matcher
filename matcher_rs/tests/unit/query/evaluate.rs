@@ -442,3 +442,29 @@ fn single_pipeline_keeps_early_exits_and_boundary_checks() {
         assert!(c.counted_index().is_none());
     }
 }
+
+#[test]
+fn long_counted_views_retire_only_after_all_subscribers_finish() {
+    let mut specs = vec![
+        rule(1, Transform::NONE, "a{2,}~stop"),
+        rule(2, Transform::NONE, "a|b{5,}~deny"),
+        rule(3, Transform::NONE, "go&a{0,6}"),
+    ];
+    for i in 0..70 {
+        specs.push(RuleSpec {
+            id: 100 + i,
+            transform: Transform::NONE,
+            kind: RuleKind::Expression,
+            text: format!("x{i:03}~z{i:03}").into(),
+        });
+    }
+    let c = Compiled::build(specs).unwrap();
+    assert!(c.counted_index().is_some());
+    for n in [0, 4096, 8192] {
+        let text = format!("go aa {} x005 x069 x069", " ".repeat(n));
+        check_ids(&c, &text, &[1, 3, 105, 169]);
+        check_ids(&c, &format!("{text} bbb"), &[1, 2, 3, 105, 169]);
+        check_ids(&c, &format!("{text} aaaaa z069"), &[1, 2, 105]);
+        check_ids(&c, &format!("{text} aaaaa stop deny z005 z069"), &[]);
+    }
+}

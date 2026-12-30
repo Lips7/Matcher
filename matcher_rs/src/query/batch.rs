@@ -214,6 +214,7 @@ impl Compiled {
             .as_ref()
             .and_then(|m| m.dense.as_deref())
             .filter(|_| !POS);
+        let single = self.counted_index().filter(|_| !POS);
         let eligible = |text: &str| {
             text.len() < MIN_EVIDENCE_BYTES
                 && !(group.requires_non_ascii && text.is_ascii())
@@ -227,11 +228,15 @@ impl Compiled {
             };
             // The shared scan already skips rows without evidence. Accumulate
             // one proof at a time outside the transition loop.
-            if let Some(dense) = dense {
-                let proof = dense.row(group, text, row);
+            let mut emit_proof = |proof| {
                 let rules = self.general_rules();
                 super::evaluate::emit_dense(&proof, |id| emit(slot, rules[id].id(), 0, 0));
-                return;
+            };
+            if let Some((_, table)) = single {
+                return emit_proof(table.projected_row(row));
+            }
+            if let Some(dense) = dense {
+                return emit_proof(dense.row(group, text, row));
             }
             super::SCRATCH.with_borrow_mut(|scratch| {
                 if POS {
