@@ -82,3 +82,14 @@ and the extra width cases. Chinese short OR ID CPU measured -1.5%,
 shared-64 -3.4%, OR positions +1.4%. This older comparison includes
 the early completion changes and a different bench build. Only the
 same-harness comparisons above isolate the membership change.
+
+The follow-up changed only the rule set. Relative to 4779abc1,
+letting the first rule choose its aligned 64-key window saved 9.8%
+and 9.5% CPU on English prose reversed 256 and 1024 IDs. It raised
+Chinese short normalized OR IDs by 4.8% and short shared-64 IDs
+by 3.9%. Banking short or-2 instructions rose from 1,099 to 1,134.
+Keep the fixed word and stop tuning the window. The next question
+is whether each compiled spelling can merge its subscribers into
+an ID proof directly, while wide dictionaries retain sparse lists.
+Test both repeated hits and rare hits, preserving full-dictionary
+ordinals in reduced ASCII groups.
