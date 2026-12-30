@@ -10,7 +10,67 @@ pub(crate) struct RuleMasks {
     no_veto: u64,
 }
 
+pub(super) struct TaggedMasks {
+    pub(super) masks: RuleMasks,
+    pub(super) raw: u64,
+    pub(super) labels: Option<Box<crate::search::Normalized>>,
+}
+
+impl super::Group {
+    pub(crate) fn tagged_ids(&self, text: &str) -> Option<u64> {
+        let super::GroupPlan::Tagged(plan) = &self.plan else {
+            return None;
+        };
+        if self.requires_non_ascii && text.is_ascii() {
+            return Some(0);
+        }
+        let masks = &plan.masks;
+        if !self.ascii_folded {
+            // Stable labels admit only exact source symbols. An edit
+            // affecting a spelling retries the ordinary joined scan.
+            if text.len() < crate::search::MIN_BLOCK_BYTES
+                && let Some(labels) = plan.labels.as_deref().or(self.normalized.as_deref())
+            {
+                return masks.scan(&self.index, text, false, Some(labels));
+            }
+            return (!crate::views::may_change(text, self.pipeline.bits()))
+                .then(|| masks.prove(&self.index, text, false));
+        }
+        if !crate::views::only_ascii_case_changes(text) {
+            return None;
+        }
+        let mut bits = masks.initial;
+        let _ = self.independent_evidence(text, false, |pattern, span| {
+            let hit = masks.patterns[pattern];
+            // A later occurrence may still prove a raw condition.
+            // Scope applies equally to positive and veto subscribers.
+            let mut allow = u64::MAX;
+            if (hit[0] | hit[1] | hit[2] | hit[3]) & plan.raw != 0 {
+                let exact = match self.raw_words.get(pattern) {
+                    Some(Some(word)) => &text[span] == word.as_ref(),
+                    _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
+                };
+                if !exact {
+                    allow = !plan.raw;
+                }
+            }
+            for i in 0..4 {
+                bits[i] |= hit[i] & allow;
+            }
+            if bits[3] == u64::MAX {
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
+        });
+        Some(bits[0] & bits[1] & bits[2] & !bits[3])
+    }
+}
+
 impl RuleMasks {
+    pub(super) fn reorder(&mut self, order: impl Iterator<Item = usize>) {
+        self.patterns = order.map(|i| self.patterns[i]).collect();
+    }
+
     #[inline]
     pub(crate) fn prove(&self, index: &Index, view: &str, witness: bool) -> u64 {
         self.scan(index, view, witness, None)

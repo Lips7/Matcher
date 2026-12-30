@@ -158,6 +158,8 @@ enum GroupPlan {
     Shift(Box<crate::views::Shift>),
     Literals(Option<crate::views::RomanizedTokens>),
     SingleLiteral(Option<crate::views::RomanizedToken>),
+    // Complete IDs only. Local plans cannot verify raw spellings.
+    Tagged(Arc<masked::TaggedMasks>),
     Expressions {
         direct_majority: bool,
         masks: Option<Arc<RuleMasks>>,

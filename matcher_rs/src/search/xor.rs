@@ -559,8 +559,16 @@ const PROJECT: u16 = u16::MAX;
 
 impl Normalized {
     pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
+        Self::with_labels(words, true)
+    }
+
+    pub(crate) fn build_stable(words: &[&str]) -> Option<Box<Self>> {
+        Self::with_labels(words, false)
+    }
+
+    fn with_labels(words: &[&str], remap: bool) -> Option<Box<Self>> {
         let mut trie = Trie::<true>::build(words)?;
-        trie.labels = Self::labels(&trie.labels, true)?;
+        trie.labels = Self::labels(&trie.labels, remap)?;
         Some(Box::new(Self::Remapped(trie)))
     }
 

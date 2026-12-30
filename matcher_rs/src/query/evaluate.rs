@@ -96,6 +96,12 @@ impl Compiled {
             return;
         }
         let rules = self.general_rules();
+        if let Some(group) = self.combined_index().or_else(|| self.joint_fold())
+            && let Some(proved) = group.tagged_ids(text)
+        {
+            output.extend(mask_rules(group, proved).map(|id| rules[id].id()));
+            return;
+        }
         if let Some(masks) = &self.facts.masks {
             scratch.ids.begin_masks(masks.initial.len());
             let result = self.joined_proofs(text, scratch, Goal::MaskedIds);

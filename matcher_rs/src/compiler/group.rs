@@ -85,9 +85,10 @@ impl Group {
         let local = !has_companion && !literal_exists;
         let direct = matches!(source.plan, EvaluationPlan::Direct);
         let general = matches!(source.plan, EvaluationPlan::General);
-        let masks = if local && (direct || general) {
+        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
+        let scoped = joint && pipeline == Transform::NORMALIZE && crate::views::NORMALIZE_NONEMPTY;
+        let mut masks = if local && (direct || general || scoped) {
             RuleMasks::build(&rules, rule_meta, &segments, &by_literal, distinct, direct)
-                .map(Arc::new)
         } else {
             None
         };
@@ -98,7 +99,6 @@ impl Group {
         };
         // A local anchor plan settles counts, vetoes and positions itself.
         // Direct-hit shortcuts and joined views still read shared targets.
-        let joint = matches!(source.plan, EvaluationPlan::JointFold(_));
         let remap = joint && merge.is_some();
         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
         let build_targets = !literal_exists
@@ -251,9 +251,12 @@ impl Group {
                             reason: "transformed keys are not stable".into(),
                         });
                     }
-                    rows.push((key, raw, targets));
+                    rows.push((key, raw, targets, rows.len()));
                 }
                 rows.sort_by(|a, b| a.0.cmp(&b.0));
+                if let Some(masks) = &mut masks {
+                    masks.reorder(rows.iter().map(|row| row.3));
+                }
                 // Normalization can merge otherwise independent spellings.
                 // Bound the number of source checks per terminal as well.
                 if rows
@@ -279,7 +282,7 @@ impl Group {
                 }
                 raw_words = rows
                     .into_iter()
-                    .map(|(key, raw, targets)| {
+                    .map(|(key, raw, targets, _)| {
                         // Direct input labels do not leave a normalized
                         // substring to compare with a stable raw spelling.
                         let raw = raw.or_else(|| {
@@ -320,7 +323,7 @@ impl Group {
             {
                 normalized = crate::search::Normalized::shared(&index, false);
             } else if (matches!(source.plan, EvaluationPlan::Literals)
-                || (masks.is_some() && rules.len() == source.rules.len()))
+                || (!joint && masks.is_some() && rules.len() == source.rules.len()))
                 && literals.len() > 1
                 && pipeline == Transform::NORMALIZE
                 && !ascii_folded
@@ -361,6 +364,29 @@ impl Group {
         if !ascii_folded && let Some(plan) = &mut anchors {
             plan.build_checks(&literals);
         }
+        let tagged = if scoped && (ascii_folded || dictionary.raw_words.is_empty()) {
+            masks.take().map(|masks| {
+                let mut raw = 0;
+                for (bit, id) in dictionary.rules.iter().enumerate() {
+                    if rule_meta[id.0].transform == Transform::NONE {
+                        raw |= 1u64 << bit;
+                    }
+                }
+                let labels = if !ascii_folded
+                    && dictionary.normalized.is_none()
+                    && literals.iter().any(|word| !word.is_ascii())
+                {
+                    crate::search::Normalized::build_stable(&literals)
+                } else {
+                    None
+                };
+                Arc::new(super::masked::TaggedMasks { masks, raw, labels })
+            })
+        } else {
+            None
+        };
+        // Non-folded remapped groups need projected source checks.
+        let masks = if joint { None } else { masks.map(Arc::new) };
         let anchors = anchors.map(Arc::new);
         let bind = |pipeline, dictionary: Arc<Dictionary>| {
             debug_assert!(
@@ -390,6 +416,8 @@ impl Group {
                 } else {
                     None
                 })
+            } else if let Some(tagged) = &tagged {
+                GroupPlan::Tagged(Arc::clone(tagged))
             } else {
                 GroupPlan::Expressions {
                     direct_majority,

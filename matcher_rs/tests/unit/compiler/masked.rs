@@ -255,3 +255,90 @@ fn small_rule_masks_preserve_vetoes_and_transformed_groups() {
     ids.sort_unstable();
     assert_eq!(ids, [1, 2, 10]);
 }
+
+#[test]
+fn tagged_ids_check_raw_positives_and_vetoes_after_remap() {
+    let m = Matcher::builder()
+        .add_expression(3, Transform::NONE, "card&PIN~stop")
+        .add_expression(8, Transform::NORMALIZE, "card&pin~deny")
+        .add_expression(19, Transform::NONE, "pin&pay~PIN")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.local_masks().is_none());
+    assert!(group.ascii_folded && !group.raw_words.is_empty());
+    for (text, expected) in [
+        ("CARD PIN", &[8][..]),
+        ("CARD card pin PIN STOP", &[3, 8]),
+        ("card PIN stop", &[8]),
+        ("card pin pay DENY", &[19]),
+        ("card pin pay PIN deny", &[3]),
+    ] {
+        assert!(group.tagged_ids(text).is_some());
+        for pad in [0, 4096] {
+            let text = format!("{}{text}", " ".repeat(pad));
+            let mut ids = m.match_ids(&text);
+            ids.sort_unstable();
+            assert_eq!(ids, expected, "{text:?}");
+        }
+    }
+    assert_eq!(group.tagged_ids("card ＰＩＮ"), None);
+    assert_eq!(m.match_ids("card ＰＩＮ"), [8]);
+}
+
+#[test]
+fn tagged_ids_retry_on_relevant_scalar_changes() {
+    let m = Matcher::builder()
+        .add_expression(3, Transform::NONE, "σ猫~雨")
+        .add_expression(8, Transform::NORMALIZE, "σ猫~雪")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert_eq!(group.tagged_ids("σ猫 雨"), Some(2));
+    assert_eq!(group.tagged_ids("σ猫 雪"), Some(1));
+    assert_eq!(group.tagged_ids("Σ猫"), None);
+    assert_eq!(m.match_ids("Σ猫"), [8]);
+    assert!(m.match_ids("Σ猫 雪").is_empty());
+}
+
+#[test]
+fn tagged_ids_exclude_counts_and_guards() {
+    for rule in [r"\bPIN\b~stop", "PIN{2,}~stop"] {
+        let m = Matcher::builder()
+            .add_expression(1, Transform::NONE, rule)
+            .add_expression(2, Transform::NORMALIZE, "card&pin~deny")
+            .build()
+            .unwrap();
+        let group = m.compiled.combined_index().unwrap();
+        assert_eq!(group.tagged_ids("xPIN card"), None);
+        assert_eq!(m.match_ids("xPIN card"), [2]);
+    }
+}
+
+#[test]
+fn tagged_ids_allow_alternatives_in_a_shared_index() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NONE, "cat|dog~rain")
+        .add_expression(2, Transform::NORMALIZE, "cat|dog~snow")
+        .build()
+        .unwrap();
+    let group = m.compiled.joint_fold().unwrap();
+    assert!(group.local_masks().is_none());
+    for (text, want) in [
+        ("CAT", 2),
+        ("dog RAIN", 3),
+        ("dog rain", 2),
+        ("cat SNOW", 1),
+        ("cat rain snow", 0),
+    ] {
+        assert_eq!(group.tagged_ids(text), Some(want));
+        let mut ids = m.match_ids(text);
+        ids.sort_unstable();
+        assert_eq!(
+            ids,
+            (1..=2)
+                .filter(|i| (want & (1 << (i - 1))) != 0)
+                .collect::<Vec<_>>()
+        );
+    }
+}

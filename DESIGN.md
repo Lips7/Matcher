@@ -641,10 +641,27 @@ to avoid replaying an entire document with normalization edits.
 For a single normalized group the scalar trie can feed term IDs directly
 into the same mask. A final witness may stop early. If an expansion needs
 projection, discard the partial mask and replay on the complete view.
+The scanner can return a retry signal without computing a source cut.
 Position queries on these groups can use the same scalar labels with the
 existing source-range scanner. It retains prefix evidence and resumes
 with overlap at the first edit requiring projection. Keep the local anchor
 plan when present because it can omit the shared target table.
+
+For complete IDs, a joined raw and normalized dictionary can also use
+four masks for up to 64 rules with at most three positive conditions and
+no counts or boundary guards. Each bit belongs to a single rule and scope.
+Store one extra word identifying the raw rules. When folding ASCII case,
+a spelling mismatch removes the raw bits from all four contributions,
+including the veto lane. A later exact occurrence can still supply them.
+Reordering the dictionary after normalization must move each spelling's
+mask with its subscribers. For stable keys, a scalar label table can prove
+the same conditions directly on the source. A relevant edit falls back
+to ordinary joined evidence. This plan leaves witnesses and ranges alone.
+
+In a mixed expression query, a separate literal group can emit IDs as
+soon as a distinct spelling appears if each rule has one posting and no
+companion view. This includes multiple rules sharing a spelling. Rules
+with alternatives or companions still use shared facts to deduplicate IDs.
 
 A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
 deletion-tolerant rules together. A hit across a deletion proves only the
