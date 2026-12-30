@@ -22,7 +22,6 @@ impl Compiled {
     ) {
         if self.literal_queries() {
             if let Some((group, batch)) = self.aligned_literals(texts) {
-                let rules = self.general_rules();
                 return aligned_tiles(
                     group,
                     texts,
@@ -32,7 +31,7 @@ impl Compiled {
                         batch.first(
                             active,
                             slots,
-                            |pattern| project(Some(rules[group.first_subscriber(pattern).0].id())),
+                            |pattern| project(Some(group.postings(pattern)[0].id)),
                             None::<fn(&str) -> Option<usize>>,
                         );
                     },
@@ -153,7 +152,6 @@ impl Compiled {
     // Multiple subscribers of the same pattern tie on both endpoints.
     fn aligned_literal_first(&self, texts: &[&str]) -> Option<Vec<Option<Match>>> {
         let (group, batch) = self.aligned_literals(texts)?;
-        let rules = self.general_rules();
         let mut output = vec![None; texts.len()];
         aligned_tiles(
             group,
@@ -163,7 +161,7 @@ impl Compiled {
             |active, slots| {
                 batch.earliest(active, |i, hit| {
                     slots[i] = Some(Match {
-                        id: rules[group.first_subscriber(hit.pattern).0].id(),
+                        id: group.postings(hit.pattern)[0].id,
                         start: hit.start,
                         end: hit.end,
                     });
@@ -444,9 +442,9 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                                 seen.begin(0);
                             }
                             if let Some(postings) = singles {
-                                let id = postings[pattern].0;
-                                if seen.mark_growing(id) {
-                                    out.push(result(rules[id].id(), start, end));
+                                let posting = postings[pattern];
+                                if seen.mark_growing(posting.rule().0) {
+                                    out.push(result(posting.id, start, end));
                                 } else if batch.has_suffix(pattern)
                                     && !seen.mark_growing(rules.len() + pattern)
                                 {
@@ -458,9 +456,9 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                                 if !seen.mark_growing(pattern) {
                                     return BatchAction::SkipSuffixes;
                                 }
-                                for id in group.pattern_rules(pattern) {
-                                    if seen.mark_growing(group.literal_count() + id.0) {
-                                        out.push(result(rules[id.0].id(), start, end));
+                                for posting in group.postings(pattern) {
+                                    if seen.mark_growing(group.literal_count() + posting.rule().0) {
+                                        out.push(result(posting.id, start, end));
                                     }
                                 }
                             }
@@ -478,8 +476,8 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                     slots,
                     group.rules.len(),
                     |row, pattern, start, end| {
-                        for id in group.pattern_rules(pattern) {
-                            row.push(result(rules[id.0].id(), start, end));
+                        for posting in group.postings(pattern) {
+                            row.push(result(posting.id, start, end));
                         }
                     },
                 );

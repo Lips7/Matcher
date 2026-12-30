@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     Match, RuleId,
-    compiler::{Compiled, FoldedLiterals, Group, LiteralHit, RuleIndex},
+    compiler::{Compiled, FoldedLiterals, Group, LiteralHit, LiteralSubscriber, RuleIndex},
     views::{Projected, Transform},
 };
 
@@ -248,23 +248,22 @@ impl Compiled {
     fn short_single_subscribers(
         &self,
         row: ShortView<'_>,
-        postings: &[RuleIndex],
+        postings: &[LiteralSubscriber],
         positions: bool,
         mut emit: impl FnMut(Match),
     ) {
-        let rules = self.general_rules();
         super::LITERAL_BITS.with_borrow_mut(|bits| {
             let mut fresh = short_set(self.rule_count(), &mut bits.rules[0]);
             let mut left = row.group.rules.len();
             self.short_scan(row, positions, |pattern, span, view| {
-                let i = postings[pattern].0;
-                if fresh(i) {
+                let posting = postings[pattern];
+                if fresh(posting.rule().0) {
                     let span = match view {
                         Some(view) => view.original(span),
                         None => span,
                     };
                     emit(Match {
-                        id: rules[i].id(),
+                        id: posting.id,
                         start: span.start,
                         end: span.end,
                     });
@@ -348,7 +347,6 @@ impl Compiled {
         mut emit: impl FnMut(usize, Match, usize) -> ControlFlow<()>,
     ) {
         let group = row.group;
-        let rules = self.general_rules();
         let mut remaining = group.literal_count();
         let mut fresh = short_set(remaining, patterns);
         let deliver = |pattern, span: Range<usize>, view: Option<&Projected<'_>>| {
@@ -357,11 +355,11 @@ impl Compiled {
                     Some(view) => view.original(span),
                     None => span,
                 };
-                for id in group.pattern_rules(pattern) {
+                for posting in group.postings(pattern) {
                     emit(
-                        id.0,
+                        posting.rule().0,
                         Match {
-                            id: rules[id.0].id(),
+                            id: posting.id,
                             start: span.start,
                             end: span.end,
                         },

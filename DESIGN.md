@@ -247,8 +247,10 @@ within the table budget. Union the masks across hits and any projected
 retry. IDs only need one expansion of the final word through the selected
 view's rule map. Where first positions settle, expand only newly set bits
 and project the interval once for those subscribers. Else compare original
-intervals with the ordinary postings. These store global rule indices
-resolved at build time.
+intervals with the ordinary postings. A [literal subscription](scripts/perf/literal-subscribers.md)
+stores the global ordinal used for membership alongside the public rule
+ID. Both fit in 32 bits because rule IDs are unique. Queries can emit
+a result without reading a separate rule record.
 
 For other [short row membership](scripts/perf/short-membership.md),
 keep the low 64 ordinals in one word. Higher ordinals use the sparse

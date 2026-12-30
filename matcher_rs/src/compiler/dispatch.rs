@@ -1,12 +1,15 @@
 //! Translate pattern hits into rule or segment subscribers.
 use std::ops::{ControlFlow, Range};
 
-use super::{Group, LiteralHit, RuleIndex};
+use super::{Group, LiteralHit, LiteralSubscriber, RuleIndex};
 use crate::syntax::{Guard, UNCONDITIONAL, boundary};
 
 impl LiteralHit<'_> {
     pub(crate) fn rules(&self) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.subscribers.iter().copied()
+        self.subscribers
+            .iter()
+            .copied()
+            .map(LiteralSubscriber::rule)
     }
 }
 
@@ -51,11 +54,11 @@ impl Group {
         })
     }
 
-    pub(crate) fn single_subscribers(&self) -> Option<&[RuleIndex]> {
+    pub(crate) fn single_subscribers(&self) -> Option<&[LiteralSubscriber]> {
         (self.subscribers.len() == self.literal_count()).then_some(&self.subscribers)
     }
 
-    fn postings(&self, pattern: usize) -> &[RuleIndex] {
+    pub(crate) fn postings(&self, pattern: usize) -> &[LiteralSubscriber] {
         if self.posting_offsets.is_empty() {
             std::slice::from_ref(&self.subscribers[pattern])
         } else {
@@ -64,7 +67,10 @@ impl Group {
     }
 
     pub(crate) fn pattern_rules(&self, pattern: usize) -> impl Iterator<Item = RuleIndex> + '_ {
-        self.postings(pattern).iter().copied()
+        self.postings(pattern)
+            .iter()
+            .copied()
+            .map(LiteralSubscriber::rule)
     }
 
     #[inline]
@@ -107,7 +113,7 @@ impl Group {
     }
 
     pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {
-        self.postings(pattern)[0]
+        self.postings(pattern)[0].rule()
     }
 
     #[inline]

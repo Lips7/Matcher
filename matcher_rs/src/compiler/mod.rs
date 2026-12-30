@@ -131,7 +131,7 @@ pub(crate) struct Dictionary {
     posting_count: usize,
     posting_offsets: Box<[usize]>,
     literal_masks: Box<[u64]>,
-    subscribers: Vec<RuleIndex>,
+    subscribers: Vec<LiteralSubscriber>,
     pub route_slots: Vec<Option<NonZeroUsize>>,
     pub limits: Vec<u32>,
     guarded_rules: Option<Vec<Guard>>,
@@ -223,8 +223,23 @@ impl Subscriber {
     }
 }
 
+// Every rule has a distinct u32 public ID, so its zero-based ordinal
+// also fits in u32. Keep both together for direct result delivery.
+#[derive(Clone, Copy)]
+pub(crate) struct LiteralSubscriber {
+    ordinal: u32,
+    pub id: RuleId,
+}
+
+impl LiteralSubscriber {
+    #[inline]
+    pub(crate) fn rule(self) -> RuleIndex {
+        RuleIndex(self.ordinal as usize)
+    }
+}
+
 pub(crate) struct LiteralHit<'a> {
-    subscribers: &'a [RuleIndex],
+    subscribers: &'a [LiteralSubscriber],
     pub fact: Option<usize>,
 }
 

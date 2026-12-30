@@ -314,7 +314,7 @@ impl Compiled {
                     // when every rule owns one posting in a single view.
                     if group.local_literal_ids() {
                         group.distinct_literals(&view, &mut seen, |pattern, _| {
-                            ids.extend(group.pattern_rules(pattern).map(|r| rules[r.0].id()));
+                            ids.extend(group.postings(pattern).iter().map(|posting| posting.id));
                             ControlFlow::Continue(())
                         })
                     } else {

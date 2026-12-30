@@ -1223,17 +1223,17 @@ impl Compiled {
                 ALL && first_group && group.single_posting_literals() && groups.peek().is_none();
             first_group = false;
             let mut record = |owner: &Group, pattern, span: Range<usize>| {
-                for id in owner.pattern_rules(pattern) {
+                for posting in owner.postings(pattern) {
                     if complete {
                         emit(Match {
-                            id: rules[id.0].id(),
+                            id: posting.id,
                             start: span.start,
                             end: span.end,
                         });
                     } else {
                         scratch
                             .ranges
-                            .entry_or_default(self.facts.literal(rules, id.0))
+                            .entry_or_default(self.facts.literal(rules, posting.rule().0))
                             .add((span.start, span.end), span.end);
                     }
                 }

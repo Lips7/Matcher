@@ -196,11 +196,13 @@ impl Group {
                             .fold(0_u64, |mask, (_, sub)| mask | (1 << sub.target())),
                     );
                 }
-                subscribers.extend(
-                    chunk
-                        .iter()
-                        .map(|&(_, sub)| super::RuleIndex(rules[sub.target()])),
-                );
+                subscribers.extend(chunk.iter().map(|&(_, sub)| {
+                    let ordinal = rules[sub.target()];
+                    super::LiteralSubscriber {
+                        ordinal: u32::try_from(ordinal).expect("unique rule IDs"),
+                        id: rule_meta[ordinal].id(),
+                    }
+                }));
             }
             if !posting_offsets.is_empty() {
                 posting_offsets.push(subscribers.len());
