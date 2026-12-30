@@ -14,6 +14,11 @@ impl Compiled {
         if let Some(rules) = self.plain_rules() {
             return rules.any_id(text);
         }
+        if let Some(answer) =
+            self.short_witness(text, |group, pattern| group.postings(pattern)[0].id)
+        {
+            return answer;
+        }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
@@ -25,6 +30,30 @@ impl Compiled {
                 .then(|| rules[group.rules[0].0].id());
         }
         self.any_view_rule(text).map(|id| rules[id].id())
+    }
+
+    #[inline]
+    fn short_witness<T>(
+        &self,
+        text: &str,
+        proof: impl FnOnce(&Group, usize) -> T,
+    ) -> Option<Option<T>> {
+        if text.len() >= crate::search::MIN_BLOCK_BYTES || !self.aligned_literal_plan() {
+            return None;
+        }
+        self.short_answer(text, None, |row| {
+            let group = row.group;
+            let pattern = if let Some(index) = row.index {
+                group.normalized_pattern(index, text).unwrap_or_else(|| {
+                    group
+                        .pipeline
+                        .with_literal_view(text, |view| group.index.any_pattern(view))
+                })
+            } else {
+                group.index.any_pattern(text)
+            };
+            pattern.map(|id| proof(group, id))
+        })
     }
 
     fn any_literal_group<const SHARE: bool>(&self, text: &str) -> Option<usize> {
@@ -70,10 +99,15 @@ impl Compiled {
             ExistencePlan::SharedViews | ExistencePlan::StreamPair => {
                 Some(self.any_view_rule(text).is_some())
             }
-            ExistencePlan::Views => Some(
-                self.query_groups(text, None, true)
-                    .any(|group| group.literal_exists(text)),
-            ),
+            ExistencePlan::Views => {
+                if let Some(answer) = self.short_witness(text, |_, _| ()) {
+                    return Some(answer.is_some());
+                }
+                Some(
+                    self.query_groups(text, None, true)
+                        .any(|group| group.literal_exists(text)),
+                )
+            }
         }
     }
 
@@ -168,9 +202,18 @@ impl Group {
 
     fn normalized_answer(&self, text: &str) -> Option<Option<usize>> {
         let (index, offset) = self.normalized_literal_start(text)?;
-        let text = &text[offset..];
+        self.normalized_pattern(index, &text[offset..])
+            .map(|hit| hit.map(|id| self.first_subscriber(id).0))
+    }
+
+    #[inline]
+    fn normalized_pattern(
+        &self,
+        index: &crate::search::Normalized,
+        text: &str,
+    ) -> Option<Option<usize>> {
         match index.scan(&self.index, text, |id, _| ControlFlow::Break(id)) {
-            ControlFlow::Break(id) => Some(Some(self.first_subscriber(id).0)),
+            ControlFlow::Break(id) => Some(Some(id)),
             ControlFlow::Continue(None) => Some(None),
             ControlFlow::Continue(Some(_)) => None,
         }

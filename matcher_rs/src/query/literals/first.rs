@@ -246,6 +246,40 @@ impl Compiled {
         }
     }
 
+    // Source-aligned views can answer the entire leftmost contract.
+    // A scalar requiring projection can collapse distinct spans onto
+    // the same source range. Resolve those ties over the projected view.
+    #[inline]
+    fn short_first(&self, text: &str) -> Option<Option<Match>> {
+        self.short_answer(text, None, |row| {
+            let group = row.group;
+            let hit = match row.index {
+                Some(index) => match index.earliest(&group.index, text) {
+                    Some(hit) => hit,
+                    None => return self.projected_first(group, text),
+                },
+                None => group.index.earliest_pattern(text),
+            }?;
+            Some(Match {
+                id: group.postings(hit.pattern)[0].id,
+                start: hit.start,
+                end: hit.end,
+            })
+        })
+    }
+
+    fn projected_first(&self, group: &Group, text: &str) -> Option<Match> {
+        with_projection(group.pipeline, text, |view| {
+            let mut best = None;
+            visit_first_literal(group, view, &mut best);
+            best.map(|(range, id)| Match {
+                id: self.general_rules()[id].id(),
+                start: range.start,
+                end: range.end,
+            })
+        })
+    }
+
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
         if let Some(rules) = self.plain_rules() {
             let hit = rules.window_first(text).unwrap_or_else(|base| {
@@ -265,6 +299,12 @@ impl Compiled {
                 start: hit.start,
                 end: hit.end,
             });
+        }
+        if text.len() < MIN_BLOCK_BYTES
+            && self.aligned_literal_plan()
+            && let Some(answer) = self.short_first(text)
+        {
+            return answer;
         }
         let rules = self.general_rules();
         if let [group] = self.groups.as_slice()

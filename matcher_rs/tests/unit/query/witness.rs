@@ -167,3 +167,45 @@ fn normalized_witness_shares_scalar_transitions_without_changing_raw_labels() {
     assert_eq!(group.normalized_answer("㍿"), None);
     assert_eq!(compiled.any_literal("㍿"), Some(1));
 }
+
+#[test]
+fn short_answers_resolve_source_ties_and_shared_subscribers() {
+    let p = Transform::NORMALIZE;
+    let mut builder = crate::Matcher::builder()
+        .add_expression(u32::MAX, p, "f|bank")
+        .add_expression(42, p, "ffi|bank")
+        .add_expression(7, p, "fi|ank")
+        .add_expression(9, p, "猫|cat");
+    for id in 100..140 {
+        builder = builder.add_expression(id, p, format!("word{id}|term{id}"));
+    }
+    let matcher = builder.build().unwrap();
+    assert!(matcher.compiled.aligned_literal_plan());
+    for prefix in [64, 383, 512, 2048, 4096] {
+        let text = format!("{}ﬃ", ".".repeat(prefix));
+        let hit = matcher.find(&text).unwrap();
+        assert_eq!((hit.id, hit.start, hit.end), (7, prefix, prefix + 3));
+        assert!(matcher.is_match(&text));
+        assert!(matches!(matcher.find_any(&text), Some(7 | 42 | u32::MAX)));
+    }
+    for (text, expected) in [
+        ("abc", None),
+        ("xBANK", Some((42, 1, 5))),
+        ("xＢＡＮＫ", Some((42, 1, 13))),
+        ("xﬃ", Some((7, 1, 4))),
+        ("xffi", Some((u32::MAX, 1, 2))),
+        ("x猫ﬃ", Some((9, 1, 4))),
+    ] {
+        assert_eq!(
+            matcher.find(text).map(|m| (m.id, m.start, m.end)),
+            expected,
+            "{text:?}"
+        );
+        assert_eq!(matcher.is_match(text), expected.is_some());
+        let any = matcher.find_any(text);
+        assert_eq!(any.is_some(), expected.is_some());
+        if let Some(id) = any {
+            assert!(matcher.match_ids(text).contains(&id));
+        }
+    }
+}

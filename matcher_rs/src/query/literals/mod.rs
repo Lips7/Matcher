@@ -293,25 +293,33 @@ impl Compiled {
 
     #[inline(always)]
     fn with_short_view(&self, text: &str, visit: impl FnOnce(ShortView<'_>)) -> bool {
+        self.short_answer(text, (), visit).is_some()
+    }
+
+    // Some includes a definitive miss. None delegates to the general
+    // query when the source cannot provide the requested proof.
+    #[inline(always)]
+    fn short_answer<T>(
+        &self,
+        text: &str,
+        miss: T,
+        visit: impl FnOnce(ShortView<'_>) -> T,
+    ) -> Option<T> {
         let original = &self.groups[0];
         let (group, index) = if original.pipeline == Transform::NONE {
             (original, None)
         } else if text.is_ascii() {
             let Some(group) = self.ascii_literal_view() else {
-                return true;
+                return Some(miss);
             };
             if !group.ascii_folded && !group.ascii_subset() {
-                return false;
+                return None;
             }
             (group, None)
         } else {
-            let Some(index) = original.normalized.as_deref() else {
-                return false;
-            };
-            (original, Some(index))
+            (original, Some(original.normalized.as_deref()?))
         };
-        visit(ShortView { group, index, text });
-        true
+        Some(visit(ShortView { group, index, text }))
     }
 
     // IDs only need the final union. Positions consume newly proved
