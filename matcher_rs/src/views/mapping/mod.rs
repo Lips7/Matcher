@@ -189,6 +189,10 @@ fn untested(text: &str, _bits: u16) -> &str {
     text
 }
 
+pub(crate) fn is_normalization_key(ch: char) -> bool {
+    scalar_mask(ch) & Transform::NORMALIZE.bits() != 0
+}
+
 pub(crate) fn may_change(text: &str, bits: u16) -> bool {
     changed_suffix(text, bits).is_some()
 }

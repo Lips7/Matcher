@@ -236,7 +236,7 @@ impl Compiled {
                     && (!separate
                         || !group.ascii_folded
                         || (text.len() >= crate::search::MIN_BLOCK_BYTES && text.is_ascii()))
-                    && let Some(proved) = group.tagged_ids(text)
+                    && let Some(proved) = group.tagged_proof(text, true)
                 {
                     return match super::evaluate::mask_rules(group, proved).next() {
                         Some(id) => ControlFlow::Break(id),

@@ -64,7 +64,7 @@ struct Report {
 fn scalar_label<const ALIAS: bool>(labels: &[u16], ch: char) -> u16 {
     if let Some(&label) = labels.get(ch as usize) {
         label
-    } else if ALIAS && crate::views::normalized_scalar(ch).is_some() {
+    } else if ALIAS && crate::views::is_normalization_key(ch) {
         PROJECT
     } else {
         0
@@ -585,12 +585,11 @@ impl Normalized {
             return None;
         }
         let mut result = labels.to_vec();
-        for (code, slot) in result.iter_mut().enumerate() {
-            let Some(ch) = char::from_u32(code as u32) else {
-                continue;
-            };
-            let Some(out) = crate::views::normalized_scalar(ch) else {
-                continue;
+        // Keys arrive in scalar order. Supplementary keys are handled
+        // by the shared change mask instead of growing every dictionary.
+        for (ch, out) in crate::views::normalization_keys() {
+            let Some(slot) = result.get_mut(ch as usize) else {
+                break;
             };
             let label = |c: char| labels.get(c as usize).copied().unwrap_or(0);
             *slot = if !out.is_empty() && out.chars().all(|c| label(c) == 0) {

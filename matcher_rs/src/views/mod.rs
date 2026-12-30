@@ -62,7 +62,9 @@ pub(crate) use mapping::{
     VARIANT_PRESERVES_ASCII_RUNS, delete_covers, deleted_marks, emoji_deletion, emoji_inert,
     romanization_preserves,
 };
-pub(crate) use mapping::{may_change, normalization_keys, required::Required};
+pub(crate) use mapping::{
+    is_normalization_key, may_change, normalization_keys, required::Required,
+};
 mod pipeline;
 mod prefix;
 mod projection;
@@ -203,6 +205,7 @@ impl<'de> serde::Deserialize<'de> for Transform {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn normalized_scalar(c: char) -> Option<&'static str> {
     mapping::NORMALIZE.replacement(c)
 }

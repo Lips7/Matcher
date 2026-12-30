@@ -579,3 +579,50 @@ fn scalar_witness_can_finish_in_either_scope() {
         assert_eq!(m.is_match(&text), expected.is_some());
     }
 }
+
+#[test]
+fn tagged_source_proof_respects_normalized_vetoes_and_ascii_barriers() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, "天~会社")
+        .add_expression(2, Transform::NONE, "天~雨")
+        .build()
+        .unwrap();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(group.normalization_check.is_some());
+    for size in [4095, 4096, 4097] {
+        for (tail, expected) in [
+            ("Ａ™天", vec![1, 2]),
+            ("天㍿", vec![2]),
+            ("天丽", vec![1, 2]),
+            ("🈗", vec![1]),
+            ("天㍿雨", vec![]),
+            ("天雨", vec![1]),
+        ] {
+            let text = format!("{}{tail}", "A".repeat(size - tail.len()));
+            if tail == "Ａ™天" {
+                assert_eq!(group.tagged_ids(&text), Some(3));
+            }
+            if size >= crate::search::MIN_BLOCK_BYTES && tail == "天㍿" {
+                assert_eq!(group.tagged_ids(&text), None);
+                assert_eq!(group.tagged_proof(&text, true), Some(2));
+            }
+            let mut actual = m.match_ids(&text);
+            actual.sort_unstable();
+            assert_eq!(actual, expected);
+            assert_eq!(m.is_match(&text), !expected.is_empty());
+            assert_eq!(
+                m.batch_is_match(&[&text, ""]),
+                [!expected.is_empty(), false]
+            );
+            if expected.len() <= 1 {
+                assert_eq!(m.find_any(&text), expected.first().copied());
+            }
+        }
+    }
+    let mixed = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, "a猫~雨")
+        .add_expression(2, Transform::NONE, "a猫~雪")
+        .build()
+        .unwrap();
+    assert_eq!(mixed.match_ids(&format!("{}Ａ猫", " ".repeat(4096))), [1]);
+}

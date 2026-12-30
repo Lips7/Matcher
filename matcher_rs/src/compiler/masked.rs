@@ -17,6 +17,10 @@ pub(crate) struct TaggedMasks {
 
 impl super::Group {
     pub(crate) fn tagged_ids(&self, text: &str) -> Option<u64> {
+        self.tagged_proof(text, false)
+    }
+
+    pub(crate) fn tagged_proof(&self, text: &str, witness: bool) -> Option<u64> {
         let super::GroupPlan::Tagged(plan) = &self.plan else {
             return None;
         };
@@ -32,7 +36,19 @@ impl super::Group {
             {
                 return masks.scan(&self.index, text, false, Some(labels));
             }
-            return (!crate::views::may_change(text, self.pipeline.bits()))
+            // A complete source scan can prove an exact rule even if an
+            // edit could introduce a veto for a normalized rule.
+            if witness && let Some(check) = self.normalization_check {
+                let proved = masks.prove(&self.index, text, false);
+                let raw = proved & plan.raw;
+                if raw != 0 {
+                    return Some(raw);
+                }
+                return (!crate::views::may_change(text, check)).then_some(proved);
+            }
+            // ASCII replacements only separate stable non-ASCII keys.
+            let bits = self.normalization_check.unwrap_or(self.pipeline.bits());
+            return (!crate::views::may_change(text, bits))
                 .then(|| masks.prove(&self.index, text, false));
         }
         if !crate::views::only_ascii_case_changes(text) {

@@ -702,6 +702,15 @@ block can amortize the joined scan and needs no Unicode normalization
 probe. The block size is a scheduling heuristic. Ranges still need their
 own evidence.
 
+For stable non-ASCII keys with no transformed boundary checks, a
+nonempty edit producing only ASCII cannot create a key or remove a
+separator. Outside the short scalar scan, a tagged witness can scan
+the source first and return the exact subset of a complete proof.
+A normalized rule may still acquire a veto. If no exact rule succeeds,
+reuse the source proof only after excluding relevant edits. Complete ID
+queries check edits first because they need both scopes. See the
+[paired tests](scripts/perf/source-proof.md).
+
 When a combined index also has stable scalar labels, a witness shorter
 than two prefix windows can use one scan for both scopes. The first
 relevant normalization edit still hands off to the projected view.

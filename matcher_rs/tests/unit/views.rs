@@ -396,3 +396,12 @@ fn confusable_folds_the_normalized_scalar_without_merging_ascii_letters() {
     assert_eq!(flags.apply("ſĲ"), "sij");
     assert_ne!(flags.apply("s"), flags.apply("f"));
 }
+
+#[test]
+fn normalization_key_mask_and_order_match_scalar_replacements() {
+    let mut keys = normalization_keys();
+    for ch in ('\0'..=char::MAX).filter(|&ch| is_normalization_key(ch)) {
+        assert_eq!(keys.next(), normalized_scalar(ch).map(|out| (ch, out)));
+    }
+    assert_eq!(keys.next(), None);
+}
