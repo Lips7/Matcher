@@ -87,3 +87,51 @@ instructions moved by at most 0.1 per document. Synthetic Han compound
 dictionaries with 32 and 2,048 rules changed by two and zero instructions
 respectively. These paths give no evidence of work removed. They cannot
 establish a penalty on inputs that actually switch scanners.
+
+## Cumulative query check from 17022220 to 0e128e94
+
+Use the same profile build and pinned datasets described in DESIGN.md for
+both revisions. With `base` and `candidate` pointing to the two binaries,
+the full 240-cell panel is reproducible in Bash.
+
+```bash
+python3 scripts/perf/native_pair.py "$base" "$candidate" total.tsv \
+  --pairs 3 --blocks 4 --ms 6 --cpu 3 \
+  evidence{,-holdout}/{zh-short,zh-medium,bank-short,bank-medium,en-medium,en-long}-{mixed,links,mostly,normalized-links,normalized-mostly}/{is_match,match_ids_into,find_all_into,batch_match_ids}
+```
+
+Read the TSV with `native_report.read` and retain its measured baselines.
+For each row and method, apply `cost_mix(replay=False)` to both partitions
+together. The aggregate assigns one document to each fixture. Long texts
+therefore have more influence than short ones. Values are CPU / wall time
+changes in percent. Other compiler and test jobs ran concurrently during
+part of this panel.
+
+| Documents | is_match | match_ids_into | find_all_into | batch_match_ids |
+|---|---:|---:|---:|---:|
+| All | −1.3 / −1.1 | −6.4 / −6.9 | +1.5 / +0.7 | −5.0 / −4.9 |
+| Chinese short | −0.3 / +7.4 | −16.3 / −17.0 | −1.0 / −0.8 | −13.4 / −18.4 |
+| Chinese paragraph | −3.7 / −2.7 | −13.6 / −13.9 | −0.5 / +1.2 | −12.9 / −12.7 |
+| Banking short | −0.2 / −0.2 | −5.5 / −6.0 | −0.3 / −0.3 | −0.6 / −0.6 |
+| Banking paragraph | −0.4 / −0.5 | −8.8 / −9.0 | −2.9 / −2.8 | −2.1 / −2.1 |
+| English paragraph | −0.6 / −1.2 | −12.2 / −12.2 | +0.3 / +0.2 | +0.7 / +0.8 |
+| English long | −1.3 / −1.3 | −5.6 / −6.1 | +1.9 / +1.0 | −5.4 / −5.1 |
+
+A second run reversed the binaries on CPU 2 with 5 pairs, 4 blocks and
+8 ms on both partitions of en-long-{mostly,normalized-links},
+en-medium-{links,mixed} and zh-medium-normalized-{links,mostly}.
+The earlier +4.7% on en-long-normalized-links positions changed direction.
+The +8.1% on en-medium-mixed IDs also disappeared. In contrast, English
+medium links and mixed positions were about 5–6% slower in this run.
+Callgrind reported identical development instructions for both versions
+(18,671 and 20,862 per document respectively). Native attribution remains
+open. For Chinese medium normalized links and mostly, the old witnesses
+again cost more than the new ones (+11.3% and +8.5%).
+
+The strongest gain came from checking rule scope once per spelling
+instead of visiting each subscriber in joined ID queries. See the commit
+messages for 67aaaafa, faab3a0a and 0e128e94 for independent controls and
+rejected variants. A stress input with width-changing edits in nearly
+every paragraph made retries cost 7–15% on two ID fixtures. Retain this
+as a fallback check. Prioritize workloads where the single-query scope
+masks helped but the batch evaluator still delivers individual facts.
