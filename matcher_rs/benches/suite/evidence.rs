@@ -24,22 +24,31 @@ fn rules(words: &str, shape: &str) -> Vec<(Transform, u32, String)> {
     let normalized = shape.starts_with("normalized-");
     let shape = shape.strip_prefix("normalized-").unwrap_or(shape);
     let words: Vec<_> = words.split_whitespace().collect();
+    if shape == "disjoint-or" {
+        let (pairs, tail) = words.as_chunks::<2>();
+        assert!(tail.is_empty());
+        return pairs
+            .iter()
+            .enumerate()
+            .map(|(i, pair)| (Transform::NORMALIZE, i as u32, pair.join("|")))
+            .collect();
+    }
     // Overlapping pairs keep two subscribers per spelling as the
     // vocabulary grows. Neither the pairings nor fanout depend on hits.
-    if matches!(shape, "shared-or" | "reversed-or") {
+    if matches!(shape, "shared-or" | "reversed-or" | "scattered-or") {
         return words
             .iter()
             .enumerate()
             .map(|(i, word)| {
                 let next = words[(i + 1) % words.len()];
-                // The compiler sorts by public ID. Reverse the IDs, keeping
-                // exactly the same spelling pairs and subscriber fanout.
-                let id = if shape == "reversed-or" {
-                    words.len() - 1 - i
-                } else {
-                    i
+                // Reversal preserves adjacency. Multiplication by an odd
+                // number permutes u32 IDs while dispersing neighbors.
+                let id = match shape {
+                    "reversed-or" => (words.len() - 1 - i) as u32,
+                    "scattered-or" => (i as u32).wrapping_mul(0x9e37_79b9),
+                    _ => i as u32,
                 };
-                (Transform::NORMALIZE, id as u32, format!("{word}|{next}"))
+                (Transform::NORMALIZE, id, format!("{word}|{next}"))
             })
             .collect();
     }
@@ -256,6 +265,10 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "normalized-shared-or-16",
             "normalized-shared-or-64",
             "normalized-shared-or-65",
+            "normalized-disjoint-or-256",
+            "normalized-disjoint-or-1024",
+            "normalized-scattered-or-256",
+            "normalized-scattered-or-1024",
             "normalized-ring64-256",
             "normalized-ring64-1024",
             "normalized-shared-or-256",
@@ -369,6 +382,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                 .or_else(|| shape.strip_prefix("normalized-direct-"))
                 .or_else(|| shape.strip_prefix("normalized-shared-or-"))
                 .or_else(|| shape.strip_prefix("normalized-reversed-or-"))
+                .or_else(|| shape.strip_prefix("normalized-disjoint-or-"))
+                .or_else(|| shape.strip_prefix("normalized-scattered-or-"))
                 .or_else(|| shape.strip_prefix("normalized-ring64-"))
                 .or_else(|| shape.strip_prefix("normalized-links-"))
                 .or_else(|| shape.strip_prefix("raw-only-all-range-"))

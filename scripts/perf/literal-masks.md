@@ -45,3 +45,47 @@ Ring fixes the number of rules while growing the vocabulary. Each
 spelling has two subscribers. Wide grows the number of rules and
 spellings together. Both use constructed dictionaries on corpus rows.
 No production traffic weights are implied.
+
+## Measurements at 78180299
+
+Paired percentage changes in CPU / elapsed cost per row. The first
+two columns combine normalized or-2, or-4 and or-25 using baseline costs.
+The final columns use the two-subscriber 64-word ring in the ring panel.
+Each panel includes both corpus partitions.
+
+| Input | Single IDs | Single positions | Shared IDs | Shared batch IDs | Shared batch positions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chinese short | -7.3/-6.9 | -6.5/-6.2 | -8.6/-13.4 | -6.2/-10.1 | -6.9/-5.7 |
+| Banking short | -8.5/-9.6 | -8.4/-9.3 | -11.0/-11.0 | -8.4/-9.8 | -18.7/-18.3 |
+| Chinese medium | -13.9/-11.9 | -8.0/-8.3 | -17.5/-17.5 | -14.7/-14.7 | -7.7/-7.5 |
+| Banking medium | -10.3/-10.0 | -4.9/-5.1 | -12.0/-12.4 | -12.1/-11.9 | -23.3/-25.2 |
+| English prose medium | -20.1/-20.1 | -8.6/-8.4 | -25.0/-24.9 | -30.7/-32.6 | -29.9/-27.4 |
+
+For English prose with 256 and 1024 spellings the ring saved 43.0%
+and 41.4% single ID CPU, 37.0% and 41.6% batch ID CPU. First positions
+are unproven in those two dictionaries. Single position CPU changed
+-4.3% and +1.9%. On held-out English prose the simulated instruction
+count for 1024 spelling IDs fell from 11,371 to 8,071 per row. At
+64 spellings it fell from 10,771 to 8,528. Chinese short at 64 fell
+from 594 to 525. Profile executable text grew by 105,056 bytes (3.3%).
+
+### Controls and unresolved costs
+
+* Chinese short shared-256 is outside the mask plan. Single IDs cost
+  5.8% more CPU in the wide panel, 7.8% in single. Held-out simulated
+  instructions rose from 628 to 644. English medium shared-256 went
+  from 11,870 to 11,707. Test dispersed IDs and disjoint pairs before
+  choosing any wider representation.
+* Long controls used 7 ms blocks. Chinese sparse direct find cost
+  17.7% more CPU with 12,394 to 12,387 simulated instructions.
+  Rebuilding the same candidate kernel with extra benchmark selectors
+  moved that difference to +35.7%. This query bypasses the new
+  collectors. See also [previous build sensitivity](short-views.md).
+  The timing regression remains unresolved.
+* For a low-overlap control replace each bank.txt by English prose
+  split into ten-word lines from its own partition. Use bank-medium,
+  normalized-direct, normalized-or-2, normalized-or-25,
+  normalized-shared-or-64 and raw-only-or-4, all four ring APIs.
+  Alternative single IDs changed within 2.2% CPU. Batch positions
+  saved 20–23% but batch IDs cost 19–28% more. Check whether publishing
+  immediately can avoid the final pass over largely empty output slots.
