@@ -209,3 +209,118 @@ fn short_answers_resolve_source_ties_and_shared_subscribers() {
         }
     }
 }
+
+#[test]
+fn aligned_witness_keeps_words_crossing_a_late_projection() {
+    let p = Transform::NORMALIZE;
+    let matcher = crate::Matcher::builder()
+        .add_expression(5, p, "猫株|猫雪花")
+        .add_expression(9, p, "会社長|花見")
+        .build()
+        .unwrap();
+    assert!(matcher.compiled.aligned_literal_plan());
+    let group = &matcher.compiled.groups[0];
+    for n in [0, 1, 22, 128, 1365, 1366, 10_000] {
+        let pad = "山".repeat(n);
+        for (middle, expected) in [
+            ("猫㍿", Some(5)),
+            ("㍿長", Some(9)),
+            ("㍿", None),
+            ("猫㍿見", Some(5)),
+            ("花㍿見", None),
+        ] {
+            let text = format!("{pad}{middle}{pad}");
+            let (index, offset) = group.normalized_literal_start(&text).unwrap();
+            assert!(group.normalized_pattern(index, &text[offset..]).is_err());
+            assert_eq!(matcher.find_any(&text), expected);
+            assert_eq!(matcher.is_match(&text), expected.is_some());
+        }
+    }
+}
+
+#[test]
+fn aligned_witness_retains_the_last_possible_start_before_an_edit() {
+    let p = Transform::NORMALIZE;
+    let matcher = crate::Matcher::builder()
+        .add_expression(7, p, "abcf|雪")
+        .add_expression(9, p, "牛|马")
+        .build()
+        .unwrap();
+    let group = &matcher.compiled.groups[0];
+    assert_eq!(group.index.max_pattern_len(), 4);
+    for pad in ["山".to_owned(), "山".repeat(8192)] {
+        let text = format!("{pad}abcﬃ");
+        let index = group.normalized.as_deref().unwrap();
+        assert_eq!(group.normalized_pattern(index, &text), Err(pad.len() + 3));
+        assert_eq!(
+            group
+                .scalar_witness(index, &text)
+                .map(|p| group.postings(p)[0].id),
+            Some(7)
+        );
+        assert_eq!(matcher.find_any(&text), Some(7));
+        assert!(!matcher.is_match(&format!("{pad}xbcﬃ")));
+    }
+}
+
+#[test]
+fn aligned_witness_preserves_folded_prefix_crossings() {
+    let longest = "quickbrownfoxjumpsoverthelazydogandkeepsrunningdowntheroad";
+    let p = Transform::NORMALIZE;
+    let matcher = crate::Matcher::builder()
+        .add_expression(7, p, "alpha|beta")
+        .add_expression(9, p, "gamma|delta")
+        .add_literal(11, p, longest)
+        .build()
+        .unwrap();
+    assert!(matcher.compiled.aligned_literal_plan());
+    let group = &matcher.compiled.groups[0];
+    assert!(group.ascii_folded);
+    let tail = "x".repeat(8192);
+    let mixed = format!("{}AlPhA{}", "x".repeat(60), "猫".repeat(4096));
+    assert!(group.stream_dfa(&mixed, super::Goal::Ids).is_some());
+    let pad = "x".repeat(65 - longest.len());
+    for ending in ["D", "Ｄ"] {
+        let text = format!(
+            "{pad}{}{ending}{}",
+            &longest[..longest.len() - 1],
+            "猫".repeat(4096)
+        );
+        assert_eq!(matcher.find_any(&text), Some(11));
+        assert!(matcher.is_match(&text));
+    }
+    assert!(matches!(group.document_witness(&mixed), Some(Some(_))));
+    assert_eq!(matcher.find_any(&mixed), Some(7));
+    for n in [0, 59, 60, 63, 64, 4096] {
+        let pad = "x".repeat(n);
+        for (word, id) in [
+            ("AlPhA", Some(7)),
+            ("GAMMA", Some(9)),
+            ("AlPhＡ", Some(7)),
+            ("alphaＡ", Some(7)),
+            ("AlPhＢ", None),
+            ("x", None),
+        ] {
+            let text = format!("{pad}{word}{tail}");
+            assert_eq!(matcher.find_any(&text), id);
+            assert_eq!(matcher.is_match(&text), id.is_some());
+        }
+    }
+}
+
+#[test]
+fn aligned_witness_preserves_required_non_ascii_filter() {
+    let mut builder = crate::Matcher::builder();
+    for (id, word) in ["a猫", "b狗", "c牛", "d羊"].into_iter().enumerate() {
+        builder = builder.add_literal(id as u32, Transform::NORMALIZE, word);
+    }
+    let matcher = builder.build().unwrap();
+    let plan = &matcher.compiled;
+    assert!(plan.aligned_literal_plan());
+    assert!(plan.groups[0].ascii_folded);
+    assert!(plan.ascii_literal_view().is_none());
+    let text = "abcde".repeat(2048);
+    assert!(plan.aligned_witness(&text, |_, _| ()).is_none());
+    assert!(!matcher.is_match(&text));
+    assert_eq!(matcher.find_any(&format!("{text}B狗")), Some(1));
+}

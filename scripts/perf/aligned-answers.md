@@ -131,3 +131,111 @@ and +10.7%. On holdout sparse shared-256, simulated instructions were
 ea9b2d8b, CPU rose 0.7% and 1.6% overall and 3.4% and 4.4% on Chinese
 short. Defer this implementation. Test an independent document helper
 that keeps tail projection outside the common short path.
+
+## Separate document witnesses
+
+Use the same docs and rows panels above against 823f269b. Move selective
+starts, the projection retry with overlap, and the raw document lookup
+to a separate helper. Keep the original scalar scan on short inputs.
+Use the same binaries for both partitions.
+
+| Panel | is_match CPU / wall | find_any CPU / wall |
+| --- | ---: | ---: |
+| Chinese technical | -12.1/-16.7 | -17.8/-19.0 |
+| Chinese sparse | -9.6/-12.5 | -10.7/-17.3 |
+| English documents | +2.0/+5.2 | -2.8/-0.6 |
+| All documents | -9.1/-11.8 | -10.8/-16.4 |
+| All shorter rows | 0.0/+1.6 | -3.5/-6.6 |
+| Chinese short | +0.6/+0.7 | +0.6/0.0 |
+
+Compare directly with 7fecb302 as well. Technical CPU changed by
+-6.7% and -12.0%, sparse by -0.9% and -2.6%, English by +3.3% and
+-3.7% respectively. English raw-only-or-25 find_any dropped 34.7%
+while normalized English document witnesses rose between 1.5% and
+5.6%. The folded dictionary has no scalar index to consult.
+
+Callgrind on holdout normalized direct and shared-256 relative to
+823f269b kept all 16 signatures. Simulated instructions changed by
+less than 0.3% for Chinese short and medium, fell 11.1–17.3% for
+technical articles and fell 0.8–2.7% on sparse articles.
+
+### Folded ASCII prefix
+
+For an ASCII-folded dictionary, probe 64 ASCII bytes before doing any
+whole-text classification. With a hit the remaining document cannot
+invalidate the witness. An initial prototype on a miss checked whether
+the entire suffix only required ASCII case changes before resuming at
+the last possible overlapping start. Against 823f269b on en-long with
+normalized direct and shared-256 this cut CPU 34–39% and holdout
+instructions 40–41%. However, an ASCII word crossing byte 64 followed
+by a large non-ASCII tail could require classifying the entire document
+where the streaming DFA would have stopped at byte 65. Drop this check.
+Delegate on a prefix miss to preserve streaming.
+
+Use the docs and rows selectors above. For a separate late-hit control
+run the unmodified banking vocabulary against the same English articles.
+With 26 words, 15 of 16 articles first match after the prefix.
+
+```bash
+late=$(mktemp -d)
+for part in dev holdout; do
+  mkdir -p "$late/$part"
+  ln -s "$PWD/target/bench-data/$part/en-long.txt" "$late/$part/bank.txt"
+done
+ln -s "$PWD/target/bench-data/en-1024.txt" "$late/en-1024.txt"
+bankdocs=(evidence{,-holdout}/bank-short-normalized-{direct,direct-4,direct-16,shared-or-256}/{is_match,find_any,batch_is_match,batch_find_any})
+# Set MATCHER_BENCH_DATA="$late" for both orders, 6 ms blocks.
+```
+
+Prefix-only fast return against 823f269b put English document CPU at
+-31.8% for is_match and -37.3% for find_any. The late control exposed
+repeated prefix work. On a miss the general path could probe the same
+prefix and then start the full lookup at zero. Banking direct took
++9.9% and +11.6%, shared-256 +17.7% and +17.6%. Returning to the first
+prototype brought banking direct to -9.2% and -9.5% and shared-256 to
+-10.0% and -12.0%. This motivates testing overlap with the original
+streaming decision.
+
+### Keep the document scanner eligible
+
+Choose streaming on the original text. In the streaming case, scan
+from the overlap. A trial also sliced the input for block scans. It
+saved 7.6–9.6% CPU on banking direct late witnesses and 8.3–11.4%
+on shared-256 against 823f269b. But shortening a document near the
+block threshold can disable parallel scanning. At 4096 bytes banking
+direct was 58–65% slower and four words were 137–206% slower.
+At 4128 bytes the increases were 51–61% and 140–156%. At 4160 and
+8192 bytes both dictionaries improved. Keep the complete document
+for block lookup. This leaves a bounded reread of the initial prefix.
+
+To exercise the transition independently of Unicode edits, replace
+every byte outside ASCII letters and space by one space. Truncate
+each line at the same byte count. Use 5 ms blocks and both orders.
+
+```bash
+cuts=$(mktemp -d)
+for n in 4095 4096 4128 4160 8192; do
+  for part in dev holdout; do
+    mkdir -p "$cuts/$n/$part"
+    LC_ALL=C sed 's/[^a-zA-Z ]/ /g' "target/bench-data/$part/en-long.txt" |
+      cut -b1-"$n" > "$cuts/$n/$part/bank.txt"
+  done
+  ln -s "$PWD/target/bench-data/en-1024.txt" "$cuts/$n/en-1024.txt"
+done
+edge=(evidence{,-holdout}/bank-short-normalized-{direct,direct-4}/{is_match,find_any})
+# Set MATCHER_BENCH_DATA="$cuts/$n" for both orders at each size.
+```
+
+With this change, 4096 and 4128 byte CPU deltas ranged from -3.6%
+to -0.2% in the two banking dictionaries. On unmodified English
+documents the corresponding is_match and find_any changes were
+-31.9% and -36.6%. Banking late direct changed -1.6% and -1.2%,
+shared-256 -5.5% and -4.7%. Shorter rows still show variation.
+For example English medium is_match rose 6% while find_any fell
+10.1%. The document path cannot run on those shorter rows.
+
+One more compiler proof precedes the document probe. A folded
+dictionary can require a non-ASCII scalar in every spelling.
+For example, a猫, b狗, c牛 and d羊 support ASCII folding, but no
+ASCII-only document can match. Preserve the input planner's
+whole-group rejection for that case.

@@ -15,7 +15,7 @@ impl Compiled {
             return rules.any_id(text);
         }
         if let Some(answer) =
-            self.short_witness(text, |group, pattern| group.postings(pattern)[0].id)
+            self.aligned_witness(text, |group, pattern| group.postings(pattern)[0].id)
         {
             return answer;
         }
@@ -33,18 +33,26 @@ impl Compiled {
     }
 
     #[inline]
-    fn short_witness<T>(
+    fn aligned_witness<T>(
         &self,
         text: &str,
         proof: impl FnOnce(&Group, usize) -> T,
     ) -> Option<Option<T>> {
-        if text.len() >= crate::search::MIN_BLOCK_BYTES || !self.aligned_literal_plan() {
+        if !self.aligned_literal_plan() {
             return None;
+        }
+        if text.len() >= crate::search::MIN_BLOCK_BYTES {
+            let group = &self.groups[0];
+            // Folded spellings can still require a non-ASCII scalar.
+            if group.ascii_folded && self.ascii_literal_view().is_none() {
+                return None;
+            }
+            return Some(group.document_witness(text)?.map(|id| proof(group, id)));
         }
         self.short_answer(text, None, |row| {
             let group = row.group;
             let pattern = if let Some(index) = row.index {
-                group.normalized_pattern(index, text).unwrap_or_else(|| {
+                group.normalized_pattern(index, text).unwrap_or_else(|_| {
                     group
                         .pipeline
                         .with_literal_view(text, |view| group.index.any_pattern(view))
@@ -100,7 +108,7 @@ impl Compiled {
                 Some(self.any_view_rule(text).is_some())
             }
             ExistencePlan::Views => {
-                if let Some(answer) = self.short_witness(text, |_, _| ()) {
+                if let Some(answer) = self.aligned_witness(text, |_, _| ()) {
                     return Some(answer.is_some());
                 }
                 Some(
@@ -203,7 +211,61 @@ impl Group {
     fn normalized_answer(&self, text: &str) -> Option<Option<usize>> {
         let (index, offset) = self.normalized_literal_start(text)?;
         self.normalized_pattern(index, &text[offset..])
+            .ok()
             .map(|hit| hit.map(|id| self.first_subscriber(id).0))
+    }
+
+    // A whole-document ASCII test can cost more than an early hit.
+    // Preserve selective starts and switch to projection only at an edit.
+    #[inline(never)]
+    fn document_witness(&self, text: &str) -> Option<Option<usize>> {
+        if self.pipeline == Transform::NONE {
+            return Some(self.index.any_pattern(text));
+        }
+        if self.ascii_folded {
+            // A prefix hit survives every later edit. Preserve streaming
+            // on mixed documents instead of preflighting the entire tail.
+            let prefix = text.get(..64).filter(|s| s.is_ascii())?;
+            if let Some(hit) = self.index.any_pattern(prefix) {
+                return Some(Some(hit));
+            }
+            return Some(if let Some(dfa) = self.stream_dfa(text, Goal::Ids) {
+                let tail = self.witness_tail(text, prefix.len());
+                Transform::scan_normalize_ids(dfa, tail, ControlFlow::Break).break_value()
+            } else {
+                // Preserve the full input for the parallel block scanner.
+                self.search_pipeline(text)
+                    .with_literal_view(text, |view| self.index.any_pattern(view))
+            });
+        }
+        let (index, offset) = self.normalized_literal_start(text)?;
+        Some(self.scalar_witness(index, &text[offset..]))
+    }
+
+    // All participating scalars in the proved prefix preserved their
+    // width. Retain the last possible start of a word crossing the cut.
+    fn witness_tail<'a>(&self, text: &'a str, cut: usize) -> &'a str {
+        let start = text.floor_char_boundary(cut.saturating_sub(self.index.max_pattern_len() - 1));
+        &text[start..]
+    }
+
+    fn scalar_witness(&self, index: &crate::search::Normalized, text: &str) -> Option<usize> {
+        match self.normalized_pattern(index, text) {
+            Ok(hit) => hit,
+            Err(cut) => {
+                let tail = self.witness_tail(text, cut);
+                let probe = |input: &str| {
+                    self.pipeline
+                        .with_literal_view(input, |view| self.index.any_pattern(view))
+                };
+                if tail.len() >= crate::search::MIN_BLOCK_BYTES
+                    && let Some(hit) = probe(&tail[..tail.floor_char_boundary(64)])
+                {
+                    return Some(hit);
+                }
+                probe(tail)
+            }
+        }
     }
 
     #[inline]
@@ -211,11 +273,11 @@ impl Group {
         &self,
         index: &crate::search::Normalized,
         text: &str,
-    ) -> Option<Option<usize>> {
+    ) -> Result<Option<usize>, usize> {
         match index.scan(&self.index, text, |id, _| ControlFlow::Break(id)) {
-            ControlFlow::Break(id) => Some(Some(id)),
-            ControlFlow::Continue(None) => Some(None),
-            ControlFlow::Continue(Some(_)) => None,
+            ControlFlow::Break(id) => Ok(Some(id)),
+            ControlFlow::Continue(None) => Ok(None),
+            ControlFlow::Continue(Some(cut)) => Err(cut),
         }
     }
 
