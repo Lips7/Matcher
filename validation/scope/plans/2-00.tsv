@@ -1,0 +1,16 @@
+ka-short-rank512n1024	is_match	20
+ka-short-rank512n1024	find	20
+ka-short-rank512n1024	match_ids_into	20
+ka-short-rank512n1024	find_all_into	20
+pt-short-case128	is_match	127
+pt-short-case128	find	127
+pt-short-case128	match_ids_into	127
+pt-short-case128	find_all_into	127
+uk-short-rank0n192	is_match	120
+uk-short-rank0n192	find	120
+uk-short-rank0n192	match_ids_into	120
+uk-short-rank0n192	find_all_into	120
+nl-short-case128	is_match	127
+nl-short-case128	find	127
+nl-short-case128	match_ids_into	127
+nl-short-case128	find_all_into	127

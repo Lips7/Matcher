@@ -1,0 +1,16 @@
+bg-long-rank512n1024	is_match	24
+bg-long-rank512n1024	find	24
+bg-long-rank512n1024	match_ids_into	24
+bg-long-rank512n1024	find_all_into	24
+de-long-case128	is_match	23
+de-long-case128	find	23
+de-long-case128	match_ids_into	23
+de-long-case128	find_all_into	23
+nl-long-case512	is_match	15
+nl-long-case512	find	15
+nl-long-case512	match_ids_into	15
+nl-long-case512	find_all_into	15
+ta-long-rank512n1024	is_match	10
+ta-long-rank512n1024	find	10
+ta-long-rank512n1024	match_ids_into	10
+ta-long-rank512n1024	find_all_into	10

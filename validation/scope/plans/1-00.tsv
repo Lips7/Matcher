@@ -1,0 +1,16 @@
+el-short-case128	is_match	68
+el-short-case128	find	68
+el-short-case128	match_ids_into	68
+el-short-case128	find_all_into	68
+el-short-case24	is_match	68
+el-short-case24	find	68
+el-short-case24	match_ids_into	68
+el-short-case24	find_all_into	68
+en-short-case24	is_match	127
+en-short-case24	find	127
+en-short-case24	match_ids_into	127
+en-short-case24	find_all_into	127
+sv-short-case24	is_match	127
+sv-short-case24	find	127
+sv-short-case24	match_ids_into	127
+sv-short-case24	find_all_into	127

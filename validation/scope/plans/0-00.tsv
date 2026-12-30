@@ -1,0 +1,16 @@
+fr-short-case512	is_match	127
+fr-short-case512	find	127
+fr-short-case512	match_ids_into	127
+fr-short-case512	find_all_into	127
+nl-short-case512	is_match	127
+nl-short-case512	find	127
+nl-short-case512	match_ids_into	127
+nl-short-case512	find_all_into	127
+sv-short-case512	is_match	127
+sv-short-case512	find	127
+sv-short-case512	match_ids_into	127
+sv-short-case512	find_all_into	127
+fa-short-rank512n1024	is_match	120
+fa-short-rank512n1024	find	120
+fa-short-rank512n1024	match_ids_into	120
+fa-short-rank512n1024	find_all_into	120

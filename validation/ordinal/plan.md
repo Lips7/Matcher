@@ -1,0 +1,7 @@
+# Joint exact and normalized word lists
+
+Hold every rule, transform, ID, input document and API fixed between programs. Include all mixed single-word dictionaries from scope. Keep all three input lengths and all scales. Each of the 144 cases contributes two complete APIs and one deterministically assigned control per calling style. The intended optimization has no reason to accelerate a control. Use the two unchanged contracts to expose perturbations to unrelated paths. Literal and raw-expression equivalence in scope is a separate concern.
+
+Compare solid16 with the joint word candidate, after checking against a naive per-word oracle and prior to examining the results. Use native_pair for an identical-program control with both executable orders and real pairs with both orders. Keep the same core for every observation of a query. Group by short, medium, long and separate single from batch. Use medians of mirrored blocks within a process pair, the mid-point of two log ratios across pairs, fixed reference CPU per input from the identical-program control, equal-weight geometric ratios, clock discordance, and omit-one-document-source sensitivity. The pre-existing novel and unseen inputs are diagnostic only. Require new held-out documents and rules for acceptance.
+
+Ordinal comparison reuses the same fixture list with one index pattern for each posting instead of an offset slice. Use own A/A and solid16 control. Compare each with its own control and keep the independently drawn order effects visible.

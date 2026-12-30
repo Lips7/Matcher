@@ -1,0 +1,16 @@
+en-long-case512	is_match	24
+en-long-case512	find	24
+en-long-case512	match_ids_into	24
+en-long-case512	find_all_into	24
+ru-long-case512	is_match	24
+ru-long-case512	find	24
+ru-long-case512	match_ids_into	24
+ru-long-case512	find_all_into	24
+nl-long-case128	is_match	15
+nl-long-case128	find	15
+nl-long-case128	match_ids_into	15
+nl-long-case128	find_all_into	15
+fr-long-case128	is_match	12
+fr-long-case128	find	12
+fr-long-case128	match_ids_into	12
+fr-long-case128	find_all_into	12

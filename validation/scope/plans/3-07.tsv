@@ -1,0 +1,16 @@
+ta-long-rank0n192	is_match	10
+ta-long-rank0n192	find	10
+ta-long-rank0n192	match_ids_into	10
+ta-long-rank0n192	find_all_into	10
+de-short-case512	batch_is_match	127
+de-short-case512	batch_find	127
+de-short-case512	batch_match_ids	127
+de-short-case512	batch_find_all	127
+ru-short-case512	batch_is_match	127
+ru-short-case512	batch_find	127
+ru-short-case512	batch_match_ids	127
+ru-short-case512	batch_find_all	127
+fr-short-case128	batch_is_match	127
+fr-short-case128	batch_find	127
+fr-short-case128	batch_match_ids	127
+fr-short-case128	batch_find_all	127

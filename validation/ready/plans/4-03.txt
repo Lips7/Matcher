@@ -1,0 +1,16 @@
+external/hy-long-rank0n192-normalize/batch_match_ids
+external/uk-long-rank0n192-normalize/batch_match_ids
+external/hy-long-rank512n1024-normalize/batch_find_all
+external/fr-long-case512-normalize/batch_find_all
+external/ur-long-rank0n192-normalize/batch_find_all
+external/es-long-case24-normalize/batch_find_all
+external/es-long-case24-normalize/batch_match_ids
+external/ur-long-rank0n192-normalize/batch_match_ids
+external/fr-long-case512-normalize/batch_match_ids
+external/en-long-case128-normalize/batch_find_all
+external/pt-long-case512-normalize/batch_match_ids
+external/fa-long-rank0n192-normalize/batch_match_ids
+external/fa-long-rank0n192-normalize/batch_find_all
+external/hy-long-rank0n192-normalize/batch_find_all
+external/hy-long-rank512n1024-normalize/batch_match_ids
+external/fa-long-rank512n1024-normalize/batch_find_all

@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;B=$s/batchlab;. "$s/tool-env";. "$s/business-results/env"
+cd "$s/ongoing/twentyfifth/simulation"
+sha256sum --quiet -c frozen
+while IFS=$'\t' read -r group name op units;do
+ if [[ $group == scope ]];then export MATCHER_BENCH_DATA=$PWD/../scope/prepared/data;else export MATCHER_BENCH_DATA=$PWD/../hold/data;fi
+ variants='solid16 ready25';if [[ "$name" == *-mixed ]];then variants='solid16 literal25 ordinal25';fi
+ path="$group-$name-$op";mkdir -p "$path"
+ expected=
+ for v in $variants;do
+    until test -f "../$group/$v-oracle.done";do sleep 20;done
+    exe=$B/profile-on-$v
+    for reps in 5 20;do
+      f=$path/$v-$reps
+      if ! test -s "$f.data";then
+        printf '%s\n0\n' "$reps" | valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$f.tmp" "$exe" "external/$name" "$op" --paired >"$f.out" 2>"$f.log"
+        grep -q '^totals:' "$f.tmp"
+        grep -E '^(events|totals):' "$f.tmp" >"$f.data"
+        rm "$f.tmp"
+      fi
+      observed=$(tail -1 "$f.out")
+      if [[ -z "$expected" ]];then expected="$observed";fi
+      test "$observed" = "$expected" && test "${observed%% *}" = "$units" || exit 1
+    done
+ done
+ echo "$path done"
+done <cases.tsv
+sha256sum --quiet -c frozen
+touch all.done

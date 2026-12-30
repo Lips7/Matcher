@@ -1,0 +1,16 @@
+nl-short-case128	batch_is_match	127
+nl-short-case128	batch_find	127
+nl-short-case128	batch_match_ids	127
+nl-short-case128	batch_find_all	127
+en-short-case512	batch_is_match	127
+en-short-case512	batch_find	127
+en-short-case512	batch_match_ids	127
+en-short-case512	batch_find_all	127
+ro-short-case128	batch_is_match	127
+ro-short-case128	batch_find	127
+ro-short-case128	batch_match_ids	127
+ro-short-case128	batch_find_all	127
+pt-short-case512	batch_is_match	127
+pt-short-case512	batch_find	127
+pt-short-case512	batch_match_ids	127
+pt-short-case512	batch_find_all	127

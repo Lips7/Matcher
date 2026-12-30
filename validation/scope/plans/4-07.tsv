@@ -1,0 +1,16 @@
+fa-short-rank0n192	batch_is_match	120
+fa-short-rank0n192	batch_find	120
+fa-short-rank0n192	batch_match_ids	120
+fa-short-rank0n192	batch_find_all	120
+it-short-case128	batch_is_match	127
+it-short-case128	batch_find	127
+it-short-case128	batch_match_ids	127
+it-short-case128	batch_find_all	127
+hy-short-rank512n1024	batch_is_match	97
+hy-short-rank512n1024	batch_find	97
+hy-short-rank512n1024	batch_match_ids	97
+hy-short-rank512n1024	batch_find_all	97
+fr-short-case24	batch_is_match	127
+fr-short-case24	batch_find	127
+fr-short-case24	batch_match_ids	127
+fr-short-case24	batch_find_all	127

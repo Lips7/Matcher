@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/../scripts/perf:${PYTHONPATH:-}"
+sha256sum --quiet -c CHECKSUMS
+for group in joined ordinal ready hold/literal25 hold/ready25 hold/ordinal25;do
+ python3 -B paired.py "$group" |cmp - "results/${group//\//-}.txt"
+done
+python3 -B scope/report.py|cmp - results/scope.txt
+python3 -B scope/sensitivity.py|cmp - results/sensitivity.txt
+python3 -B simulation/analyze.py|cmp - results/simulation.txt
+echo 'Reproduced literal native and simulated results'

@@ -1,0 +1,16 @@
+nl-medium-case128	is_match	75
+nl-medium-case128	find	75
+nl-medium-case128	match_ids_into	75
+nl-medium-case128	find_all_into	75
+ro-medium-case128	is_match	75
+ro-medium-case128	find	75
+ro-medium-case128	match_ids_into	75
+ro-medium-case128	find_all_into	75
+ro-medium-case512	is_match	75
+ro-medium-case512	find	75
+ro-medium-case512	match_ids_into	75
+ro-medium-case512	find_all_into	75
+fa-medium-rank512n1024	is_match	80
+fa-medium-rank512n1024	find	80
+fa-medium-rank512n1024	match_ids_into	80
+fa-medium-rank512n1024	find_all_into	80

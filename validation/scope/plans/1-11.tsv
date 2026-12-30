@@ -1,0 +1,16 @@
+fa-medium-rank512n1024	batch_is_match	80
+fa-medium-rank512n1024	batch_find	80
+fa-medium-rank512n1024	batch_match_ids	80
+fa-medium-rank512n1024	batch_find_all	80
+ro-medium-case24	batch_is_match	75
+ro-medium-case24	batch_find	75
+ro-medium-case24	batch_match_ids	75
+ro-medium-case24	batch_find_all	75
+ro-long-case24	batch_is_match	23
+ro-long-case24	batch_find	23
+ro-long-case24	batch_match_ids	23
+ro-long-case24	batch_find_all	23
+uk-long-rank512n1024	batch_is_match	24
+uk-long-rank512n1024	batch_find	24
+uk-long-rank512n1024	batch_match_ids	24
+uk-long-rank512n1024	batch_find_all	24

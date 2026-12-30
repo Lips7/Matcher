@@ -1,0 +1,3 @@
+# Independent treebanks
+
+Use all 30 new conditions and eight API modes. Exactly the same unmodified training spellings and test strings feed mixed and normalized groups. Compare each compiled candidate with the signed solid16 executable, only within the same dictionary semantics. Analyze the two complete APIs for mixed rules and the complete positions API for normalization separately from controls. Do not pool scales or lengths as independent sources. Repeat both process orders. Run only after per-word and per-row agreement with brute force. The holdout is shared across the three prespecified alternatives.

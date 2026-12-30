@@ -1,0 +1,6 @@
+external/en-long-case512-mixed/batch_match_ids
+external/bg-long-rank512n1024-mixed/batch_find_all
+external/bg-long-rank512n1024-mixed/batch_match_ids
+external/ru-long-case512-mixed/batch_match_ids
+external/fr-long-case128-mixed/batch_is_match
+external/nl-long-case512-mixed/batch_is_match

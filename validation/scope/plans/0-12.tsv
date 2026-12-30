@@ -1,0 +1,16 @@
+ur-medium-rank512n1024	batch_is_match	80
+ur-medium-rank512n1024	batch_find	80
+ur-medium-rank512n1024	batch_match_ids	80
+ur-medium-rank512n1024	batch_find_all	80
+bg-long-rank512n1024	batch_is_match	24
+bg-long-rank512n1024	batch_find	24
+bg-long-rank512n1024	batch_match_ids	24
+bg-long-rank512n1024	batch_find_all	24
+de-long-case128	batch_is_match	23
+de-long-case128	batch_find	23
+de-long-case128	batch_match_ids	23
+de-long-case128	batch_find_all	23
+nl-long-case512	batch_is_match	15
+nl-long-case512	batch_find	15
+nl-long-case512	batch_match_ids	15
+nl-long-case512	batch_find_all	15

@@ -1,0 +1,16 @@
+fr-long-case512	is_match	12
+fr-long-case512	find	12
+fr-long-case512	match_ids_into	12
+fr-long-case512	find_all_into	12
+uk-long-rank0n192	is_match	24
+uk-long-rank0n192	find	24
+uk-long-rank0n192	match_ids_into	24
+uk-long-rank0n192	find_all_into	24
+hy-long-rank512n1024	is_match	14
+hy-long-rank512n1024	find	14
+hy-long-rank512n1024	match_ids_into	14
+hy-long-rank512n1024	find_all_into	14
+fa-long-rank0n192	is_match	24
+fa-long-rank0n192	find	24
+fa-long-rank0n192	match_ids_into	24
+fa-long-rank0n192	find_all_into	24

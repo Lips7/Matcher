@@ -1,0 +1,8 @@
+fr-long-case128	batch_is_match	12
+fr-long-case128	batch_find	12
+fr-long-case128	batch_match_ids	12
+fr-long-case128	batch_find_all	12
+ka-long-rank512n1024	batch_is_match	24
+ka-long-rank512n1024	batch_find	24
+ka-long-rank512n1024	batch_match_ids	24
+ka-long-rank512n1024	batch_find_all	24

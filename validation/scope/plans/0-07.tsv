@@ -1,0 +1,16 @@
+ka-long-rank512n1024	is_match	24
+ka-long-rank512n1024	find	24
+ka-long-rank512n1024	match_ids_into	24
+ka-long-rank512n1024	find_all_into	24
+fr-short-case512	batch_is_match	127
+fr-short-case512	batch_find	127
+fr-short-case512	batch_match_ids	127
+fr-short-case512	batch_find_all	127
+nl-short-case512	batch_is_match	127
+nl-short-case512	batch_find	127
+nl-short-case512	batch_match_ids	127
+nl-short-case512	batch_find_all	127
+sv-short-case512	batch_is_match	127
+sv-short-case512	batch_find	127
+sv-short-case512	batch_match_ids	127
+sv-short-case512	batch_find_all	127

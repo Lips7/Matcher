@@ -1,0 +1,16 @@
+en-long-case128	batch_is_match	24
+en-long-case128	batch_find	24
+en-long-case128	batch_match_ids	24
+en-long-case128	batch_find_all	24
+fa-long-rank512n1024	batch_is_match	24
+fa-long-rank512n1024	batch_find	24
+fa-long-rank512n1024	batch_match_ids	24
+fa-long-rank512n1024	batch_find_all	24
+ur-long-rank0n192	batch_is_match	24
+ur-long-rank0n192	batch_find	24
+ur-long-rank0n192	batch_match_ids	24
+ur-long-rank0n192	batch_find_all	24
+es-long-case24	batch_is_match	24
+es-long-case24	batch_find	24
+es-long-case24	batch_match_ids	24
+es-long-case24	batch_find_all	24

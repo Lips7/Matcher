@@ -1,0 +1,16 @@
+nl-medium-case24	batch_is_match	75
+nl-medium-case24	batch_find	75
+nl-medium-case24	batch_match_ids	75
+nl-medium-case24	batch_find_all	75
+pt-medium-case24	batch_is_match	75
+pt-medium-case24	batch_find	75
+pt-medium-case24	batch_match_ids	75
+pt-medium-case24	batch_find_all	75
+el-medium-case512	batch_is_match	75
+el-medium-case512	batch_find	75
+el-medium-case512	batch_match_ids	75
+el-medium-case512	batch_find_all	75
+fr-medium-case512	batch_is_match	75
+fr-medium-case512	batch_find	75
+fr-medium-case512	batch_match_ids	75
+fr-medium-case512	batch_find_all	75

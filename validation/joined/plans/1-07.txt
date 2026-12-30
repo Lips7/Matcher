@@ -1,0 +1,6 @@
+external/el-long-case128-mixed/batch_find
+external/pt-long-case128-mixed/batch_find
+external/el-long-case128-mixed/batch_find_all
+external/de-long-case512-mixed/batch_find
+external/ro-long-case24-mixed/batch_match_ids
+external/pt-long-case128-mixed/batch_find_all

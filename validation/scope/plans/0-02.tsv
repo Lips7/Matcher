@@ -1,0 +1,16 @@
+sv-medium-case128	is_match	75
+sv-medium-case128	find	75
+sv-medium-case128	match_ids_into	75
+sv-medium-case128	find_all_into	75
+bg-medium-rank0n192	is_match	80
+bg-medium-rank0n192	find	80
+bg-medium-rank0n192	match_ids_into	80
+bg-medium-rank0n192	find_all_into	80
+ru-medium-case24	is_match	75
+ru-medium-case24	find	75
+ru-medium-case24	match_ids_into	75
+ru-medium-case24	find_all_into	75
+ta-medium-rank512n1024	is_match	76
+ta-medium-rank512n1024	find	76
+ta-medium-rank512n1024	match_ids_into	76
+ta-medium-rank512n1024	find_all_into	76

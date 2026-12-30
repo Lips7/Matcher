@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+s=/workspace/scratch;O=$s/ongoing;B=$s/batchlab
+. "$s/tool-env"
+cd "$O/twentyfifth/hold/ordinal25"
+export PYTHONPATH=/workspace/Matcher/scripts/perf PYTHONDONTWRITEBYTECODE=1 MATCHER_BENCH_DATA=$O/twentyfifth/hold/data
+sha256sum --quiet -c preregistered
+until test -f ../ordinal25-oracle.done;do
+    if grep -qsE '^error|FAILED\.|differ:|panicked at' ../ordinal25-run.log ../ordinal25.log ../oracle.log;then exit 1;fi
+    sleep 15
+done
+cmp ../{oracle,ordinal25}.tsv
+test "$(wc -l <../oracle.tsv)" = 61
+(cd "$MATCHER_BENCH_DATA/external";sha256sum --quiet -c ../../generated.sha256)
+if [[ ! -e workers.sha256 ]];then sha256sum "$B"/profile-on-{solid16,ordinal25} >workers.sha256;fi
+sha256sum --quiet -c workers.sha256
+lane(){
+ local cpu=$1 p t tag exe out
+ for p in plans/$cpu-*.txt;do
+   mapfile -t cells < "$p"
+   for tag in aa ab;do
+     exe=solid16;if [[ "$tag" == ab ]];then exe=ordinal25;fi
+     out=runs/$(basename "$p" .txt)-$tag
+     if test -s "$out.sha256";then sha256sum --quiet -c "$out.sha256";continue;fi
+     test ! -e "$out.tsv"
+     t=$(mktemp -d pending.XXXXXXXX)
+     flock "$O/verified/cpu-$cpu.lock" python3 -B "$PYTHONPATH/native_pair.py" "$B/profile-on-solid16" "$B/profile-on-$exe" "$t/data" --cpu "$cpu" --pairs 2 --blocks 4 --ms 3 "${cells[@]}" >"$t/report"
+     sha256sum --quiet -c workers.sha256 preregistered
+     mv "$t/data" "$out.tsv";mv "$t/report" "$out.log";rmdir "$t"
+     sha256sum "$out.tsv" >"$out.sha256";echo "$out done"
+   done
+ done
+}
+jobs=()
+for i in 0 1 2 3 4;do lane "$i" &jobs+=("$!");done
+for j in "${jobs[@]}";do wait "$j";done
+sha256sum --quiet -c workers.sha256 preregistered runs/*.sha256
+touch all.done

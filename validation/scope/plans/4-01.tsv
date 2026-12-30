@@ -1,0 +1,16 @@
+bg-short-rank512n1024	is_match	120
+bg-short-rank512n1024	find	120
+bg-short-rank512n1024	match_ids_into	120
+bg-short-rank512n1024	find_all_into	120
+sv-short-case128	is_match	127
+sv-short-case128	find	127
+sv-short-case128	match_ids_into	127
+sv-short-case128	find_all_into	127
+it-short-case512	is_match	127
+it-short-case512	find	127
+it-short-case512	match_ids_into	127
+it-short-case512	find_all_into	127
+en-short-case128	is_match	127
+en-short-case128	find	127
+en-short-case128	match_ids_into	127
+en-short-case128	find_all_into	127

@@ -1,0 +1,16 @@
+it-medium-case128	batch_is_match	75
+it-medium-case128	batch_find	75
+it-medium-case128	batch_match_ids	75
+it-medium-case128	batch_find_all	75
+es-medium-case512	batch_is_match	75
+es-medium-case512	batch_find	75
+es-medium-case512	batch_match_ids	75
+es-medium-case512	batch_find_all	75
+uk-medium-rank0n192	batch_is_match	80
+uk-medium-rank0n192	batch_find	80
+uk-medium-rank0n192	batch_match_ids	80
+uk-medium-rank0n192	batch_find_all	80
+sv-medium-case24	batch_is_match	75
+sv-medium-case24	batch_find	75
+sv-medium-case24	batch_match_ids	75
+sv-medium-case24	batch_find_all	75

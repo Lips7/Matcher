@@ -1,0 +1,16 @@
+ru-short-case128	is_match	127
+ru-short-case128	find	127
+ru-short-case128	match_ids_into	127
+ru-short-case128	find_all_into	127
+es-short-case24	is_match	127
+es-short-case24	find	127
+es-short-case24	match_ids_into	127
+es-short-case24	find_all_into	127
+ro-short-case24	is_match	127
+ro-short-case24	find	127
+ro-short-case24	match_ids_into	127
+ro-short-case24	find_all_into	127
+ta-short-rank512n1024	is_match	2
+ta-short-rank512n1024	find	2
+ta-short-rank512n1024	match_ids_into	2
+ta-short-rank512n1024	find_all_into	2

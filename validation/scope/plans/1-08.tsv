@@ -1,0 +1,16 @@
+sv-short-case24	batch_is_match	127
+sv-short-case24	batch_find	127
+sv-short-case24	batch_match_ids	127
+sv-short-case24	batch_find_all	127
+ru-short-case128	batch_is_match	127
+ru-short-case128	batch_find	127
+ru-short-case128	batch_match_ids	127
+ru-short-case128	batch_find_all	127
+es-short-case24	batch_is_match	127
+es-short-case24	batch_find	127
+es-short-case24	batch_match_ids	127
+es-short-case24	batch_find_all	127
+ro-short-case24	batch_is_match	127
+ro-short-case24	batch_find	127
+ro-short-case24	batch_match_ids	127
+ro-short-case24	batch_find_all	127

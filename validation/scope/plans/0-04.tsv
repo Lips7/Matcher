@@ -1,0 +1,16 @@
+hy-medium-rank512n1024	is_match	80
+hy-medium-rank512n1024	find	80
+hy-medium-rank512n1024	match_ids_into	80
+hy-medium-rank512n1024	find_all_into	80
+it-medium-case512	is_match	75
+it-medium-case512	find	75
+it-medium-case512	match_ids_into	75
+it-medium-case512	find_all_into	75
+hy-medium-rank0n192	is_match	80
+hy-medium-rank0n192	find	80
+hy-medium-rank0n192	match_ids_into	80
+hy-medium-rank0n192	find_all_into	80
+ur-medium-rank512n1024	is_match	80
+ur-medium-rank512n1024	find	80
+ur-medium-rank512n1024	match_ids_into	80
+ur-medium-rank512n1024	find_all_into	80

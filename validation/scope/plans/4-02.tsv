@@ -1,0 +1,16 @@
+it-short-case24	is_match	127
+it-short-case24	find	127
+it-short-case24	match_ids_into	127
+it-short-case24	find_all_into	127
+ka-medium-rank512n1024	is_match	80
+ka-medium-rank512n1024	find	80
+ka-medium-rank512n1024	match_ids_into	80
+ka-medium-rank512n1024	find_all_into	80
+ru-medium-case512	is_match	75
+ru-medium-case512	find	75
+ru-medium-case512	match_ids_into	75
+ru-medium-case512	find_all_into	75
+ur-medium-rank0n192	is_match	80
+ur-medium-rank0n192	find	80
+ur-medium-rank0n192	match_ids_into	80
+ur-medium-rank0n192	find_all_into	80
