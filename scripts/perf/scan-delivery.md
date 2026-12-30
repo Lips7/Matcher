@@ -388,3 +388,75 @@ veto-bearing links those articles instead saved 44% / 32%. Grouping
 64 consecutive commands per line gave essentially flat links results.
 Keep early exit available on long inputs. The longer all-veto path merits
 a separate experiment with more than one dictionary and edit density.
+
+### Can every rule having a veto justify a joined scan at any length?
+
+Compare f93221e0 with gating the length check in joined_proofs on
+`group.early_witness`. All-veto rules still need to exclude a late veto
+but the exact dictionary may finish the query without projecting any
+normalized text. With stable labels the large-input fallback can also
+switch to byte scanning, so the short-input result need not transfer.
+
+For a dictionary control, replace COMMANDS in both evidence harnesses
+with the following fixed vocabulary and use zh-long.txt as zh-short.txt
+in both partitions. Keep the original rotations and transformations.
+
+```text
+创建 使用 配置 更新 服务 集群 用户 网络 应用 存储 节点 文件 资源 管理 访问 数据 系统 运行 指定 容器 空间 支持 默认 设置 请求 对象
+```
+
+Compare `evidence{,-holdout}/zh-short-{links,mixed}/{is_match,batch_is_match}`
+in both orders with five pairs, four blocks and 7 ms. With the original
+links rules the joined variant cost 16.9% / 71.6% more single CPU on
+development / holdout. Reversing the order gave 18.6% / 69.8% more.
+These same articles favored the command dictionary's joined scan above.
+Mixed is an unchanged control because some rules can settle early.
+
+A mask can finish the links query before it reaches this selector. To
+exercise the fallback directly, keep the same technical dictionary but
+replace the two shapes by `a{2,}&b~c` and `a{2,}~b` respectively for
+**every** rotation. Counted terms cannot use a presence mask. On whole
+holdout articles the first shape rose 42.1% and 46.4% in the two orders
+with the unbounded change. Raw rules alone can prove all eight documents.
+
+For a shorter control, join all lines of each partition with single spaces,
+then repeatedly take the longest UTF-8 prefix of at most 320 bytes while
+at least 320 bytes remain. Use each prefix as a separate zh-short.txt row.
+Repeat with the UD and command short files. These are controlled length
+experiments. They do not estimate how often applications use such rules.
+A complete proof has no progressive early-exit windows. One possible
+cutoff is the first byte block (`MIN_EVIDENCE_BYTES`, currently 384).
+Keep the two-window cutoff for queries that can settle early.
+
+The first pass used the unrestricted all-veto variant. The reverse pass
+compared the **bounded** variant against f93221e0, with the baseline
+second. Both choose the same scan for these 318–320 byte chunks. Ranges
+below are CPU changes over four cells (both counted shapes and partitions)
+for the bounded experiment after inverting the ratios.
+
+| Input chunks | Single | Batch |
+|---|---:|---:|
+| Technical articles | −47.0% to −24.9% | −48.0% to −24.1% |
+| UD sentences | −58.2% to −55.9% | −58.3% to −53.0% |
+| Commands | −56.3% to −54.7% | −56.4% to −55.5% |
+
+All twelve single cells improved in the initial screen as well. On the
+unchunked technical articles the bounded control measured +0.9% to
++2.7% single and +1.7% to +4.1% batch. The long path is unchanged.
+The cost of the extra decision and code placement can matter even on
+inputs which do not switch scanners. The broader panel below decided whether to keep the change.
+
+**Decision.** Keep f93221e0's single-window limit. Run the original
+unmodified six-family evidence panel on both partitions with links,
+mixed and mostly, single and batch Boolean queries. Use CPU 2 (five
+pairs at 7 ms) and reverse on CPU 1 (four pairs at 5 ms), four blocks
+per pair. With the longer all-veto limit, single CPU rose 1.0% / 1.1%
+on short banking, 1.9% / 0.8% on short commands and 2.5% / 0.3% on
+English paragraphs. Other single families changed direction. On short
+Chinese links the instruction estimate rose from 700 to 707 per query.
+The small shifts alone are weak evidence. The original panel gave no
+repeatable gain to offset them, and the stronger result required both
+a particular rule structure and a narrow input interval. Keep the extra
+boundary tests. For future work, measure whether exact rules already
+prove the result and whether projecting an edited suffix can be deferred
+until that proof fails, without another full scan or an extra preflight.

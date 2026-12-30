@@ -546,9 +546,11 @@ fn scalar_witness_keeps_counts_and_late_vetoes_across_window_sizes() {
     let group = m.compiled.combined_index().unwrap();
     assert!(group.normalized.is_some() && group.raw_words.is_empty());
     assert!(group.tagged_ids("猫").is_none());
-    for size in [24, 127, 128, 255, 256, 257] {
+    for size in [24, 127, 128, 255, 256, 257, 383, 384, 385, 4095, 4096, 4097] {
         for (head, tail, expected) in [
             ("猫㍿", "猫", Some(2)),
+            ("猫", "㍿猫", Some(2)),
+            ("猫", "㍿猫雪", None),
             ("猫㍿", "", None),
             ("猫㍿猫", "雪", None),
             ("猫犬", "雪", Some(1)),
