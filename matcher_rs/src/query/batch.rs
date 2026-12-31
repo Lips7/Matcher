@@ -13,12 +13,13 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
 
 impl Compiled {
     // General queries share one scratch borrow per batch.
-    fn batch_witness<T: Default + PartialEq>(
+    fn batch_witness<T>(
         &self,
         texts: &[&str],
         output: &mut [T],
         literal: impl Fn(&str) -> T,
         project: impl Fn(Option<RuleId>) -> T,
+        aligned: impl Fn(&Group, &BatchDfa<'_>, &[&str], &mut [T]),
     ) {
         if self.literal_queries() {
             if let Some((group, batch)) = self.aligned_literals(texts) {
@@ -27,14 +28,7 @@ impl Compiled {
                     texts,
                     output,
                     |text, slot| *slot = literal(text),
-                    |active, slots| {
-                        batch.first(
-                            active,
-                            slots,
-                            |pattern| project(Some(group.postings(pattern)[0].id)),
-                            None::<fn(&str) -> Option<usize>>,
-                        );
-                    },
+                    |active, slots| aligned(group, &batch, active, slots),
                 );
             }
             return map(texts, output, literal);
@@ -312,6 +306,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
             output,
             |text| compiled.is_match(text),
             |id| id.is_some(),
+            |_, batch, rows, slots| batch.exists(rows, slots),
         );
     };
     if !vector {
@@ -327,7 +322,20 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
     let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
-        return compiled.batch_witness(texts, output, |text| compiled.find_any(text), |id| id);
+        return compiled.batch_witness(
+            texts,
+            output,
+            |text| compiled.find_any(text),
+            |id| id,
+            |group, batch, rows, slots| {
+                batch.first(
+                    rows,
+                    slots,
+                    |pattern| Some(group.postings(pattern)[0].id),
+                    None::<fn(&str) -> Option<usize>>,
+                );
+            },
+        );
     };
     batch.first(
         texts,

@@ -123,3 +123,108 @@ before trying a different layout.
 Holdout instructions on banking short and English medium for direct
 and shared-256 fell 1.5–4.2% on batch_find_any, find and find_any.
 The reduction did not consistently translate into lower CPU costs.
+
+## Reusing the Boolean batch loop
+
+Compare against 96eb9ea7. Retain the common row classification, tile
+selection and fallback code. Supply a statically dispatched tile
+consumer for each witness API. BatchDfa::exists can retire a lane on
+an accepting state without looking up a pattern or a public rule ID.
+The ID consumer still uses BatchDfa::first. Run the ascii, other and
+ctrl panels at the top of this file.
+
+The ASCII Boolean CPU cost fell 4.3% and wall fell 3.6%, with all
+24 selectors faster in both orders. ASCII batch_find_any moved
+-0.6% CPU. Holdout instructions fell 1.6–4.1% on banking short and
+English medium Boolean batches with normalized direct and shared-256.
+Batch ID witness counts changed by less than 0.1%. The scan count
+fell from 36 to 35 and size -A .text fell 5,360 bytes.
+
+The other panel rose 10.2% CPU. Even Chinese medium normalized direct
+single is_match rose 29.0% without entering batch code. Inspect the
+scalar transition loop using the [layout procedure](../../DESIGN.md#checking-placement-sensitivity).
+The loop in this particular build is between the RIP-relative address
+load in the prologue and the out-of-line bounds checks. Check the
+instruction boundaries again before applying these offsets elsewhere.
+
+```bash
+symbol='Rows>::next_report::<true>'
+python3 scripts/perf/native_layout.py "$OUT" "$symbol" --code-range 0x27 0x195
+same=(evidence{,-holdout}/zh-medium-normalized-direct/{is_match,find_any})
+matched=(evidence{,-holdout}/{zh-medium,zh-short,bank-short,en-medium}-normalized-{direct,shared-or-256}/{is_match,find_any,batch_is_match,batch_find_any})
+```
+
+For same, compare the candidate's zero-pad worker to each of its
+four layouts at 5 ms. In the self comparison the eight individual
+CPU medians ranged from -3.03% to +3.45%. Keep these as individual
+observations, since swapped_runs requires distinct binary hashes.
+At pads of 16, 32 and 48 bytes respectively, is_match CPU fell
+21.9%, 22.7% and 14.2% and find_any fell 22.6%, 23.4% and 14.8%.
+The source and compiler output were unchanged. Relinking alone can
+move enough time to explain much of the original difference.
+
+For matched, compare both revisions at each common address modulo
+64. Use 6 ms blocks with three process pairs in each order. In order
+of residues 0, 16, 32, 48 the baseline pads are 48, 0, 16, 32 and
+candidate pads are 0, 16, 32, 48. Check all eight loop bodies against
+one another after generating the manifests.
+
+```bash
+PYTHONPATH=scripts/perf python3 - "$BASE_DIR" "$CANDIDATE_DIR" <<'PY'
+import sys
+from pathlib import Path
+from native_layout import OFFSETS, symbol_info
+
+loops = set()
+for directory in sys.argv[1:]:
+    for pad in OFFSETS:
+        worker = Path(directory) / f"profile-{pad}"
+        address, code, name = symbol_info(worker, "Rows>::next_report::<true>")
+        assert len(code) == 440
+        loops.add(code[39:405])
+assert len(loops) == 1
+PY
+```
+
+Whole-function verification failed because the first RIP-relative
+displacement changed. Rechecking the existing candidate workers with
+the explicit interval and linking the baseline with the same check
+confirmed 366 identical bytes (99 instructions). Both zero-pad
+workers matched the original unpadded executables byte for byte.
+Only this loop is matched. Other code and data can still move.
+
+| Contract | CPU at 0 | At 16 | At 32 | At 48 | Geometric mean CPU / wall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| is_match | +0.4% | -1.8% | +0.3% | +0.8% | -0.1% / -0.1% |
+| find_any | -2.7% | +0.8% | -0.5% | +2.0% | -0.1% / -0.1% |
+| batch_is_match | -2.7% | +3.0% | -1.2% | -3.1% | -1.0% / -1.0% |
+| batch_find_any | +0.5% | +7.3% | -4.1% | -1.2% | +0.6% / +0.6% |
+
+Each row gives the four equally weighted paired log ratios after
+pooling baseline-cost-weighted selectors within each layout. Chinese
+medium single is_match varied between -0.6% and +1.1%, averaging
++0.1%. Banking short batch_is_match improved at all four offsets
+and averaged -1.5%. English medium batch_is_match averaged -3.4%
+but varied from -10.4% to +11.8%. Retain the existing specialized
+Boolean loop for its lower work and code size. Do not introduce
+padding into the library or promise a particular wall-time change.
+
+Residues in the matched panel used vCPUs 0 through 3 respectively.
+The actual two Boolean batch entry points both cover four offsets,
+but their addresses are not matched pair by pair. Repeat on vCPUs
+2, 3, 0, 1 respectively, adding raw and mixed controls.
+
+```bash
+extra=(evidence{,-holdout}/{bank-short,en-medium,zh-medium}-normalized-{direct,shared-or-256}/{batch_find,batch_match_ids,batch_is_match} evidence{,-holdout}/{zh-short,zh-medium}-raw-only-or-25/{batch_is_match,batch_find_any} evidence{,-holdout}/bank-short-{woven,expanded,alternating,mostly-ascii}/{batch_is_match,batch_find_any})
+```
+
+| Contract | CPU at 0 | At 16 | At 32 | At 48 | Geometric mean CPU / wall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| batch_find | +5.3% | -1.3% | -4.8% | -0.5% | -0.4% / -0.4% |
+| batch_match_ids | +0.5% | -0.3% | -0.7% | +0.4% | 0.0% / +0.1% |
+| batch_is_match | -0.8% | +0.5% | -0.8% | -1.9% | -0.7% / -0.7% |
+| batch_find_any | +1.2% | +1.7% | -2.7% | -0.3% | 0.0% / -0.1% |
+
+The original unpadded batch_find control was 9.9% slower. These
+results describe sensitivity to different builds. They do not undo
+the regression observed at that particular placement.
