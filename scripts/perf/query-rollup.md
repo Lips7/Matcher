@@ -430,3 +430,84 @@ extended comparison passed 205,738 cases. Formatting and all-target
 all-feature Clippy with warnings denied passed. The focused suites
 passed 114 tests each under QEMU AArch64 musl and Node WASI.
 Performance numbers are native x86-64 only.
+
+### Fixed baseline and release controls for 932f4efd
+
+Use the same timing protocol as for the adjacent comparison, now
+against 33508f17. Pool only is_match and find_any for singles and
+their batch equivalents for batches. The three shapes in this table
+are normalized direct, shared OR 256 and disjoint OR 1024. Keep
+direct-16 separate because the English vocabulary uses a different
+plan.
+
+| Input | Single CPU / wall | Batch CPU / wall | Batch direct-16 CPU / wall |
+| --- | ---: | ---: | ---: |
+| Banking short | -5.53% / -5.35% | -10.87% / -10.84% | -8.62% / -8.88% |
+| English medium | -34.33% / -34.29% | -41.22% / -41.47% | +10.42% / +10.39% |
+| Chinese short | -0.15% / -0.16% | +0.88% / +1.03% | +0.64% / +0.61% |
+| Chinese medium | +2.82% / +3.04% | +1.33% / +1.59% | +0.93% / +0.87% |
+
+All 24 English batch selectors in the three-shape panel improved
+in both orders. The same held for all twelve English medium singles
+and eleven of twelve banking singles. On links and one-count the
+two batch APIs saved 33.30% / 35.07% on banking short, 17.48% /
+17.09% on banking medium and 5.25% / 4.18% on prose medium.
+Holdout CPU alone fell 33.71%, 15.58% and 4.39%. With fullwidth
+edits banking short changed +0.69% / +0.65% and banking medium
+-0.54% / -0.44%.
+
+Repeat the [membership panels](short-membership.md#choosing-the-collector-before-the-first-hit)
+for ID and position collection. In the natural 60-selector panel
+51 improved CPU in both orders against the fixed baseline, one
+regressed and eight split. All 60 repeated selectors improved.
+
+| English dictionaries | CPU / wall vs 8de07153 | CPU / wall vs 33508f17 |
+| --- | ---: | ---: |
+| Up to 64 rules | +1.22% / +1.15% | -12.22% / -12.27% |
+| Repeated | +0.34% / +0.31% | -15.08% / -15.12% |
+| 256 rules | +0.22% / +0.21% | -0.46% / -0.34% |
+| 256 rules, repeated | -0.41% / -0.80% | +0.09% / +0.07% |
+
+#### Full panels and regression checks
+
+Repeat the 600 selectors at the top of this file using the same
+worker protocol, both partitions and both orders. All signatures
+agreed. Each cell below reports CPU / wall. The last column uses
+only the held-out partition against the fixed baseline.
+
+| Panel | vs 8de07153 | vs 33508f17 | Holdout vs 33508f17 |
+| --- | ---: | ---: | ---: |
+| Literal single | -0.52% / -0.50% | -1.00% / -0.94% | -1.44% / -1.10% |
+| Expression single | -0.07% / -0.40% | -0.56% / -0.49% | -0.21% / -0.11% |
+| Batch | -0.20% / -0.05% | -1.65% / -1.55% | -1.35% / -1.10% |
+| Long single | +0.47% / +0.64% | -1.29% / -1.41% | -1.11% / -1.34% |
+
+The full literal panel saved 6.21% / 6.34% for is_match and
+7.38% / 7.49% for find_any against 33508f17. The broader panels
+also include ordered and exhaustive results. No production traffic
+mix is implied. Against 8de07153 the synthetic batch witness checks
+at 7 ms changed -50.52% / -50.58% on first-word hits, +0.09% /
++0.11% on all ASCII misses, -31.07% / -31.14% on mixed prefixes,
+-4.42% / -4.38% on fullwidth edits and -0.63% / -0.50% on late hits.
+
+Check the largest regressions against 33508f17 with both partitions,
+both orders and three pairs of four 10 ms blocks at four matched
+placements. Add the same 0, 16, 32 or 48 bytes to both workers.
+Verify identical inner loop bytes at the three monitored sites.
+Keep production code unpadded.
+
+| Control | Initial CPU | Four-layout geometric mean CPU / wall |
+| --- | ---: | ---: |
+| English medium direct-16 is_match | +15.86% | +0.18% / +0.21% |
+| English medium direct-16 batch_is_match | +20.78% | +0.59% / +0.70% |
+| English medium direct find_all_into | +11.19% | -0.02% / +0.03% |
+| Chinese medium shared OR 256 batch_match_ids | +11.52% | +0.08% / +0.11% |
+| Chinese medium disjoint OR 1024 find_any | +7.80% | +0.56% / +0.62% |
+
+The direct-16 Boolean batch penalty reproduced at +20.14% CPU /
++20.46% wall in an independent unpadded repeat. Across the four
+placements its CPU change ranged from -9.72% to +21.44%. Treat this
+as a real risk for that binary. The sign change and small geometric
+mean support placement sensitivity. Neither a dictionary-size
+special case nor a fixed alignment offset is justified. The smaller
+Chinese dispatch costs in the instruction panel remain.
