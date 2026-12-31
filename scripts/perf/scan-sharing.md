@@ -436,3 +436,52 @@ were slower in both orders on both partitions in both runs. At 10 ms
 is_match cost 16.4% more CPU on development and 14.9% more on holdout.
 For find the increases were 14.3% and 16.6%. Keep this control for
 placement experiments before accepting the paired change.
+
+### Placement check for the paired witness
+
+Use the [relink procedure](../../DESIGN.md#checking-placement-sensitivity)
+on 33508f17 and the isolated paired witness. The zero-pad executables
+matched the originals byte for byte. Rebuilding the baseline in a
+different directory with a name of equal length also preserved the
+text section. On this x86-64 build, the first 571 bytes of the hot
+scan_contiguous and 683 bytes of the ordered scan_lanes were unchanged
+across all eight workers. Both scan entries moved forward by 16 bytes
+modulo 64 in the candidate.
+
+For each baseline padding of 0, 16, 32 and 48 bytes, choose candidate
+padding of 48, 0, 16 and 32 bytes respectively. This matches both
+scan entries modulo 64. Recheck the actual offsets when changing
+builds. Run both orders on one vCPU per layout with three worker
+pairs of four 8 ms blocks.
+
+```bash
+english=(evidence{,-holdout}/en-medium-normalized-direct/{is_match,find_any,find})
+paired=(evidence{,-holdout}/{zh-short,bank-short,zh-long}-{paired-bank,paired-prose}/{is_match,find_any})
+direct=(evidence{,-holdout}/{zh-short,bank-short}-direct/{is_match,find_any,batch_find_any})
+```
+
+Pool each selector family within each layout, then take the geometric
+mean of the four cost ratios. Include both partitions in each family.
+
+| Family | CPU | Wall |
+| --- | ---: | ---: |
+| English medium direct is_match | -0.74% | -0.79% |
+| English medium direct find | -0.49% | -0.71% |
+| English medium direct find_any | +0.06% | -0.05% |
+| Chinese articles paired | -24.61% | -24.54% |
+| Chinese short paired | -0.60% | -0.58% |
+| Banking short paired | -0.39% | -0.31% |
+| Chinese short direct | -0.96% | -1.22% |
+| Banking short direct | -1.17% | -1.18% |
+
+The Chinese article CPU changes were -19.06%, -19.39%, -31.20% and
+-28.05% in padding order. Keep the isolated witness. Both the English
+medium regression and the roughly 17% gain in find_any disappeared
+with placement controls. The three English holdout instruction counts
+changed by at most 0.01%. Relinking also moves other code, so these
+measurements establish sensitivity without isolating a specific
+instruction. Retain the original binary results as a deployment risk.
+
+The all-features suite and extended reference comparison passed.
+QEMU AArch64 musl and Node WASI each passed 19 focused tests,
+including the probe crossing and dictionary ownership check.

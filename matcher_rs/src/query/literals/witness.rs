@@ -126,16 +126,23 @@ impl Compiled {
         let Some((delete, normalize, d, n)) = self.stream_pair(text) else {
             return self.any_literal_group::<false>(text);
         };
-        let scan = |input: &str| {
+        // Pattern numbers are local to the reporting dictionary. Keep
+        // both subscriber tables out of the transition loop.
+        #[inline(never)]
+        fn witness(d: &Dfa, n: &Dfa, input: &str) -> Option<(Transform, usize)> {
             Transform::scan_pair::<false, _>(d, n, input, |stage, pattern, _, _, _| {
-                let group = if stage == Transform::DELETE {
-                    delete
-                } else {
-                    normalize
-                };
-                ControlFlow::Break(group.first_subscriber(pattern).0)
+                ControlFlow::Break((stage, pattern))
             })
             .break_value()
+        }
+        let scan = |input: &str| {
+            let (stage, pattern) = witness(d, n, input)?;
+            let group = if stage == Transform::DELETE {
+                delete
+            } else {
+                normalize
+            };
+            Some(group.first_subscriber(pattern).0)
         };
 
         // Probe before classifying the whole input. An ASCII prefix miss
