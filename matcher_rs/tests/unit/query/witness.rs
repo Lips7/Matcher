@@ -324,3 +324,33 @@ fn aligned_witness_preserves_required_non_ascii_filter() {
     assert!(!matcher.is_match(&text));
     assert_eq!(matcher.find_any(&format!("{text}B狗")), Some(1));
 }
+
+#[test]
+fn paired_witness_resolves_the_reporting_dictionary_across_the_probe() {
+    let rules = [Transform::DELETE, Transform::NORMALIZE]
+        .into_iter()
+        .enumerate()
+        .flat_map(|(lane, transform)| {
+            (0..12).map(move |i| RuleSpec {
+                kind: crate::RuleKind::Literal,
+                transform,
+                id: (lane * 100 + i) as u32,
+                text: format!("marker{i:02}").into(),
+            })
+        });
+    let compiled = Compiled::build(rules.collect()).unwrap();
+    assert!(matches!(compiled.existence_plan, ExistencePlan::StreamPair));
+    for (middle, expected) in [
+        ("m-arker01".to_owned(), Some(1)),
+        (format!("mar{}ker02", "-".repeat(128)), Some(2)),
+        ("MARＫER03".to_owned(), Some(103)),
+        ("MARKER04".to_owned(), Some(104)),
+        ("unrelated".to_owned(), None),
+    ] {
+        for start in [0, 61] {
+            let text = format!("{}{middle}猫{}", "x".repeat(start), "x".repeat(4096));
+            assert_eq!(compiled.find_any(&text), expected);
+            assert_eq!(compiled.is_match(&text), expected.is_some());
+        }
+    }
+}

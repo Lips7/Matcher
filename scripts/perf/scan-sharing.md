@@ -322,3 +322,36 @@ were slower in both orders. The long-document gain reproduces, but
 returning a dictionary on all paths penalizes short calls. Drop the
 broad prototype. Isolate the change inside the paired scan and preserve
 the existing return value for the ordinary multi-view path.
+
+## Where the paired scan spends work
+
+Start at 8e9896de. In the witness callback, return the transform and
+local pattern. After scan_pair breaks, choose the owner and read the
+first subscriber. This leaves the ordinary multi-view path alone.
+Repeat the paired panel with 8 ms blocks and rotate the four CPUs by
+two relative to the first 6 ms trial.
+
+| Input | is_match CPU | find_any | batch_is_match | batch_find_any |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese articles | -22.6% | -24.6% | -25.5% | -25.0% |
+| English articles | -1.1% | -2.5% | -1.8% | -1.7% |
+| Chinese short | +3.7% | +5.7% | +4.9% | +5.6% |
+| Banking short | +0.1% | +1.2% | 0.0% | +0.6% |
+
+The synthetic gain came from the cost of **non-accepting** transitions.
+In this x86-64 build the inner report closure had its own symbol.
+The scanner wrote its captures on each character before testing
+acceptance. Returning the transform and pattern allowed the compiler
+to inline reporting. On an ordinary non-matching three-byte scalar
+the loop went from 59 to 39 instructions and nine to zero stack
+writes. The bench text section grew by 64 bytes. Both Chinese
+article dictionaries used about 30% fewer simulated instructions.
+The English prose dictionary usually retires within the initial ASCII
+probe. The banking dictionary usually needs separate scans after it.
+
+All 16 holdout signatures agreed. Short simulated counts changed by
+at most 0.01%. The short rows cannot enter the paired scan. The outer
+any_view_rule kept the same 923 instructions after removing address
+differences, but moved from offset 16 to 32 modulo 64. The short
+timing regression is real for these binaries. Its size cannot be
+attributed to subscriber decoding from these measurements.
