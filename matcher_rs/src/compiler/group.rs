@@ -428,6 +428,8 @@ impl Group {
                                 .all(|row| row.iter().all(|target| target.fact < 64))
                     };
             }
+            let mask_starts =
+                masks.is_some() && unguarded && uncounted && rules.len() == source.rules.len();
             let dictionary = Arc::new(Dictionary {
                 early_witness: rules.iter().any(|&i| !rule_meta[i].has_negative),
                 rules: rules.into_iter().map(super::RuleIndex).collect(),
@@ -439,7 +441,7 @@ impl Group {
                 },
                 raw_words,
                 starts: if normalized.is_some()
-                    && matches!(source.plan, EvaluationPlan::Literals)
+                    && (matches!(source.plan, EvaluationPlan::Literals) || mask_starts)
                     && !joint
                     && pipeline == Transform::NORMALIZE
                     && crate::views::NORMALIZE_NONEMPTY

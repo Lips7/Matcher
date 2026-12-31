@@ -1678,3 +1678,51 @@ fn guarded_witness_cannot_return_a_provisional_lower_id() {
         }
     }
 }
+
+#[test]
+fn normalized_masks_preserve_late_hits_crossing_edits_and_vetoes() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, "猫&犬~会社")
+        .add_expression(2, Transform::NORMALIZE, "猫株~雪")
+        .add_expression(3, Transform::NORMALIZE, "会社&雪~犬")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(group.local_masks().is_some() && group.normalized.is_some());
+    assert_eq!(
+        group.starts.is_some(),
+        crate::search::Impact::starts(&["猫", "犬", "会社", "猫株", "雪"]).is_some()
+    );
+    // ㍿ supplies the end of 猫株 and contains 会社 inside its expansion.
+    for n in [0, 41, 42, 43, 85, 256] {
+        let pad = "雨".repeat(n);
+        for (tail, expected) in [
+            ("", None),
+            ("猫犬", Some(1)),
+            ("猫犬㍿", None),
+            ("㍿猫犬", None),
+            ("猫㍿犬", Some(2)),
+            ("㍿雪", Some(3)),
+            ("猫㍿犬雪", None),
+        ] {
+            let text = format!("{pad}{tail}");
+            assert_eq!(m.is_match(&text), expected.is_some(), "{text}");
+            assert_eq!(m.find_any(&text), expected, "{text}");
+            assert_eq!(m.match_ids(&text), expected.as_slice(), "{text}");
+        }
+    }
+}
+
+#[test]
+fn normalized_masks_keep_left_context_for_guarded_hits() {
+    let m = Matcher::builder()
+        .add_expression(1, Transform::NORMALIZE, r"\b猫&犬~会社")
+        .add_expression(2, Transform::NORMALIZE, "猫株~雪")
+        .build()
+        .unwrap();
+    let group = &m.compiled.groups[0];
+    assert!(group.view_masks().is_some() && group.starts.is_none());
+    let pad = "雨".repeat(256);
+    assert!(!m.is_match(&format!("{pad}猫犬")));
+    assert_eq!(m.find_any(&format!("{pad} 猫犬")), Some(1));
+}

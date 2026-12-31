@@ -41,13 +41,25 @@ impl Compiled {
         if !self.aligned_literal_plan() {
             return None;
         }
+        let group = &self.groups[0];
         if text.len() >= crate::search::MIN_BLOCK_BYTES {
-            let group = &self.groups[0];
             // Folded spellings can still require a non-ASCII scalar.
             if group.ascii_folded && self.ascii_literal_view().is_none() {
                 return None;
             }
             return Some(group.document_witness(text)?.map(|id| proof(group, id)));
+        }
+        if group.ascii_folded
+            && let Some(dfa) = group.stream_index()
+        {
+            // Stream dictionaries contain only ASCII spellings. A folded
+            // source hit survives normalization even on a mixed row.
+            let hit = group.index.any_pattern(text).or_else(|| {
+                let (prefix, _) = crate::views::folded_parts(text)?;
+                let tail = group.witness_tail(text, prefix.len());
+                Transform::scan_normalize_ids(dfa, tail, ControlFlow::Break).break_value()
+            });
+            return Some(hit.map(|id| proof(group, id)));
         }
         self.short_answer(text, None, |row| {
             let group = row.group;

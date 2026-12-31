@@ -467,3 +467,39 @@ bytes. At 256 bytes the technical and sparse panels changed
 deliberately puts a relevant spelling near the start for both
 vocabularies. Costs rose 3.80% / 3.61% and 5.45% / 5.36%.
 The start probe adds work when it can skip almost nothing.
+
+### Separating probes with shared lead bits
+
+Against a0896d88, move the probe to the normalized branch of
+mask_indices. Keep the 128-byte minimum for tables with distinct
+lead bits. When multiple lead bytes share a bit, require the existing
+384-byte evidence window to amortize verification. On both Chinese
+vocabularies the eight-term table has distinct leads. The 16, 26, 32
+and 64-term tables share bits. The 128-rule group has no local mask.
+The English dictionaries have no such probe.
+
+Use the same paired procedure at 6 ms. Cross both partitions and
+`is_match`, `find_any`, `match_ids_into` with the following cases.
+For common use zh-medium, zh-short, en-medium and bank-short with
+normalized links at 8, 16, 26 (default), 32, 64 and 128, plus
+normalized direct and boundary. For fragments use both Chinese
+article dictionaries at 512 bytes with normalized links at 8, 16,
+26, 32 and 64. Repeat against the fixed 33508f17 baseline. Each
+comparison checks 192 common and 60 fragment selectors.
+
+| Panel | CPU / wall vs 33508f17 |
+| --- | ---: |
+| Banking short | +0.27% / +0.36% |
+| English medium | +0.15% / +0.18% |
+| Chinese short | +6.80% / +6.83% |
+| Chinese medium | +9.55% / +9.54% |
+| Technical fragments | -2.43% / -2.42% |
+| Sparse fragments | -48.74% / -48.71% |
+
+Against a0896d88 the sparse panel fell 49.67% / 49.73% with all 30
+selectors faster in both orders. But Chinese short CPU rose 8.20%
+and Chinese medium 10.35%, including cases with no probe. In the
+fixed baseline, a0896d88 and this trial the alias-aware next_report
+entry was at offset 16, 32 and 48 modulo 64 respectively. Bytes
+[39, 405) of that 440-byte function were identical across the three
+workers. Check the combined build before deciding on the filter.

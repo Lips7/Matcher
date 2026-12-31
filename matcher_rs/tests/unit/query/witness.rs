@@ -269,13 +269,36 @@ fn aligned_witness_preserves_folded_prefix_crossings() {
     let p = Transform::NORMALIZE;
     let matcher = crate::Matcher::builder()
         .add_expression(7, p, "alpha|beta")
-        .add_expression(9, p, "gamma|delta")
+        .add_expression(9, p, "gamma|delta|office")
         .add_literal(11, p, longest)
         .build()
         .unwrap();
     assert!(matcher.compiled.aligned_literal_plan());
     let group = &matcher.compiled.groups[0];
     assert!(group.ascii_folded);
+    assert!(group.stream_index().is_some());
+    for n in [0, 61, 128, 2048] {
+        let pad = "x".repeat(n);
+        for (word, id) in [
+            ("AlPhＡ", Some(7)),
+            ("𝕒lpha", Some(7)),
+            ("ＡＬＰＨＡ", Some(7)),
+            ("AlＰ🙂ha", None),
+            ("oﬃce", Some(9)),
+            ("oﬃx", None),
+            ("ＢALPHA", Some(7)),
+            ("β", None),
+        ] {
+            let text = format!("猫{pad}{word}犬");
+            assert_eq!(matcher.find_any(&text), id);
+            assert_eq!(matcher.is_match(&text), id.is_some());
+        }
+    }
+    let crossing = format!("{}{}Ｄ", "x".repeat(64), &longest[..longest.len() - 1]);
+    assert_eq!(matcher.find_any(&crossing), Some(11));
+    let both = "Ａlpha GAMMA";
+    assert!(matches!(matcher.find_any(both), Some(7 | 9)));
+    assert_eq!(matcher.find(both).unwrap().id, 7);
     let tail = "x".repeat(8192);
     let mixed = format!("{}AlPhA{}", "x".repeat(60), "猫".repeat(4096));
     assert!(group.stream_dfa(&mixed, super::Goal::Ids).is_some());
@@ -319,6 +342,7 @@ fn aligned_witness_preserves_required_non_ascii_filter() {
     assert!(plan.aligned_literal_plan());
     assert!(plan.groups[0].ascii_folded);
     assert!(plan.ascii_literal_view().is_none());
+    assert_eq!(matcher.find_any("Ａ猫"), Some(0));
     let text = "abcde".repeat(2048);
     assert!(plan.aligned_witness(&text, |_, _| ()).is_none());
     assert!(!matcher.is_match(&text));

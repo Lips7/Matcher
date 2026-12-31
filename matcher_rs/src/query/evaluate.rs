@@ -79,7 +79,20 @@ impl Compiled {
         let buffer = &mut scratch.projection.text;
         let proved = group
             .normalized_index(text)
-            .and_then(|index| masks.scan_view(group, text, witness, Some(index)))
+            .and_then(|index| {
+                // Only unguarded masks have a start filter. Shared lead
+                // bits need a longer input to amortize candidate checks.
+                let suffix = if text.len() >= crate::search::Impact::MIN_CHECK_BYTES
+                    && let Some(starts) = &group.starts
+                    && (!starts.clustered || text.len() >= crate::search::MIN_EVIDENCE_BYTES)
+                {
+                    debug_assert!(group.unguarded);
+                    &text[index.skip(&group.index, starts, text)..]
+                } else {
+                    text
+                };
+                masks.scan_view(group, suffix, witness, Some(index))
+            })
             .unwrap_or_else(|| {
                 let view = group.search_pipeline(text).apply_with(text, buffer);
                 let proved = masks

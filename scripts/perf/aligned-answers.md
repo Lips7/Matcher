@@ -265,3 +265,107 @@ instructions fell 38.2–40.1% on English articles, 10.1–16.5% on
 Chinese technical articles, 0.7–2.5% on sparse Chinese, and 1.4–4.4%
 on the banking late control. The sparse disjoint-1024 dictionary had
 a small native CPU increase (+1.5% is_match and +2.3% find_any).
+
+### Folded witnesses below a full document block
+
+For a single aligned literal view, try searching the original bytes
+before classifying the row. Require both ASCII folding and the Stream
+plan. The latter proves that every spelling is ASCII, even if the
+input is multilingual. A matching run of ASCII bytes survives the
+surrounding edits. A miss needs a scan from the first non-ASCII
+normalization key with up to one maximum pattern length minus one
+byte of overlap, rounded down to a scalar boundary. Keep the existing
+document strategy from 4,096 bytes onward. This proof only applies
+to witnesses. An earlier projected hit may win a position query.
+
+Compare independently against 33508f17 using both orders, three
+worker pairs of four 6 ms blocks, with the [paired procedure](shared-alternatives.md)
+and replay disabled. Check both partitions.
+
+```bash
+rows=(evidence{,-holdout}/{zh-short,zh-medium,bank-short,en-medium}-normalized-{direct,direct-16,shared-or-256,disjoint-or-1024}/{is_match,find_any,find})
+controls=(evidence{,-holdout}/{bank-short,en-medium}-normalized-{direct,direct-16,shared-or-256,disjoint-or-1024}/{is_match,find_any})
+```
+
+A plan check showed that all four banking dictionaries and three prose
+dictionaries use this path. The 16-term prose dictionary and all
+Chinese dictionaries bypass it. All 96 ordinary and 128 additional
+selectors agreed on signatures. Pool CPU / wall changes separately
+for the eligible dictionaries. All 28 ordinary witness selectors in
+this subset improved in both orders.
+
+| Input | Banking is_match | Banking find_any | Prose is_match | Prose find_any |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | -4.74/-4.60 | -3.25/-3.43 | -29.13/-29.38 | -35.69/-35.66 |
+| Chinese | -22.07/-21.83 | -20.93/-21.08 | -1.91/-1.95 | -2.77/-2.45 |
+| Mixed | -38.01/-37.98 | -37.16/-37.46 | -59.77/-59.83 | -58.31/-58.28 |
+| Expanding | -55.08/-55.30 | -54.47/-54.45 | -68.58/-68.60 | -67.94/-67.97 |
+| Late | -3.82/-3.78 | -3.64/-2.88 | -3.13/-3.35 | -4.36/-4.21 |
+
+Use separate data roots for controls without changing the dictionaries.
+Supply short Chinese rows alone, then joined with banking requests.
+For expanding rows prepend “oﬃce ” to full-width banking requests.
+For late rows prepend 640 x characters to banking requests. For prose
+put 63 twelve-character x words before each sampled word from the
+original English documents, taking every 64th word. The prose selector
+always groups the resulting text in 64-word rows. A late row can miss.
+
+The bypassed prose direct-16 is_match rose 16.26% / 17.03%, while
+find_any changed -0.06% / -0.27%. Chinese short and medium find_any
+CPU rose 2.66% and 2.82%. Keep these controls in the combined build.
+
+On holdout, subtract one Callgrind pass from five and divide by four
+times the row count. Banking is_match used 11.07–12.69% fewer
+instructions and find_any 7.48–8.57% fewer. Eligible prose dictionaries
+used about 41% and 34.61–35.21% fewer respectively. The direct-16
+prose control changed -3.04% and +0.89%. On the additional controls,
+measure direct and disjoint-1024. Across both APIs and vocabularies
+the decreases ranged from 51.80% to 74.62% on mixed inputs and
+63.32% to 82.25% on expanding rows.
+
+### Combining the witness and mask changes
+
+Start from a0896d88 with the [expression start filter](normalized-starts.md#separating-probes-with-shared-lead-bits).
+Add the folded witness and bind its group once before dispatching by
+length. Compare to the filter alone with both partitions, three
+worker pairs of four 6 ms blocks in both orders. Check the following
+four panels, using 512-byte article fragments only for the last.
+
+```bash
+english=(evidence{,-holdout}/{bank-short,en-medium}-normalized-{direct,direct-16,shared-or-256,disjoint-or-1024}/{is_match,find_any,find})
+paired=(evidence{,-holdout}/{zh-long,en-long,bank-short,zh-short}-{paired-bank,paired-prose}/{is_match,find_any,batch_is_match,batch_find_any})
+chinese=(evidence{,-holdout}/{zh-short,zh-medium}-normalized-{links-8,links-16,links,links-32,links-64,direct}/{is_match,find_any,match_ids_into})
+fragments=(evidence{,-holdout}/{zh-long,zh-sparse}-normalized-{links-8,links-16,links,links-32,links-64}/{is_match,find_any,match_ids_into})
+```
+
+All 244 signatures agreed. All 28 eligible English witness selectors
+improved in both orders. Banking is_match and find_any changed
+-4.68% / -5.22% and -3.22% / -3.39%. On the three eligible prose
+dictionaries they changed -29.31% / -29.32% and -36.57% / -36.65%.
+The bypassed direct-16 case changed +2.45% / +2.50% for is_match
+and -0.78% / -0.79% for find_any. Chinese short changed -0.62% /
+-0.71%, Chinese medium -0.70% / -0.51%, fragments -0.57% / -0.38%.
+
+Repeat against the original 33508f17 worker and a relink of the
+same worker with 32 bytes of padding. The latter matches the
+combined worker modulo 64 at the alias-aware next_report, the
+contiguous scan and the ordered lane scan. All 244 selectors agreed
+in each comparison. The following numbers are CPU / wall changes
+in percent. Prose excludes the 16-term control.
+
+| Source and contract | Original | Relinked baseline |
+| --- | ---: | ---: |
+| Prose is_match | -29.66/-29.68 | -30.64/-30.69 |
+| Prose find_any | -35.25/-35.46 | -26.15/-26.13 |
+| Prose direct-16 is_match | +1.06/+1.05 | -0.77/+0.34 |
+| Prose direct-16 find_any | -2.46/-2.39 | +18.57/+18.60 |
+| Chinese short normalized | +8.13/+8.08 | +0.16/+0.16 |
+| Chinese medium normalized | +11.26/+11.32 | -4.60/-4.60 |
+| Technical fragments | -2.94/-3.08 | -10.67/-10.71 |
+| Sparse fragments | -49.34/-49.34 | -53.66/-53.80 |
+| Paired Chinese articles | -27.23/-27.32 | -29.07/-29.47 |
+
+The baseline relink removes the broad Chinese timing penalty but
+introduces a large difference for the bypassed English direct-16
+find_any. Matching three inner loops does not control placement of
+the callers. Preserve both observations when comparing later builds.
