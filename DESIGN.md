@@ -1380,6 +1380,17 @@ requested amounts. Alignment or changed relocation bytes can prevent
 that check from passing. Other code and data can move too, so the result
 measures sensitivity to the overall layout.
 
+When relocations outside the loop prevent whole-function verification,
+inspect disassembly first. An explicit `--code-range START END` checks
+only the half-open interval of symbol-relative byte offsets, in decimal
+or hexadecimal. Select complete instructions covering the loop for
+every worker, including the other revision. The manifest records
+`verified_start` and `verified_end` for this narrower check. Function
+length, name and address shift must still agree. A range match says
+nothing about the excluded instructions or their relocation targets.
+Check the byte interval across revisions separately before attributing
+timing changes to placement.
+
 Use `native_pair.py` first with `profile-0` against itself and then against
 each of the three other workers. Keep the same cells, CPU and schedule.
 For a revision comparison retain the original unpadded pair. Also pair

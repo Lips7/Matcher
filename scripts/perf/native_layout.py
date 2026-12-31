@@ -60,16 +60,24 @@ def symbol_info(binary, symbol):
     return address, code, name
 
 
-def verify(folder, symbol):
+def verify(folder, symbol, code_range=None):
     start, code, name = symbol_info(folder / "profile-0", symbol)
+    lo, hi = code_range if code_range is not None else (0, len(code))
+    if not 0 <= lo < hi <= len(code):
+        raise ValueError(f"invalid byte interval [{lo}, {hi}) for {len(code)}-byte symbol")
     rows = ["file\taddress\tmod64\tsize\tsha256\tsymbol"]
+    if code_range is not None:
+        rows[0] += "\tverified_start\tverified_end"
     for pad in OFFSETS:
         binary = folder / f"profile-{pad}"
         address, body, current = symbol_info(binary, symbol)
-        if (address, body, current) != (start + pad, code, name):
-            raise ValueError(f"{binary}: expected {name} at {start + pad:#x} with identical code")
+        if (address != start + pad or current != name or len(body) != len(code)
+                or body[lo:hi] != code[lo:hi]):
+            raise ValueError(f"{binary}: expected {name} at {start + pad:#x} with identical code in [{lo}, {hi})")
         digest = hashlib.sha256(binary.read_bytes()).hexdigest()
         rows.append(f"{binary.name}\t{address:#x}\t{address % 64}\t{len(body)}\t{digest}\t{name}")
+        if code_range is not None:
+            rows[-1] += f"\t{lo}\t{hi}"
     return "\n".join(rows) + "\n"
 
 
@@ -77,6 +85,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="new directory for linked workers")
     parser.add_argument("symbol", help="unique substring of a demangled nm -CS text symbol")
+    parser.add_argument("--code-range", nargs=2, type=lambda x: int(x, 0), metavar=("START", "END"),
+                        help="verify only symbol-relative bytes [START, END), e.g. a loop between relocations")
     args = parser.parse_args()
     if (sys.platform, platform.machine()) != ("linux", "x86_64"):
         parser.error("requires x86-64 Linux, a GNU-compatible cc, nm and objdump")
@@ -90,7 +100,7 @@ def main():
         wrapper.chmod(0o700)
         subprocess.run(["cargo", "rustc", "--locked", "--profile", "bench", "-p", "matcher_rs",
                         "--bench", "profile", "--", "-C", f"linker={wrapper}"], check=True)
-    report = verify(folder, args.symbol)
+    report = verify(folder, args.symbol, args.code_range)
     (folder / "layout.tsv").write_text(report)
     print(report, end="")
 
