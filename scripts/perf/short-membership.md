@@ -274,3 +274,67 @@ within 1% on English medium. This is primarily a short-row improvement.
 The profile binary's text section grew by 1,288 bytes. A next experiment
 could move the decision about repeat evidence into the DFA output
 representation, so common suffix-free hits do not consult two tables.
+
+## One membership word per batch lane
+
+Compare the single-spelling collector against a0896d88. A spelling
+owns at least one rule, and each rule subscribes to exactly one
+spelling in this collector. With at most 64 rules a bit per local
+pattern suffices. Take an empty output row as the first hit after a
+refill. A repeated spelling has already delivered its fixed suffixes.
+Keep the existing inline set and bitmap for wider groups. Multiple
+spellings of a rule still use the separate alternative collector.
+
+Use the [paired procedure](shared-alternatives.md) on both partitions,
+three pairs of four 5 ms blocks in each order, one vCPU per source.
+Check signatures and use CPU weights with replay disabled.
+
+```bash
+rows=(evidence{,-holdout}/{zh-medium,bank-medium,bank-short,en-medium}-{normalized-direct,normalized-direct-4,normalized-direct-8,normalized-direct-16,normalized-direct-64,normalized-direct-256,direct,raw-only-or-25,normalized-shared-or-256}/{batch_match_ids,batch_find_all})
+```
+
+The 60 eligible English selectors cover both APIs and five widths
+through 64. Of these 55 used less CPU in both orders, one more,
+and four had split or tied results. Check the 256-word path and
+separate collectors as controls.
+
+| Panel | CPU | Wall |
+| --- | ---: | ---: |
+| Eligible IDs | -9.99% | -10.12% |
+| Eligible positions | -9.58% | -9.64% |
+| Banking short | -2.00% | -2.08% |
+| Banking paragraphs | -4.08% | -4.08% |
+| Prose paragraphs | -13.53% | -13.67% |
+| English direct-256 | +0.11% | +0.16% |
+| Other English controls | -0.41% | -0.36% |
+| Chinese medium direct through 64 | +1.07% | +1.07% |
+
+The eligible mix changed -9.77% / -9.87%. On a denser repeat with
+two CPU positions of rotation, it changed -11.11% / -11.21%.
+Of 60 selectors, 58 used less CPU in both orders and two split or
+tied. English direct-256 changed +0.58% / +0.46%.
+
+Compare five minus one passes under Callgrind for the held-out
+4, 26, 64 and 256-term dictionaries. Across ID and position
+queries, the 26 and 64-term dictionaries used 0.75–0.85% fewer
+instructions on banking short, 3.14–3.42% fewer on banking paragraphs
+and 8.08–9.02% fewer on prose paragraphs. The four-term cases used
+0.02–2.42% fewer. The wide controls used 0.11–1.09% more.
+
+Repeat the lane experiment on top of 6e19f815. Use the same paired
+settings. Compare the ordinary panel and a repeat-heavy input both
+to the immediate predecessor and to 33508f17. The latter includes the
+earlier witness and start-filter changes. The repeat-heavy panel uses
+the six normalized direct widths and the same four sources.
+
+| Panel | CPU / wall vs 6e19f815 | CPU / wall vs 33508f17 |
+| --- | ---: | ---: |
+| Eligible English | -7.53% / -7.47% | -8.26% / -8.24% |
+| English direct-256 | +3.33% / +3.71% | +2.44% / +2.53% |
+| Eligible English repeated | -11.32% / -11.36% | -10.42% / -10.47% |
+| English direct-256 repeated | +0.37% / +0.34% | +1.77% / +1.61% |
+
+All 60 repeated selectors were faster in both orders against the
+immediate predecessor. The wider control remains a cost to check in
+later builds. The new membership word cannot replace the sparse set
+on that control.

@@ -562,9 +562,19 @@ fn collect_patterns<T>(
             .rules
             .each_mut()
             .map(|bits| Seen::new(rule_count, bits));
+        let mut masks = seen.each_ref().map(|_| 0_u64);
         batch.visit(texts, |lane, id, pattern, start, end| {
             let row = &mut output[id];
-            if row.is_empty() {
+            // Each spelling owns at least one rule. If all rules fit in
+            // one word, the local pattern indices fit too.
+            if rule_count <= u64::BITS as usize {
+                let bit = 1_u64 << pattern;
+                let prior = if row.is_empty() { 0 } else { masks[lane] };
+                if prior & bit != 0 {
+                    return BatchAction::SkipSuffixes;
+                }
+                masks[lane] = prior | bit;
+            } else if row.is_empty() {
                 seen[lane].restart(pattern);
             } else if !seen[lane].insert(pattern) {
                 return BatchAction::SkipSuffixes;

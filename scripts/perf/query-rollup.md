@@ -132,3 +132,61 @@ does not use the scalar loop, so the reversal is consistent with
 placement sensitivity. The earlier regression remains relevant to
 future builds. Literal find_any improved 26.0% CPU with all 32
 selectors faster in both orders.
+
+## Folded witnesses and mask starts
+
+Use the original four panels and procedure above. Compare the combined
+witness and mask changes in 6e19f815 with 33508f17. Also compare
+to the same source with only the short folded witness change removed
+(restore matcher_rs/src/query/literals/witness.rs and
+matcher_rs/tests/unit/query/witness.rs
+from a0896d88). Use the ordinary, unpadded executables. The
+second comparison isolates the folded witness, with the same offsets
+modulo 64 for three hot scan loops.
+
+| Panel | CPU / wall vs 33508f17 | CPU lower / higher / split | CPU / wall vs filter alone with paired witnesses |
+| --- | ---: | ---: | ---: |
+| Literal single | +0.25% / +0.30% | 56 / 70 / 34 | -0.93% / -0.90% |
+| Expression single | +2.11% / +2.23% | 19 / 93 / 48 | +0.35% / +0.32% |
+| Batch | +0.85% / +0.77% | 24 / 100 / 36 | +0.15% / +0.15% |
+| Long single | +0.63% / +0.76% | 26 / 45 / 49 | -0.08% / -0.05% |
+
+English medium literal is_match and find_any fell 24.75% and 30.04%
+CPU against 33508f17. Chinese medium expressions rose 9.27% CPU.
+The latter group uses the scalar transition loop. See the
+[placement controls](aligned-answers.md#combining-the-witness-and-mask-changes)
+before attributing this cost to verification of candidate starts.
+
+Holdout instruction counts in the combined build support the
+folded witness savings. English medium direct, shared-256 and
+disjoint-1024 is_match fell 41.56–41.61% and find_any fell
+34.41–35.01%. Banking short fell 11.58–13.26% and 7.31–8.38%
+respectively, including direct-16. Both sources stayed within
+0.04% on find. Chinese medium links-8 is_match and IDs fell
+24.02% and 24.21%. For 16 to 64 terms counts rose 0.32–0.35%
+and short rows rose 0.65–0.73%.
+
+### Four matched layouts
+
+Relink each worker as in [the paired witness experiment](scan-sharing.md#placement-check-for-the-paired-witness).
+Match baseline padding of 0, 16, 32 and 48 bytes to 32, 48, 0 and 16
+bytes in the candidate. These pairs match the offsets modulo 64 of
+all three inner loops. Check that the same byte ranges are identical
+on all eight workers. Use three pairs of four 6 ms blocks per order
+and one vCPU per matched pair. Run both corpus partitions.
+
+```bash
+english=(evidence{,-holdout}/{bank-short,en-medium}-normalized-{direct,direct-16,shared-or-256}/{is_match,find_any,find})
+chinese=(evidence{,-holdout}/{zh-short,zh-medium}-normalized-{direct,links-8,links,links-64}/{is_match,find_any,match_ids_into})
+```
+
+Compute cost ratios for each shape and layout, then take the geometric
+mean across layouts. English medium direct changed -16.96% / -16.99%,
+shared-256 -17.11% / -17.15%, and direct-16 -0.27% / -0.10%.
+The latter is a bypass control. CPU changes on the banking shapes
+ranged from -2.46% to -2.13%. Chinese medium links-8 changed
+-24.75% / -24.77%. Direct, links and links-64 changed +0.62% / +0.60%,
++0.48% / +0.50% and +0.55% / +0.53%. Chinese short direct rose
+0.97% / 0.96% and the three short links shapes rose 1.91–2.49% CPU.
+The matched comparison leaves smaller short-input costs to investigate
+alongside the large placement differences of unpadded builds.

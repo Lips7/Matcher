@@ -1781,3 +1781,33 @@ fn folded_edge_positions_keep_later_whole_words() {
         [(1, 1, 4), (2, 9, 12), (3, 5, 8)]
     );
 }
+
+#[test]
+fn batch_pattern_membership_restarts_across_the_word_limit() {
+    for count in [63, 64, 65] {
+        let mut words = vec!["zebra".to_owned(), "ebra".to_owned(), "bra".to_owned()];
+        for i in 3..count {
+            words.push(format!("{}{i:02}", char::from(b'a' + (i % 20) as u8)));
+        }
+        let all = words.join(" ");
+        let samples = [
+            "",
+            "zebra zebra",
+            "ebra",
+            &all,
+            "ZEBRA",
+            "ｚebra",
+            "bra",
+            "miss",
+        ];
+        let rows: Vec<_> = samples.into_iter().cycle().take(137).collect();
+        for transform in [Transform::NONE, Transform::NORMALIZE] {
+            let mut builder = Matcher::builder();
+            for (id, word) in words.iter().enumerate() {
+                builder = builder.add_literal(1000 + id as u32, transform, word.as_str());
+            }
+            let matcher = builder.build().unwrap();
+            check_batch_proofs(&matcher, &rows);
+        }
+    }
+}
