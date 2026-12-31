@@ -553,3 +553,10 @@ the single query. Banking short then cost 2.89% / 2.95% more with
 all eight selectors slower in both orders. Banking medium changed
 -0.22% / -0.31%. Against 33508f17 the fullwidth changes were
 +2.18% / +2.05% and -0.04% / -0.04% respectively.
+
+On Chinese medium links, holdout instructions against 92236daa
+changed +0.044%, +0.020% and -0.012% for batch_is_match,
+batch_find_any and batch_match_ids. For one-count they changed
++0.048%, -0.010% and +0.004%. Fullwidth banking short links really
+did more work, with the two witness APIs up 1.90% and 1.70%. The
+first trial borrowed scratch separately for each projected row.

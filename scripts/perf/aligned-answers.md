@@ -369,3 +369,87 @@ The baseline relink removes the broad Chinese timing penalty but
 introduces a large difference for the bypassed English direct-16
 find_any. Matching three inner loops does not control placement of
 the callers. Preserve both observations when comparing later builds.
+
+### Isolating the folded retry
+
+Starting from 92236daa, move the first-edit check and overlap scan to
+one non-inlined method shared by is_match and find_any. Keep the same
+source hit and suffix logic. Check both partitions of zh-short,
+zh-medium, bank-short and en-medium on normalized direct, shared OR
+256 and disjoint OR 1024 in both orders with three pairs and four
+7 ms blocks. All four monitored entry offsets matched modulo 64.
+
+| Input | is_match CPU / wall | find_any CPU / wall |
+| --- | ---: | ---: |
+| Chinese short | -1.78% / -1.72% | +2.50% / +2.50% |
+| Chinese medium | -0.78% / -0.73% | +0.25% / +0.37% |
+| Banking short | +0.15% / +0.11% | -2.71% / -2.74% |
+| Prose medium | +0.12% / +0.21% | -4.36% / -4.21% |
+
+Chinese short is_match saved three instructions per row on holdout.
+Chinese find_any instruction counts changed at most 0.11%. On prose
+medium the two APIs diverged, with is_match up 1.52–1.55% and
+find_any down 4.09–4.26%. On a first-word hit is_match also used
+1.75% more instructions while find_any used about 4.8% fewer. The
+split alone does not consistently reduce dispatch work.
+
+### Taking the source hit before checking leftmost order
+
+In a separate trial against 92236daa, run earliest_pattern on the
+source for short folded stream dictionaries. Limit the ASCII check
+to competing_prefix. Resolve non-ASCII competition by projecting
+that prefix. A check ending at the raw hit would be incorrect.
+With terms abcde and b, the source abｃde has a raw b but the
+normalized abcde starts earlier.
+
+Use the previous four inputs on find with direct, direct-16,
+shared OR 256 and disjoint OR 1024. Repeat both orders at 8 ms.
+Chinese short and medium cost 6.43% / 6.72% and 6.75% / 7.13%
+more CPU / wall, banking short 4.89% / 4.98% more. Prose medium
+saved 3.14% / 2.91%. Excluding direct-16, holdout instructions rose
+2.19–2.87%, 0.98–1.50% and 5.15–6.74% on the first three inputs
+and fell 8.86–13.24% on the fourth.
+
+Fullwidth edits exposed the cost of projecting even when the
+existing scalar path can settle the answer early. On the direct
+dictionary holdout instructions per row rose from 6,034 to 15,593
+on banking short and from 2,208 to 69,939 on prose medium.
+Across the three dictionaries these inputs cost 163.72% / 162.86%
+and 2204.24% / 2213.53% more CPU / wall. A mixed prefix also
+cost 15.89% / 16.58% more. Keep the existing leftmost lookup.
+
+### Batch witnesses after a source miss
+
+Try the folded stream retry in isolation on 92236daa. For short
+eligible rows, run the batch DFA first. Revisit a missing row only
+if it contains an edit, including the overlap before the first
+change. Empty placeholders and long rows retain their original
+answers. The default output is false or None, so Some(0) is a hit.
+Keep the original checks for ordered and exhaustive queries, ASCII
+subsets and other dictionaries.
+
+Run batch_is_match and batch_find_any on the previous four inputs
+and four dictionary shapes with both partitions, three pairs of four
+7 ms blocks per order. For direct, shared OR 256 and disjoint OR
+1024 the banking witnesses saved 8.04% CPU / 8.27% wall and prose
+saved 44.16% / 44.06%. All twelve prose selectors improved in both
+orders. Holdout instructions dropped by 7.95–9.08% on banking and
+39.68–42.18% on prose.
+
+Including direct-16, banking short changed -7.61% / -7.82% and prose
+medium -28.69% / -28.58%. Direct-16 on prose alone changed +16.12% /
++16.26%. Chinese short changed +3.84% / +3.69% and medium +1.63% /
++1.65% across the four shapes. On the three Chinese shapes excluding
+direct-16, batch_is_match used 0.23–0.73% fewer instructions and
+batch_find_any stayed within 0.06%. Retain the bypassed paths as
+independent controls.
+
+Over the three English shapes, repeated first-word hits saved
+45.59% / 45.72% and mixed prefixes saved 36.60% / 36.56%. The
+second pass over the outputs has a cost when all rows miss. ASCII
+misses rose 3.14% / 2.80%, with direct instructions up 1.06–5.40%.
+Late hits changed -0.65% / -0.69% and fullwidth edits changed
+-5.18% / -5.33%. Swapping prose rows into the banking vocabulary
+cost 7.43% / 7.65%, while banking rows with the prose vocabulary
+saved 48.42% / 48.75%. Check both early hits and misses in the
+combined build.
