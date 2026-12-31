@@ -190,3 +190,76 @@ ranged from -2.46% to -2.13%. Chinese medium links-8 changed
 0.97% / 0.96% and the three short links shapes rose 1.91–2.49% CPU.
 The matched comparison leaves smaller short-input costs to investigate
 alongside the large placement differences of unpadded builds.
+
+### Adding per-lane membership
+
+Repeat against 33508f17 with 3e020d28. The batch ID and position
+contracts changed -2.65% / -2.64% and -1.04% / -1.06% respectively,
+but batch_is_match and batch_find_any rose 2.17% / 2.20% and
+2.83% / 2.92%. Chinese medium expression CPU rose 9.86% with
+37 of 40 selectors slower in both orders.
+
+| Panel | CPU | Wall | CPU lower / higher / split |
+| --- | ---: | ---: | ---: |
+| Literal single | +0.23% | +0.66% | 60 / 63 / 37 |
+| Expression single | +1.97% | +2.01% | 20 / 90 / 50 |
+| Batch | -0.33% | -0.31% | 29 / 97 / 34 |
+| Long single | +0.85% | +0.82% | 35 / 45 / 40 |
+
+### Retaining the witnesses and lane membership without mask starts
+
+Remove the normalized expression mask prefilter from 3e020d28.
+Keep both folded and paired witnesses and the batch membership word.
+The start probe saved work on sparse fragments and small dictionaries,
+but added work on common short queries. Do not infer the effect of
+removing the probe from timing alone. The scalar loop also moved
+from offset 48 to 32 modulo 64. Simulated instruction changes for
+Chinese links at widths 8 through 64 were within 0.012% of 33508f17
+on the checked short, medium and 512-byte inputs.
+
+Repeat the original unpadded four panels against 33508f17.
+
+| Panel | CPU | Wall | CPU lower / higher / split |
+| --- | ---: | ---: | ---: |
+| Literal single | +0.11% | +0.20% | 51 / 65 / 44 |
+| Expression single | +0.60% | +0.58% | 26 / 59 / 75 |
+| Batch | -1.15% | -1.15% | 38 / 68 / 54 |
+| Long single | +1.15% | +1.15% | 31 / 44 / 45 |
+
+The literal mix hides different costs by API. Single is_match and
+find_any fell 3.81% and 8.02% CPU, while find, IDs and positions rose
+0.44%, 1.08% and 0.98%. Chinese medium expression CPU rose 0.67%.
+English long find rose 4.68% with all eight selectors slower in both
+orders. Keep it as a regression control. These panels do not include
+the paired article dictionaries.
+
+Repeat the following controls with both orders, three worker pairs
+and four 8 ms blocks on both corpus partitions.
+
+```bash
+folded=(evidence{,-holdout}/{bank-short,en-medium}-normalized-{direct,direct-16,shared-or-256,disjoint-or-1024}/{is_match,find_any,find})
+paired=(evidence{,-holdout}/zh-long-{paired-bank,paired-prose}/{is_match,find_any})
+other=(evidence{,-holdout}/{zh-short,zh-medium}-normalized-{links-8,links,links-64,direct,shared-or-256}/{is_match,find_any,match_ids_into} evidence{,-holdout}/en-medium-normalized-links/{is_match,find_any})
+```
+
+The two paired article dictionaries improved 14.55% CPU and 14.64%
+wall, with development and holdout CPU down 13.55% and 15.43%.
+For the two eligible witness APIs the four banking dictionaries
+improved 3.30% / 3.32%. The three eligible prose dictionaries improved
+32.07% / 32.10% (32.53% and 31.55% CPU by partition). All twelve
+prose selectors improved in both orders. The bypassed direct-16
+prose witnesses rose 1.26% / 1.14%.
+
+Callgrind on holdout shows an extra six to seven instructions per
+Chinese witness on the original scalar route. For direct, shared-256
+and disjoint-1024 is_match the increases were 1.15–1.49% on short
+rows and 0.55–0.74% on medium rows. This is a real dispatch cost.
+For English long find all four shapes changed by at most 0.05% in
+simulated instructions. The timing difference needs a separate check.
+
+For this build the native all-features suite passed 658 tests.
+The separate extended comparison passed 205,738 cases across five
+contracts. Formatting and all-target all-feature Clippy with warnings
+denied passed. The focused batch, literal, witness, masked expression
+and scalar trie suites passed 112 tests each under QEMU AArch64 musl
+and Node WASI. The native timings above are from x86-64 only.

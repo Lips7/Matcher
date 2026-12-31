@@ -338,3 +338,13 @@ All 60 repeated selectors were faster in both orders against the
 immediate predecessor. The wider control remains a cost to check in
 later builds. The new membership word cannot replace the sparse set
 on that control.
+
+With the expression start filter removed from 3e020d28, repeat
+against 33508f17 at 7 ms. The 60 eligible English selectors changed
+-9.14% / -9.17%, with 49 faster in both orders, two slower and nine
+unresolved. CPU changes for banking short, banking paragraphs and
+prose paragraphs were -1.19%, -4.49% and -12.66%. The dense repeat
+changed -10.82% / -10.75% with all 60 faster in both orders.
+The ordinary 256-term controls rose 1.52% / 1.53%, split three
+faster, three slower and six unresolved. The repeated 256-term
+controls rose 1.22% / 1.33%.
