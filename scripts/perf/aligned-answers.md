@@ -239,3 +239,29 @@ dictionary can require a non-ASCII scalar in every spelling.
 For example, a猫, b狗, c牛 and d羊 support ASCII folding, but no
 ASCII-only document can match. Preserve the input planner's
 whole-group rejection for that case.
+
+### Final comparison with the required-input filter
+
+Compare adef1fc2 with 823f269b using the same selectors and schedule.
+All percentages are CPU / wall changes per input.
+
+| Panel | is_match | find_any |
+| --- | ---: | ---: |
+| Chinese technical | -10.7/-11.0 | -16.8/-17.9 |
+| Chinese sparse | -7.2/-8.7 | -7.7/-8.1 |
+| English documents | -31.5/-32.0 | -37.0/-35.6 |
+| All documents | -8.8/-10.1 | -10.4/-10.7 |
+| Chinese short | +2.0/+2.4 | +0.8/+0.6 |
+| Banking short | -0.3/-1.2 | -1.6/-1.9 |
+| Chinese medium | -4.8/-4.9 | -5.1/-5.8 |
+| English medium | -0.5/+0.2 | -11.2/-11.0 |
+| Banking on English documents, direct | -1.5/-7.6 | -1.9/+1.4 |
+| Banking on English documents, shared-256 | -2.5/-2.3 | -4.8/-4.3 |
+
+The two banking dictionaries at 4096 and 4128 bytes changed between
+-2.8% and -0.2% CPU across both contracts. Holdout Callgrind runs
+agreed on all 16 result signatures for direct and shared-256. Simulated
+instructions fell 38.2–40.1% on English articles, 10.1–16.5% on
+Chinese technical articles, 0.7–2.5% on sparse Chinese, and 1.4–4.4%
+on the banking late control. The sparse disjoint-1024 dictionary had
+a small native CPU increase (+1.5% is_match and +2.3% find_any).

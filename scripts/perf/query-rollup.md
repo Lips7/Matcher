@@ -68,3 +68,46 @@ single find went from 1119 to 996 simulated instructions per row.
 The shared-256 control moved +0.2% batch and -5.3% single CPU.
 English medium direct fell 16.1% batch and 24.7% single. Test the
 single-query start filter before changing batch dispatch.
+
+## Full comparison through adef1fc2
+
+Repeat the four panels above with the same 7fecb302 baseline and
+adef1fc2 as the candidate. All values below are direct comparisons.
+Each sign count includes both partitions as separate selectors.
+
+| Panel | CPU | Wall | CPU lower both orders | Higher both | Split or tied |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Literal single | -8.2% | -8.9% | 127 | 10 | 23 |
+| Expression single | -4.8% | -5.0% | 77 | 45 | 38 |
+| Batch | -2.1% | -3.0% | 100 | 29 | 31 |
+| Long single | -2.8% | -3.1% | 55 | 17 | 48 |
+
+| CPU by contract | Literal | Expression | Batch | Long |
+| --- | ---: | ---: | ---: | ---: |
+| is_match | -14.7% | -2.7% | -3.5% | -0.2% |
+| find_any | -24.9% | -2.5% | -4.7% | -0.7% |
+| find | -20.8% | -7.2% | -0.6% | +0.3% |
+| IDs | -4.7% | -1.0% | -1.0% | -8.5% |
+| All positions | -3.8% | -8.0% | -2.3% | -0.7% |
+
+The Chinese medium disjoint-1024 ID and position regressions reversed
+to -19.1% and -18.8% CPU. Chinese medium direct batch_find changed
+to -9.8%. Two other groups now warrant their own checks. The small
+normalized links dictionary on Chinese medium rose 12.9% for is_match,
+10.3% for find_any and 11.4% for IDs. English medium batch_find_any
+rose 15.3% on direct and 12.7% on shared-256. Use the same paired
+procedure with 10 ms blocks for the follow-up.
+
+```bash
+repeat=(evidence{,-holdout}/{zh-medium,zh-short}-normalized-{links,links-128}/{is_match,find_any,match_ids_into} evidence{,-holdout}/{en-medium,bank-short}-normalized-{direct,shared-or-256}/{batch_find_any,batch_is_match,batch_match_ids})
+```
+
+The longer rerun kept the direction. Chinese medium links CPU rose
+10.9% for is_match, 9.4% for find_any and 9.6% for IDs. On links-128
+the same changes were +0.5%, +0.1% and -0.8%. Holdout Callgrind
+instructions for links moved +0.51%, 0.00% and +0.01% respectively.
+English medium batch_find_any rose 12.9% direct and 12.3% shared-256,
+even though simulated instruction counts fell 2.3% and 2.4%. The
+corresponding batch_is_match timings fell 3.2% and 2.8%. These results
+leave the source of the timing regressions open. The counts alone
+cannot distinguish instruction costs, memory stalls or layout effects.
