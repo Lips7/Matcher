@@ -355,3 +355,84 @@ any_view_rule kept the same 923 instructions after removing address
 differences, but moved from offset 16 to 32 modulo 64. The short
 timing regression is real for these binaries. Its size cannot be
 attributed to subscriber decoding from these measurements.
+
+## Separating witness ownership from scalar cursor costs
+
+Start each experiment independently from 33508f17. Use the
+[paired procedure](shared-alternatives.md) with both orders, three
+worker pairs per order and four blocks (6 ms for paired witnesses,
+5 ms for scalar queries). Run four panels on separate vCPUs after
+builds finish. Verify signatures, orient both
+orders to the same baseline and pool CPU and wall costs with
+`native_report.cost_mix` and replay disabled. Use both corpus
+partitions. The percentages describe these panels, without assuming
+production weights.
+
+* For paired witnesses, return the transform and local pattern from
+  a non-inlined function wrapping the existing scanner. Resolve the
+  subscriber once in the caller. Keep the ASCII probe and retry rules.
+  Use the `paired` panel above, plus the controls below.
+* For scalar queries, pass a string slice to the shared dense loop
+  and return the report and remaining byte count. On a projection
+  barrier the count includes the triggering scalar. Check the cost
+  of reslicing after each accepting state on inputs with many hits.
+
+```bash
+controls=(evidence{,-holdout}/{zh-medium,zh-short,bank-short,en-medium}-normalized-{direct,links,links-128}/{is_match,find_any,find,match_ids_into})
+scalar=(evidence{,-holdout}/{zh-medium,zh-short,bank-short,en-medium}-normalized-{direct,links,links-128,shared-or-256,boundary,mixed-edges}/{is_match,find_any,find,match_ids_into,find_all_into})
+```
+
+The scalar change raised CPU / wall by 4.38% / 4.16% over 240
+selectors. CPU rose in both orders for 163, fell for 27 and split or
+tied for 50. Chinese short rose 8.14% / 8.13%, Chinese medium
+17.71% / 17.66%. All ten Chinese medium links selectors cost more
+CPU in both orders, with a pooled increase of 29.53%. English medium
+rose 1.20% / 0.86% and banking short 0.46% / 0.64%. The bench text
+section grew by 4,160 bytes. In the baseline x86-64 build both loops
+already kept the cursor in a register between reports. The alias-aware
+loop returned in two registers and the ordinary loop in one. Retain
+the iterator and avoid rebuilding a checked suffix after each hit.
+Holdout simulated instructions rose only 1.35–1.36% for Chinese
+medium links is_match and find_any. The measurements do not isolate
+the cost of the additional slice check.
+
+For paired witnesses, all 192 selectors agreed on results. The
+table pools paired-bank and paired-prose, excluding direct controls.
+Each of the four paired rows contains 16
+selectors, including the two batch APIs.
+
+| Source | CPU | Wall | CPU lower / higher / split in both orders |
+| --- | ---: | ---: | ---: |
+| Chinese articles | -20.19% | -20.16% | 16 / 0 / 0 |
+| English articles | -1.86% | -1.80% | 14 / 0 / 2 |
+| Chinese short | +1.11% | +0.90% | 0 / 12 / 4 |
+| Banking short | +0.92% | +0.79% | 0 / 11 / 5 |
+
+Chinese article CPU fell 19.20% for is_match and 20.02% for
+find_any. On holdout, subtract one pass from five under Callgrind
+and divide by four times the row count. Both APIs executed 30.26%
+fewer instructions on paired-bank and about 31% fewer on paired-prose.
+English article reductions were 1.59% and 17.28–17.73% respectively.
+The former separate report closure disappeared. The executable's
+text section grew by 112 bytes.
+
+The short samples cannot enter the paired scanner. Their simulated
+instruction counts fell by 0.06–0.10% while elapsed costs rose.
+The enclosing any_view_rule grew from 4,034 to 4,175 bytes and
+moved from offset 0 to 16 modulo 64. This leaves layout as a
+possible contributor. The 96 normalized controls rose 1.09% CPU
+and 1.07% wall. Holdout instruction counts for the direct and links
+controls changed by less than 0.04% for both single witness APIs.
+
+Rotate the four vCPUs by two and repeat the paired panel and controls
+with 10 ms blocks. Chinese articles changed -20.81% / -20.76% and
+English articles -2.48% / -2.44%. All 32 paired article selectors
+used less CPU in both orders. Chinese short rose 1.16% / 1.22%
+and banking short 2.07% / 1.65%.
+
+The aggregate controls conceal an important regression. English medium
+normalized-direct is_match and find bypass the paired scanner. Both
+were slower in both orders on both partitions in both runs. At 10 ms
+is_match cost 16.4% more CPU on development and 14.9% more on holdout.
+For find the increases were 14.3% and 16.6%. Keep this control for
+placement experiments before accepting the paired change.
