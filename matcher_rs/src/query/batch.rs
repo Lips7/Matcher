@@ -13,12 +13,12 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
 
 impl Compiled {
     // General queries share one scratch borrow per batch.
-    fn batch_witness<T>(
+    fn batch_witness<T: Default>(
         &self,
         texts: &[&str],
         output: &mut [T],
         literal: impl Fn(&str) -> T,
-        project: impl Fn(Option<RuleId>) -> T,
+        general: impl Fn(&str, &mut super::Scratch) -> T,
         aligned: impl Fn(&Group, &BatchDfa<'_>, &[&str], &mut [T]),
     ) {
         if self.literal_queries() {
@@ -36,9 +36,9 @@ impl Compiled {
         super::SCRATCH.with_borrow_mut(|scratch| {
             map(texts, output, |text| {
                 if text.is_empty() {
-                    return project(None);
+                    return T::default();
                 }
-                project(self.any(text, scratch))
+                general(text, scratch)
             });
         });
     }
@@ -305,7 +305,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
             texts,
             output,
             |text| compiled.is_match(text),
-            |id| id.is_some(),
+            |text, scratch| compiled.any_rule(text, scratch).is_some(),
             |_, batch, rows, slots| batch.exists(rows, slots),
         );
     };
@@ -326,7 +326,7 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
             texts,
             output,
             |text| compiled.find_any(text),
-            |id| id,
+            |text, scratch| compiled.any(text, scratch),
             |group, batch, rows, slots| {
                 batch.first(
                     rows,

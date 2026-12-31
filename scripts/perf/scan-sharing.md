@@ -228,3 +228,40 @@ extra=(evidence{,-holdout}/{bank-short,en-medium,zh-medium}-normalized-{direct,s
 The original unpadded batch_find control was 9.9% slower. These
 results describe sensitivity to different builds. They do not undo
 the regression observed at that particular placement.
+
+## Resolve public IDs at the result boundary
+
+Against dead530b, return the internal rule ordinal from direct, mask,
+counted, streamed and accumulated evidence. Boolean queries consume
+presence in both single and batch calls. Only callers requesting an ID
+read the public rule table. The general existence plan excludes literal
+queries. The converse need not hold for an original literal witness.
+
+Use the same paired protocol in both orders with 5 ms blocks, three
+pairs and four blocks per pair. The first panel has 320 selectors.
+
+```bash
+panel=(evidence{,-holdout}/{zh-short,zh-medium,en-medium,bank-short}-normalized-{links,links-128,boundary,mixed-edges,counted-edges,mixed,mostly,direct}/{is_match,find_any,match_ids_into,batch_is_match,batch_find_any})
+matched=(evidence{,-holdout}/{zh-short,zh-medium,en-medium,bank-short}-normalized-{links,links-128,mixed-edges}/{is_match,find_any,batch_is_match,batch_find_any})
+```
+
+Excluding direct controls, CPU fell 3.1% for is_match and 3.6% for
+batch_is_match. Unchanged direct controls also fell 8.5% and 10.5%.
+Repeat the smaller panel at matched residues as above, verifying the
+same 366 loop bytes across all eight builds. The unpadded candidate
+starts at residue 16. Take the geometric mean across the four
+baseline-cost-weighted ratios.
+
+| Input | is_match CPU / wall | find_any | batch_is_match | batch_find_any |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese short | -2.2% / +0.1% | -1.1% / -0.2% | -2.3% / -1.8% | -2.2% / -1.2% |
+| Chinese medium | -0.6% / -0.6% | -0.9% / -1.4% | -0.6% / -0.8% | +0.1% / -2.1% |
+| Banking short | -0.8% / -0.8% | +0.1% / +0.9% | -1.2% / -1.4% | -1.2% / -0.5% |
+| English medium | -0.4% / +2.0% | +0.1% / -0.3% | +0.2% / +0.7% | +0.4% / +0.4% |
+| Combined | -0.6% / +0.9% | -0.2% / -0.4% | -0.3% / 0.0% | 0.0% / -0.3% |
+
+On held-out Chinese medium and banking short links and links-128,
+all 16 simulated signatures agree. Boolean instructions fell 0.26%
+to 1.72% single and 0.24% to 1.62% batch. Single find_any ranged
+from -0.15% to +0.37%. Keep the simpler result boundary and 1,184
+fewer bytes of bench .text. Wall time remains mixed.

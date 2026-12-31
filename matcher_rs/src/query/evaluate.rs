@@ -66,12 +66,12 @@ impl Compiled {
     // A single self-contained mask needs no shared views, fact lists
     // or reset of the general evaluator.
     #[inline]
-    fn mask_ids(
+    fn mask_indices(
         &self,
         text: &str,
         scratch: &mut Scratch,
         witness: bool,
-    ) -> Option<impl Iterator<Item = RuleId> + '_> {
+    ) -> Option<impl Iterator<Item = usize> + '_> {
         let [group] = self.groups.as_slice() else {
             return None;
         };
@@ -88,12 +88,16 @@ impl Compiled {
                 buffer.recycle(view);
                 proved
             });
-        let rules = self.general_rules();
-        Some(mask_rules(group, proved).map(move |id| rules[id].id()))
+        Some(mask_rules(group, proved))
     }
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
-        let rules = self.general_rules();
+        self.any_rule(text, scratch)
+            .map(|i| self.general_rules()[i].id())
+    }
+
+    // Boolean callers need only the evidence of a satisfied rule.
+    pub(super) fn any_rule(&self, text: &str, scratch: &mut Scratch) -> Option<usize> {
         if let Some(group) = self.direct_majority()
             && group.normalized_index(text).is_none()
         {
@@ -108,10 +112,10 @@ impl Compiled {
                     // If edits are likely, prepare the view before scanning
                     // instead of risking a second pass over the whole input.
                     if group.ascii_folded && !text[..end].is_ascii() {
-                        return self.mask_ids(text, scratch, true)?.next();
+                        return self.mask_indices(text, scratch, true)?.next();
                     }
                     let bits = masks.stable_witness(group, text, &mut scratch.projection.text);
-                    return mask_rules(group, bits).next().map(|id| rules[id].id());
+                    return mask_rules(group, bits).next();
                 }
                 group.index.first_pattern(&text[..end])
             } else if group.search_pipeline(text) == crate::views::Transform::NONE {
@@ -120,10 +124,10 @@ impl Compiled {
                 None
             };
             if let Some(id) = hit.and_then(|pattern| group.direct_hit(&self.facts, pattern)) {
-                return Some(rules[id.0].id());
+                return Some(id.0);
             }
         }
-        if let Some(mut ids) = self.mask_ids(text, scratch, true) {
+        if let Some(mut ids) = self.mask_indices(text, scratch, true) {
             return ids.next();
         }
         // If every rule has a veto, even a witness needs the complete
@@ -132,24 +136,20 @@ impl Compiled {
             && !group.early_witness
         {
             let words = table.projected(group, text, &mut scratch.projection.text);
-            return first_ready(&words[..rules.len().div_ceil(16)]).map(|id| rules[id].id());
+            return first_ready(&words[..self.general_rules().len().div_ceil(16)]);
         }
         if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
-            return Some(rules[witness].id());
+            return Some(witness);
         }
-        scratch
-            .ids
-            .matching_indices(self)
-            .next()
-            .map(|id| rules[id].id())
+        scratch.ids.matching_indices(self).next()
     }
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
-        if let Some(ids) = self.mask_ids(text, scratch, false) {
-            output.extend(ids);
+        let rules = self.general_rules();
+        if let Some(ids) = self.mask_indices(text, scratch, false) {
+            output.extend(ids.map(|i| rules[i].id()));
             return;
         }
-        let rules = self.general_rules();
         if let Some(group) = self.combined_index().or_else(|| self.joint_fold())
             && let Some(proved) = group.tagged_ids(text)
         {

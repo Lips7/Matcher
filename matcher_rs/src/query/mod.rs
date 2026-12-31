@@ -87,17 +87,13 @@ impl Compiled {
         if let Some(found) = self.literal_exists(text) {
             return found || self.competing().is_some_and(|m| m.is_match(text));
         }
-        self.any_nonempty(text).is_some()
+        SCRATCH.with_borrow_mut(|scratch| self.any_rule(text, scratch).is_some())
     }
 
     pub(crate) fn find_any(&self, text: &str) -> Option<RuleId> {
         if text.is_empty() {
             return None;
         }
-        self.any_nonempty(text)
-    }
-
-    fn any_nonempty(&self, text: &str) -> Option<RuleId> {
         if self.literal_queries() {
             return self
                 .any_literal(text)
