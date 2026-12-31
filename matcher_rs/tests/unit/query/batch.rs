@@ -471,11 +471,18 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
 }
 
 fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
+    let any = matcher.batch_find_any(rows);
+    let exists = matcher.batch_is_match(rows);
     let first = matcher.batch_find(rows);
     let mut all = matcher.batch_find_all(rows);
     let mut ids = matcher.batch_match_ids(rows);
     for (i, &doc) in rows.iter().enumerate() {
         let mut expected = matcher.find_all(doc);
+        assert_eq!(exists[i], !expected.is_empty(), "{doc}");
+        assert_eq!(any[i].is_some(), exists[i], "{doc}");
+        if let Some(id) = any[i] {
+            assert!(expected.iter().any(|hit| hit.id == id), "{doc}");
+        }
         expected.sort_by_key(|h| h.id);
         all[i].sort_by_key(|h| h.id);
         ids[i].sort_unstable();
@@ -744,6 +751,7 @@ fn batch_mask_ids_recheck_suffixes_and_keep_fallback_slots() {
     let docs: Vec<_> = examples.into_iter().cycle().take(131).collect();
     let (group, _) = m.compiled.proof_rows(&docs).unwrap();
     assert!(group.tagged_ids("card PIN").is_some());
+    check_batch_proofs(&m, &docs);
     let mut output = vec![vec![123]; 140];
     for n in [131, 8, 65, 7, 64, 0, 129] {
         m.batch_match_ids_into(&docs[..n], &mut output);
@@ -1810,4 +1818,71 @@ fn batch_pattern_membership_restarts_across_the_word_limit() {
             check_batch_proofs(&matcher, &rows);
         }
     }
+}
+
+#[test]
+fn batch_witness_checks_late_vetoes_and_exact_counts_after_refill() {
+    let m = Matcher::builder()
+        .add_expression(91, Transform::NONE, "card{2,}&pin~lost")
+        .add_expression(17, Transform::NORMALIZE, "card&cash~stop")
+        .add_expression(63, Transform::NONE, "ard&pay~deny")
+        .add_expression(88, Transform::NORMALIZE, "fee&pay~refund")
+        .build()
+        .unwrap();
+    let long = format!("card card pin{}lost", " ".repeat(4096));
+    let samples = [
+        "card card pin",
+        "CARD card pin",
+        "CARD CASH",
+        "cａrd cash",
+        "card card pin cash lost STOP",
+        "pay CARD",
+        "card pay",
+        "card pay fee",
+        "card PAY FEE REFUND",
+        "",
+        &long,
+        "unrelated",
+    ];
+    let rows: Vec<_> = samples.into_iter().cycle().take(137).collect();
+    let group = m.compiled.combined_index().unwrap();
+    assert!(!group.early_witness && group.aligned_masks().is_some());
+    assert!(super::proof_batch(group, &rows).is_some());
+    check_batch_proofs(&m, &rows);
+}
+
+#[test]
+fn batch_folded_misses_cross_edits_and_tile_boundaries() {
+    let p = Transform::NORMALIZE;
+    let matcher = Matcher::builder()
+        .add_expression(0, p, "alpha|beta")
+        .add_expression(9, p, "gamma|delta|office")
+        .add_literal(
+            11,
+            p,
+            "quickbrownfoxjumpsoverthelazydogandkeepsrunningdowntheroad",
+        )
+        .build()
+        .unwrap();
+    let long = format!("{}ＡLPHA", "猫".repeat(4096));
+    let crossing = format!("{}oﬃce", "x".repeat(63));
+    let mixed = format!("{}oﬃce", "猫".repeat(22));
+    let samples = [
+        "",
+        "猫",
+        "bＥta",
+        "AlＰ🙂ha",
+        "GAMMA",
+        "ＡLPHA",
+        "𝕒lpha",
+        "no",
+        &long,
+        &crossing,
+        &mixed,
+        "βdelta",
+    ];
+    let rows: Vec<_> = samples.into_iter().cycle().take(139).collect();
+    let (group, _) = matcher.compiled.aligned_literals(&rows).unwrap();
+    assert!(group.ascii_folded && group.stream_index().is_some());
+    check_batch_proofs(&matcher, &rows);
 }

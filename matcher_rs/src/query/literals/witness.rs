@@ -54,11 +54,10 @@ impl Compiled {
         {
             // Stream dictionaries contain only ASCII spellings. A folded
             // source hit survives normalization even on a mixed row.
-            let hit = group.index.any_pattern(text).or_else(|| {
-                let (prefix, _) = crate::views::folded_parts(text)?;
-                let tail = group.witness_tail(text, prefix.len());
-                Transform::scan_normalize_ids(dfa, tail, ControlFlow::Break).break_value()
-            });
+            let hit = group
+                .index
+                .any_pattern(text)
+                .or_else(|| group.folded_miss(dfa, text));
             return Some(hit.map(|id| proof(group, id)));
         }
         self.short_answer(text, None, |row| {
@@ -232,6 +231,12 @@ impl Group {
         self.normalized_pattern(index, &text[offset..])
             .ok()
             .map(|hit| hit.map(|id| self.first_subscriber(id).0))
+    }
+
+    pub(in crate::query) fn folded_miss(&self, dfa: &Dfa, text: &str) -> Option<usize> {
+        let (prefix, _) = crate::views::folded_parts(text)?;
+        let tail = self.witness_tail(text, prefix.len());
+        Transform::scan_normalize_ids(dfa, tail, ControlFlow::Break).break_value()
     }
 
     // A whole-document ASCII test can cost more than an early hit.

@@ -13,33 +13,64 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
 
 impl Compiled {
     // General queries share one scratch borrow per batch.
-    fn batch_witness<T: Default>(
+    fn batch_witness<T: Default + PartialEq>(
         &self,
         texts: &[&str],
         output: &mut [T],
         literal: impl Fn(&str) -> T,
-        general: impl Fn(&str, &mut super::Scratch) -> T,
+        answer: impl Fn(Option<usize>) -> T,
         aligned: impl Fn(&Group, &BatchDfa<'_>, &[&str], &mut [T]),
     ) {
         if self.literal_queries() {
             if let Some((group, batch)) = self.aligned_literals(texts) {
-                return aligned_tiles(
+                return aligned_tiles::<true, _>(
                     group,
                     texts,
                     output,
                     |text, slot| *slot = literal(text),
-                    |active, slots| aligned(group, &batch, active, slots),
+                    |active, slots, retry| {
+                        aligned(group, &batch, active, slots);
+                        // A source witness survives folding. Only missing rows
+                        // can need another pass from the first edit.
+                        if let Some(dfa) = retry {
+                            for (&text, slot) in active.iter().zip(slots) {
+                                if !text.is_empty()
+                                    && *slot == T::default()
+                                    && let Some(pattern) = group.folded_miss(dfa, text)
+                                {
+                                    *slot = answer(Some(group.first_subscriber(pattern).0));
+                                }
+                            }
+                        }
+                    },
                 );
             }
             return map(texts, output, literal);
         }
         super::SCRATCH.with_borrow_mut(|scratch| {
-            map(texts, output, |text| {
+            let mut single = |text: &str| {
                 if text.is_empty() {
                     return T::default();
                 }
-                general(text, scratch)
-            });
+                answer(self.any_rule(text, scratch))
+            };
+            // A combined index can settle both scopes in one scan. Keep
+            // the ordinary early exit if any rule can win before row end.
+            if let Some(group) = self.combined_index()
+                && !group.early_witness
+                && let Some(batch) = proof_batch(group, texts)
+                && mask_rows(
+                    group,
+                    &batch,
+                    texts,
+                    output,
+                    |text, slot| *slot = single(text),
+                    |slot, mask| *slot = answer(super::evaluate::mask_rules(group, mask).next()),
+                )
+            {
+                return;
+            }
+            map(texts, output, single);
         });
     }
 }
@@ -81,23 +112,30 @@ fn eligible<'a, const SHORT_ROWS: usize>(
 
 // Preserve row numbers for ragged batches. Finish projected rows before
 // the DFA borrows any scratch space that the fallback can also use.
-fn aligned_tiles<'t, T>(
+fn aligned_tiles<'t, const WITNESS: bool, T>(
     group: &Group,
     texts: &[&'t str],
     output: &mut [T],
-    fallback: impl Fn(&'t str, &mut T),
-    scan: impl Fn(&[&'t str], &mut [T]),
+    mut fallback: impl FnMut(&'t str, &mut T),
+    scan: impl Fn(&[&'t str], &mut [T], Option<&crate::search::Dfa>),
 ) {
+    let retry = if WITNESS && group.ascii_folded {
+        group.stream_index()
+    } else {
+        None
+    };
     let limit = group.index.proof_row_limit();
     for (rows, slots) in texts.chunks(TILE).zip(output.chunks_mut(TILE)) {
         let needs_row = |text: &str| {
             text.len() >= limit
                 || (group.ascii_subset() && !text.is_ascii())
-                || (group.ascii_folded && !crate::views::only_ascii_case_changes(text))
+                || (group.ascii_folded
+                    && retry.is_none()
+                    && !crate::views::only_ascii_case_changes(text))
         };
         // Forward a whole tile when all rows already have source offsets.
         let Some(first) = rows.iter().position(|text| needs_row(text)) else {
-            scan(rows, slots);
+            scan(rows, slots, retry);
             continue;
         };
         let mut active = [""; TILE];
@@ -114,9 +152,55 @@ fn aligned_tiles<'t, T>(
         }
         // An entire tile may need the original Unicode dictionary.
         if end != 0 {
-            scan(&active[..end], &mut slots[..end]);
+            scan(&active[..end], &mut slots[..end], retry);
         }
     }
+}
+
+fn proof_batch<'a>(group: &'a Group, texts: &[&str]) -> Option<BatchDfa<'a>> {
+    if texts.len() < MIN_BATCH {
+        return None;
+    }
+    if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
+        || group.quads.is_some()
+        // A folded hit can fail a raw spelling check. It cannot
+        // retire all subscribers of the folded key at once.
+        || (group.ascii_folded && !group.limits.is_empty())
+    {
+        return None;
+    }
+    let batch = group.index.batch_dfa()?;
+    let limit = group.index.proof_row_limit();
+    texts
+        .iter()
+        .filter(|text| (1..limit).contains(&text.len()))
+        .nth(MIN_BATCH - 1)?;
+    Some(batch)
+}
+
+fn mask_rows<'t, T>(
+    group: &Group,
+    batch: &BatchDfa<'_>,
+    texts: &[&'t str],
+    output: &mut [T],
+    fallback: impl FnMut(&'t str, &mut T),
+    emit: impl Fn(&mut T, u64),
+) -> bool {
+    let Some(scan) = group.aligned_masks() else {
+        return false;
+    };
+    aligned_tiles::<false, _>(group, texts, output, fallback, |active, slots, _| {
+        // Each row keeps its proof across lane refills and suffixes.
+        let mut proofs = [scan.begin(); TILE];
+        scan.visit(batch, active, &mut proofs);
+        for ((proof, slot), text) in proofs.iter().zip(slots).zip(active) {
+            // Empty placeholders have already gone through fallback.
+            if !text.is_empty() {
+                emit(slot, proof.proved());
+            }
+        }
+    });
+    true
 }
 
 impl Compiled {
@@ -147,12 +231,12 @@ impl Compiled {
     fn aligned_literal_first(&self, texts: &[&str]) -> Option<Vec<Option<Match>>> {
         let (group, batch) = self.aligned_literals(texts)?;
         let mut output = vec![None; texts.len()];
-        aligned_tiles(
+        aligned_tiles::<false, _>(
             group,
             texts,
             &mut output,
             |text, slot| *slot = self.find(text),
-            |active, slots| {
+            |active, slots, _| {
                 batch.earliest(active, |i, hit| {
                     slots[i] = Some(Match {
                         id: group.postings(hit.pattern)[0].id,
@@ -168,7 +252,7 @@ impl Compiled {
     // Only one self-contained expression dictionary can settle every rule.
     // Preserve the early exit when a direct hit can settle the first proof.
     fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
-        if texts.len() < MIN_BATCH || self.literal_queries() || self.direct_majority().is_some() {
+        if self.literal_queries() || self.direct_majority().is_some() {
             return None;
         }
         let group = self
@@ -180,21 +264,7 @@ impl Compiled {
                 };
                 (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
             })?;
-        if (!group.ascii_folded && group.pipeline != crate::Transform::NONE)
-            || group.quads.is_some()
-            // A folded hit can fail a raw spelling check. It cannot
-            // retire all subscribers of the folded key at once.
-            || (group.ascii_folded && !group.limits.is_empty())
-        {
-            return None;
-        }
-        let batch = group.index.batch_dfa()?;
-        let limit = group.index.proof_row_limit();
-        texts
-            .iter()
-            .filter(|text| (1..limit).contains(&text.len()))
-            .nth(MIN_BATCH - 1)?;
-        Some((group, batch))
+        Some((group, proof_batch(group, texts)?))
     }
 
     // Interleave independent rows only when DFA end offsets are source
@@ -305,7 +375,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
             texts,
             output,
             |text| compiled.is_match(text),
-            |text, scratch| compiled.any_rule(text, scratch).is_some(),
+            |id| id.is_some(),
             |_, batch, rows, slots| batch.exists(rows, slots),
         );
     };
@@ -326,7 +396,7 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
             texts,
             output,
             |text| compiled.find_any(text),
-            |text, scratch| compiled.any(text, scratch),
+            |id| id.map(|i| compiled.general_rules()[i].id()),
             |group, batch, rows, slots| {
                 batch.first(
                     rows,
@@ -409,87 +479,95 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             for row in &mut *output {
                 row.clear();
             }
-            return aligned_tiles(group, texts, output, fallback, |active, slots| {
-                if let Some((masks, full)) = group.literal_masks() {
-                    // A lane can refill while other rows still have pending
-                    // suffixes. Each row owns its proof for the whole tile.
-                    let mut proved = [0_u64; TILE];
-                    batch.visit(active, |_, row, pattern, start, end| {
-                        let mask = masks[pattern];
-                        let new = mask & !proved[row];
-                        proved[row] |= mask;
-                        if POS {
-                            for id in super::evaluate::mask_rules(group, new) {
-                                slots[row].push(result(rules[id].id(), start, end));
-                            }
-                        }
-                        if proved[row] == full {
-                            BatchAction::Retire
-                        } else {
-                            BatchAction::Continue
-                        }
-                    });
-                    if !POS {
-                        for (slot, mask) in slots.iter_mut().zip(proved) {
-                            for id in super::evaluate::mask_rules(group, mask) {
-                                slot.push(result(rules[id].id(), 0, 0));
-                            }
-                        }
-                    }
-                    return;
-                }
-                if !group.single_posting_literals() {
-                    return LITERAL_BITS.with_borrow_mut(|bits| {
-                        let singles = group.single_subscribers();
-                        batch.visit(active, |lane, row, pattern, start, end| {
-                            // The first posting after a refill starts a fresh
-                            // bitmap. Rule and spelling keys never overlap.
-                            let seen = &mut bits.rules[lane];
-                            let out = &mut slots[row];
-                            if out.is_empty() {
-                                seen.begin(0);
-                            }
-                            if let Some(postings) = singles {
-                                let posting = postings[pattern];
-                                if seen.mark_growing(posting.rule().0) {
-                                    out.push(result(posting.id, start, end));
-                                } else if batch.has_suffix(pattern)
-                                    && !seen.mark_growing(rules.len() + pattern)
-                                {
-                                    // Another spelling of this rule can expose a new
-                                    // suffix. Only repeated spellings can skip a chain.
-                                    return BatchAction::SkipSuffixes;
-                                }
-                            } else {
-                                if !seen.mark_growing(pattern) {
-                                    return BatchAction::SkipSuffixes;
-                                }
-                                for posting in group.postings(pattern) {
-                                    if seen.mark_growing(group.literal_count() + posting.rule().0) {
-                                        out.push(result(posting.id, start, end));
-                                    }
+            return aligned_tiles::<false, _>(
+                group,
+                texts,
+                output,
+                fallback,
+                |active, slots, _| {
+                    if let Some((masks, full)) = group.literal_masks() {
+                        // A lane can refill while other rows still have pending
+                        // suffixes. Each row owns its proof for the whole tile.
+                        let mut proved = [0_u64; TILE];
+                        batch.visit(active, |_, row, pattern, start, end| {
+                            let mask = masks[pattern];
+                            let new = mask & !proved[row];
+                            proved[row] |= mask;
+                            if POS {
+                                for id in super::evaluate::mask_rules(group, new) {
+                                    slots[row].push(result(rules[id].id(), start, end));
                                 }
                             }
-                            if out.len() == group.rules.len() {
+                            if proved[row] == full {
                                 BatchAction::Retire
                             } else {
                                 BatchAction::Continue
                             }
-                        })
-                    });
-                }
-                collect_patterns(
-                    active,
-                    &batch,
-                    slots,
-                    group.rules.len(),
-                    |row, pattern, start, end| {
-                        for posting in group.postings(pattern) {
-                            row.push(result(posting.id, start, end));
+                        });
+                        if !POS {
+                            for (slot, mask) in slots.iter_mut().zip(proved) {
+                                for id in super::evaluate::mask_rules(group, mask) {
+                                    slot.push(result(rules[id].id(), 0, 0));
+                                }
+                            }
                         }
-                    },
-                );
-            });
+                        return;
+                    }
+                    if !group.single_posting_literals() {
+                        return LITERAL_BITS.with_borrow_mut(|bits| {
+                            let singles = group.single_subscribers();
+                            batch.visit(active, |lane, row, pattern, start, end| {
+                                // The first posting after a refill starts a fresh
+                                // bitmap. Rule and spelling keys never overlap.
+                                let seen = &mut bits.rules[lane];
+                                let out = &mut slots[row];
+                                if out.is_empty() {
+                                    seen.begin(0);
+                                }
+                                if let Some(postings) = singles {
+                                    let posting = postings[pattern];
+                                    if seen.mark_growing(posting.rule().0) {
+                                        out.push(result(posting.id, start, end));
+                                    } else if batch.has_suffix(pattern)
+                                        && !seen.mark_growing(rules.len() + pattern)
+                                    {
+                                        // Another spelling of this rule can expose a new
+                                        // suffix. Only repeated spellings can skip a chain.
+                                        return BatchAction::SkipSuffixes;
+                                    }
+                                } else {
+                                    if !seen.mark_growing(pattern) {
+                                        return BatchAction::SkipSuffixes;
+                                    }
+                                    for posting in group.postings(pattern) {
+                                        if seen
+                                            .mark_growing(group.literal_count() + posting.rule().0)
+                                        {
+                                            out.push(result(posting.id, start, end));
+                                        }
+                                    }
+                                }
+                                if out.len() == group.rules.len() {
+                                    BatchAction::Retire
+                                } else {
+                                    BatchAction::Continue
+                                }
+                            })
+                        });
+                    }
+                    collect_patterns(
+                        active,
+                        &batch,
+                        slots,
+                        group.rules.len(),
+                        |row, pattern, start, end| {
+                            for posting in group.postings(pattern) {
+                                row.push(result(posting.id, start, end));
+                            }
+                        },
+                    );
+                },
+            );
         }
         // Counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
@@ -498,23 +576,15 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             for row in &mut *output {
                 row.clear();
             }
-            if !POS && let Some(scan) = plan.0.aligned_masks() {
-                let (group, batch) = plan;
-                let rules = compiled.general_rules();
-                return aligned_tiles(group, texts, output, fallback, |active, slots| {
-                    // Lanes refill independently. Keep the proof with the row
-                    // and consume every suffix, including later exact aliases.
-                    let mut proofs = [scan.begin(); TILE];
-                    scan.visit(&batch, active, &mut proofs);
-                    for ((proof, slot), text) in proofs.iter().zip(slots).zip(active) {
-                        // Empty placeholders have already gone through fallback.
-                        if !text.is_empty() {
-                            for id in super::evaluate::mask_rules(group, proof.proved()) {
-                                slot.push(result(rules[id].id(), 0, 0));
-                            }
-                        }
+            if !POS
+                && mask_rows(plan.0, &plan.1, texts, output, &fallback, |slot, mask| {
+                    let rules = compiled.general_rules();
+                    for id in super::evaluate::mask_rules(plan.0, mask) {
+                        slot.push(result(rules[id].id(), 0, 0));
                     }
-                });
+                })
+            {
+                return;
             }
             return compiled.batch_proofs::<POS, _>(
                 texts,

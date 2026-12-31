@@ -335,3 +335,98 @@ mean across the four layouts for each source and dictionary.
 The controls explain most of the natural regression but do not remove
 it from the benchmark users would build. Drop the separate stream
 plan check and use the existing stream lookup for both callers.
+
+### Combined batch witnesses
+
+Use 8de07153 as the adjacent baseline and 33508f17 as the fixed
+baseline. Retain the original stream_index check. Share folded_miss
+between the source witness and the batch fallback. Choose eligibility
+once per batch. Only retry short, nonempty rows without an answer,
+keeping enough input before the first edit for a crossing match.
+Convert both a resumed subscriber and a proved expression to the
+requested answer from its global rule slot. Keep the direct Boolean
+scan and the original subscriber lookup for aligned source hits.
+
+The expression path checks for a combined index with no early
+witness before probing row lengths. It shares final masks with ID
+collection and borrows scratch once for all other rows. Only the
+two witness APIs may bypass projection on a surviving source hit.
+Leftmost positions, replacement, ID collection and exhaustive
+positions retain their own ordering and completeness requirements.
+
+The candidate and both baselines have the same natural offsets
+modulo 64 at the three monitored inner loops (16, 48, 32). The
+linked profile worker's text section is 3,382,534 bytes, up 5,904
+from 8de07153 and 25,728 from 33508f17.
+
+#### Holdout work per row
+
+Subtract one Callgrind pass from five and divide by four times
+the row count. Take the geometric mean of candidate-to-baseline
+ratios, giving equal weight to direct, shared OR 256 and disjoint
+OR 1024 and the two witness APIs. Count the batch equivalents
+separately. These simulated instructions are independent of the
+native timing weights.
+
+| Input | Single vs adjacent | Batch vs adjacent | Single vs fixed | Batch vs fixed |
+| --- | ---: | ---: | ---: | ---: |
+| Banking short | -0.62% | -10.39% | -11.16% | -10.38% |
+| English medium | -1.37% | -42.98% | -39.14% | -43.42% |
+| Chinese short | -0.34% | -0.20% | +0.67% | +0.79% |
+| Chinese medium | -0.20% | -0.11% | +0.30% | +0.37% |
+
+For links and one-count, the two batch witnesses together used
+22.33%, 14.62% and 5.10% fewer instructions against the fixed
+baseline on banking short, banking medium and prose medium.
+The nonparticipating normalized-links, mixed and raw-only-bounded
+controls rose by at most 0.90% against the adjacent baseline.
+
+#### Paired dictionaries
+
+Use both orders with three pairs and four 10 ms blocks on both
+partitions. Compare paired-bank and paired-prose on zh-long, en-long,
+zh-short and bank-short using is_match and find_any against 33508f17.
+CPU / wall fell 17.82% / 17.78% on Chinese long and 2.22% / 2.40%
+on English long. All eight selectors on each long source improved
+in both orders. Holdout instructions fell 30.26–30.99% on Chinese
+long and 1.59–17.70% on English long. Chinese short cost 1.44% /
+0.68% more and banking short 0.97% / 0.89% more, with simulated
+instructions down 0.06–0.19%. Neither short control runs the
+paired document loop.
+
+#### Adjacent native checks
+
+Repeat the natural four-dictionary literal panel from the folded
+retry trial. Include direct-16 as a separate control. Use three
+pairs of four blocks per order at 7 ms for singles and 8 ms for
+batches. Singles include find, is_match and find_any. The batch
+columns include batch_is_match and batch_find_any.
+
+| Input | Four dictionaries, single CPU / wall | Three dictionaries, batch CPU / wall | Direct-16 batch CPU / wall |
+| --- | ---: | ---: | ---: |
+| Chinese short | -2.12% / -1.94% | +0.53% / +0.60% | +0.42% / +0.31% |
+| Chinese medium | -1.43% / -1.32% | -1.34% / -1.29% | +0.14% / +0.17% |
+| Banking short | -1.11% / -1.02% | -11.01% / -11.07% | -8.52% / -8.53% |
+| English medium | -0.04% / -0.08% | -48.21% / -48.20% | -1.46% / -0.60% |
+
+All 24 English selectors across the three main shapes improved in both
+orders. The English medium direct-16 control mixes a 3.95% CPU rise on
+batch_is_match with a 7.07% fall on batch_find_any. The earlier
+double-digit Chinese witness penalties did not recur.
+
+Use the [combined mask panel](scan-sharing.md#batch-witnesses-with-vetoes-on-every-rule)
+at 6 ms. On links and one-count banking short and medium saved
+33.61% / 33.70% and 21.22% / 21.05% with all 16 selectors faster
+in both orders. English medium saved 2.37% / 2.40%, with five faster,
+one slower and two split. Excluding these shapes and normalized-direct
+from the English sources, witness controls changed +0.66%, -0.56%
+and -0.38% CPU respectively. On Chinese medium all shapes except
+normalized-direct changed +0.31% / +0.75%. On fullwidth banking
+inputs the two target shapes cost 2.26% / 1.90% more on short rows
+and 2.53% / 1.77% more on medium rows.
+
+The native all-features suite passed 660 tests and the separate
+extended comparison passed 205,738 cases. Formatting and all-target
+all-feature Clippy with warnings denied passed. The focused suites
+passed 114 tests each under QEMU AArch64 musl and Node WASI.
+Performance numbers are native x86-64 only.
