@@ -348,3 +348,33 @@ changed -10.82% / -10.75% with all 60 faster in both orders.
 The ordinary 256-term controls rose 1.52% / 1.53%, split three
 faster, three slower and six unresolved. The repeated 256-term
 controls rose 1.22% / 1.33%.
+
+### Choosing the collector before the first hit
+
+Start from 92236daa and move the width check outside batch.visit.
+Small groups use four lane words without borrowing LITERAL_BITS or
+constructing Seen. Wide groups keep their original membership set
+without a word test on every output. Both paths share delivery and
+retirement. Repeat the preceding natural and repeat-heavy panels at
+7 ms per block on both partitions in both orders.
+
+| English groups | CPU / wall vs 92236daa | CPU lower / higher / split |
+| --- | ---: | ---: |
+| Up to 64 rules | -2.52% / -2.36% | 37 / 11 / 12 |
+| Up to 64 rules, repeated | -4.80% / -5.00% | 53 / 0 / 7 |
+| 256 rules | -0.13% / -0.17% | 4 / 2 / 6 |
+
+On the natural small groups banking short saved 0.76% CPU,
+banking medium 2.86% and prose medium 2.60%. Repeated 256-rule
+inputs changed -0.78% / -0.94%. Against 33508f17 the natural
+small groups changed -10.38% / -10.41% with 49 of 60 faster in
+both orders, five slower and six split. The wide controls still
+cost 1.76% / 1.72% more than the fixed baseline.
+
+On holdout prose medium the 26 and 64-rule groups used 2.92–2.97%
+fewer instructions for IDs and 3.19–3.25% fewer for positions than
+92236daa. With 256 rules they used 0.77% and 0.32% fewer. The
+additional scanner instantiations grew the profile worker's text
+section by 17,456 bytes to 3,376,630 bytes (+0.52%). This measures
+the linked benchmark. Keep the single width split given the lower
+work and the repeat-heavy results.

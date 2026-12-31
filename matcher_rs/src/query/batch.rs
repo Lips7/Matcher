@@ -557,34 +557,42 @@ fn collect_patterns<T>(
     rule_count: usize,
     emit: impl Fn(&mut Vec<T>, usize, usize, usize),
 ) {
+    let deliver = |row: &mut Vec<T>, pattern, start, end| {
+        emit(row, pattern, start, end);
+        if row.len() == rule_count {
+            BatchAction::Retire
+        } else {
+            BatchAction::Continue
+        }
+    };
+    // Each spelling owns at least one rule. If all rules fit in one
+    // word, the local pattern indices fit too. No scratch is needed.
+    if rule_count <= u64::BITS as usize {
+        let mut masks = [0_u64; 4];
+        return batch.visit(texts, |lane, id, pattern, start, end| {
+            let row = &mut output[id];
+            let bit = 1_u64 << pattern;
+            let prior = if row.is_empty() { 0 } else { masks[lane] };
+            if prior & bit != 0 {
+                return BatchAction::SkipSuffixes;
+            }
+            masks[lane] = prior | bit;
+            deliver(row, pattern, start, end)
+        });
+    }
     LITERAL_BITS.with_borrow_mut(|bits| {
         let mut seen = bits
             .rules
             .each_mut()
             .map(|bits| Seen::new(rule_count, bits));
-        let mut masks = seen.each_ref().map(|_| 0_u64);
         batch.visit(texts, |lane, id, pattern, start, end| {
             let row = &mut output[id];
-            // Each spelling owns at least one rule. If all rules fit in
-            // one word, the local pattern indices fit too.
-            if rule_count <= u64::BITS as usize {
-                let bit = 1_u64 << pattern;
-                let prior = if row.is_empty() { 0 } else { masks[lane] };
-                if prior & bit != 0 {
-                    return BatchAction::SkipSuffixes;
-                }
-                masks[lane] = prior | bit;
-            } else if row.is_empty() {
+            if row.is_empty() {
                 seen[lane].restart(pattern);
             } else if !seen[lane].insert(pattern) {
                 return BatchAction::SkipSuffixes;
             }
-            emit(row, pattern, start, end);
-            if row.len() == rule_count {
-                BatchAction::Retire
-            } else {
-                BatchAction::Continue
-            }
+            deliver(row, pattern, start, end)
         });
     });
 }
