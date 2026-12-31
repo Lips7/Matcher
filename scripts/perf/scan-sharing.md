@@ -265,3 +265,60 @@ all 16 simulated signatures agree. Boolean instructions fell 0.26%
 to 1.72% single and 0.24% to 1.62% batch. Single find_any ranged
 from -0.15% to +0.37%. Keep the simpler result boundary and 1,184
 fewer bytes of bench .text. Wall time remains mixed.
+
+## Multi-view literal witnesses
+
+Against e0695720, carry the dictionary reference and its local pattern
+number out of each scan. For Boolean callers check for presence. For
+find_any read postings(pattern)[0].id from the owner, avoiding the rule
+table. This includes shared projections, the paired stream, single
+spellings and the fallback after normalization. General expressions
+still need an ordinal. A smaller prototype changed only Group's Boolean
+fallback and left shared and paired witnesses resolving subscribers.
+
+The full prototype passed both native configurations including a
+cross-dictionary test with two different pattern zeros, the ignored
+reference test and 118 focused tests per cross target. Bench .text
+grew 1,360 bytes. Use both orders with three pairs of four blocks.
+
+```bash
+common=(evidence{,-holdout}/{bank-short,zh-short,en-medium,zh-medium}-{direct,compact-direct,normalized-direct}/{is_match,find_any,batch_is_match,batch_find_any})
+plans=(decisions/{shared-views,stream-pair,shift-pair}/{is_match,find_any,batch_is_match,batch_find_any})
+paired=(evidence{,-holdout}/{bank-short,zh-short,en-long,zh-long}-{paired-bank,paired-prose,direct}/{is_match,find_any,batch_is_match,batch_find_any})
+```
+
+In the common panel exclude normalized-direct as an aligned control.
+After concurrent builds ended, repeat with 8 ms blocks. CPU / wall
+changed -0.4% / -0.6% for is_match, +0.9% / 0.0% for find_any,
+-0.2% / +0.4% for batch_is_match and +0.8% / +0.7% for batch_find_any.
+Both ID calls used more CPU in both orders in 11 of 16 selectors.
+The earlier 5 ms trial also had both ID calls slower. Simulated
+instruction changes for 16 single-query holdouts ranged from -2.45%
+to +1.16% with identical signatures.
+
+At 6 ms the synthetic stream-pair CPU fell 21.6% to 24.4% across
+the four calls. All reuse three documents with a common ASCII prefix.
+They do not provide four independent confirmations. Repeat against
+the same benchmark change on both builds with the paired panel at
+6 ms. Alternate deletion and normalization by word in the banking
+dictionary. Append ordinary prose words in the second dictionary.
+
+Both dictionaries select StreamPair in a local plan check. Each long
+partition contains eight articles per language, all over 4 KiB. The
+English articles are ASCII throughout. Every Chinese article includes
+non-ASCII text in its first 64 bytes. The short controls use the same
+dictionaries below the streaming threshold. Exclude direct from these
+cost-weighted CPU figures.
+
+| Input | is_match | find_any | batch_is_match | batch_find_any |
+| --- | ---: | ---: | ---: | ---: |
+| Chinese articles | -24.9% | -25.0% | -24.8% | -25.0% |
+| English articles | -1.9% | -2.4% | -2.1% | -2.0% |
+| Chinese short | +3.6% | +3.7% | +3.8% | +4.4% |
+| Banking short | +0.7% | +1.1% | +1.5% | +0.5% |
+
+Pooled is_match CPU fell 19.2% even though eight of sixteen selectors
+were slower in both orders. The long-document gain reproduces, but
+returning a dictionary on all paths penalizes short calls. Drop the
+broad prototype. Isolate the change inside the paired scan and preserve
+the existing return value for the ordinary multi-view path.

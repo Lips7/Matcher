@@ -260,6 +260,8 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
             "commands",
             "bilingual",
             "compact-direct",
+            "paired-bank",
+            "paired-prose",
             "normalized-requires",
             "raw-only-requires",
             "normalized-direct",
@@ -426,6 +428,21 @@ pub(super) fn run(runner: &Runner<'_>, suite: &str) {
                         shape
                     },
                 )
+            } else if matches!(shape, "paired-bank" | "paired-prose") {
+                // Hold the two ASCII dictionaries fixed across sources. Include
+                // common prose terms in one panel to vary early retirement.
+                BANK.split_whitespace()
+                    .chain(PROSE.split_whitespace().filter(|_| shape == "paired-prose"))
+                    .enumerate()
+                    .map(|(i, word)| {
+                        let transform = if i % 2 == 0 {
+                            Transform::DELETE
+                        } else {
+                            Transform::NORMALIZE
+                        };
+                        (transform, i as u32, word.to_owned())
+                    })
+                    .collect()
             } else if matches!(shape, "commands" | "bilingual") {
                 COMMANDS
                     .split_whitespace()
