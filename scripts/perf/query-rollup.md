@@ -291,3 +291,47 @@ and 0.646% on English medium and 0.238% and 0.111% on banking
 medium. Chinese short and medium batch_find_any gained three to
 four instructions on direct and shared dictionaries. Matched offsets
 alone cannot isolate all effects of code generation.
+
+### Batch retries, veto masks and delayed stream lookup
+
+Combine the [folded retry](aligned-answers.md#batch-witnesses-after-a-source-miss)
+and [combined masks](scan-sharing.md#selecting-the-combined-index-directly)
+on top of 8de07153. Retain the dedicated Boolean batch.exists loop,
+borrow scratch once for general fallback rows and retrieve the
+stream DFA only on an actual edit in both single and batch queries.
+The earlier batch retry experiment used batch.first for both
+answers. On English medium direct-16 that change increased Boolean
+instructions by 0.63% against 92236daa and grew the full scan from
+3,950 to 4,354 bytes. With batch.exists, those instructions were
+within 0.03% of 92236daa.
+
+Against 8de07153, the two batch APIs on English medium direct-16
+saved 12.88% CPU / 12.79% wall. Direct, shared OR 256 and disjoint
+OR 1024 saved 49.50% / 49.51%. Banking short saved 10.35% / 10.40%
+and 11.67% / 12.02% respectively. The links and one-count shapes
+saved 33.46% / 33.11% on banking short, 21.05% / 21.25% on banking
+medium and 5.08% / 5.08% on prose medium.
+
+Reject this combination. On Chinese short and medium, single is_match
+took 15.22% and 19.00% more CPU. Single find_any took 13.16% and
+17.88% more. The two batch witness APIs on direct, shared OR 256
+and disjoint OR 1024 took 11.76% and 13.53% more CPU. Short and
+medium direct is_match used 0.99% and 0.56% fewer instructions on
+holdout. The scalar loop moved from offset 16 to 48 modulo 64.
+
+Repeat the four matched layouts above against 33508f17, confirming
+identical bytes in all three inner loops. Use both partitions, both
+orders, three pairs of four 7 ms blocks, with is_match, find_any,
+batch_is_match, batch_find_any and batch_match_ids. Take the geometric
+mean across the four layouts for each source and dictionary.
+
+| Chinese input | Short CPU / wall | Medium CPU / wall |
+| --- | ---: | ---: |
+| Direct | +0.62% / +0.63% | +0.27% / +0.25% |
+| Shared OR 256 | +0.93% / +1.01% | +0.11% / +0.07% |
+| Links | +0.10% / +0.15% | +0.39% / +0.41% |
+| Links 64 | +0.05% / +0.09% | -0.10% / -0.18% |
+
+The controls explain most of the natural regression but do not remove
+it from the benchmark users would build. Drop the separate stream
+plan check and use the existing stream lookup for both callers.

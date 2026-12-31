@@ -560,3 +560,51 @@ batch_find_any and batch_match_ids. For one-count they changed
 +0.048%, -0.010% and +0.004%. Fullwidth banking short links really
 did more work, with the two witness APIs up 1.90% and 1.70%. The
 first trial borrowed scratch separately for each projected row.
+
+### Selecting the combined index directly
+
+Repeat the previous witness comparison against 92236daa. Check
+combined_index and early_witness before counting short rows, then
+share the existing batch eligibility checks with ID and position
+queries. This avoids scanning a batch to decide whether rules with
+early answers can use the new path.
+
+Banking short and medium saved 35.95% / 36.03% and 20.95% / 21.15%
+CPU / wall on links and one-count. Prose medium saved 7.80% / 8.24%.
+Of the 24 selectors, 23 used less CPU in both orders and one split.
+The remaining witness shapes changed -0.26%, -1.18% and -0.53% CPU
+on the same three sources. The Chinese medium control still showed
+a 6.47% / 6.47% increase for witnesses and 7.44% / 7.49% for IDs
+with the same offset 48 as the first trial. Fullwidth banking short
+and medium cost 1.34% / 1.28% and 0.05% / 0.12% more. The combined
+trial should also share one scratch borrow for fallback rows.
+
+### Using column zero to reset the scalar row
+
+Start independently from 92236daa. Column zero remains zero in
+every dense row since real labels and fallback completion start
+at one. Remove the label-zero branch in Rows::next_report and
+let the transition load reset the row. Keep the projection barrier
+before that load. Repeat both orders with three pairs of four 8 ms
+blocks. Each row in the table covers both partitions and 18 selectors.
+
+```bash
+scalar=(evidence{,-holdout}/{zh-short,zh-medium,zh-long,zh-sparse}-normalized-{direct,links,links-64}/{is_match,find_any,match_ids_into})
+```
+
+| Input | CPU | Wall |
+| --- | ---: | ---: |
+| Short | +23.71% | +23.84% |
+| Medium | +28.73% | +29.06% |
+| Long | -2.10% | -2.26% |
+| Sparse | -1.09% | -1.00% |
+| Repeated short | +10.62% | +10.59% |
+| Repeated medium | +9.28% | +9.41% |
+| Misses short | +27.29% | +27.64% |
+| Misses medium | +39.08% | +39.13% |
+
+All 36 ordinary short and medium selectors regressed in both orders.
+Holdout medium is_match instructions rose 26.31% on direct, 27.38%
+on links and 25.12% on links-64. With only misses they rose 35–36%.
+Keep the explicit reset. It breaks the dependency on the previous
+row and avoids a checked load for a nonparticipating scalar.

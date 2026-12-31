@@ -453,3 +453,30 @@ Late hits changed -0.65% / -0.69% and fullwidth edits changed
 cost 7.43% / 7.65%, while banking rows with the prose vocabulary
 saved 48.42% / 48.75%. Check both early hits and misses in the
 combined build.
+
+### Looking up the stream DFA only on an edit
+
+Keep the same four dictionaries, both partitions, both orders and
+7 ms blocks as for the isolated retry. Check the compiled Stream
+plan and folded flag first. Retrieve the DFA only after the source
+misses and folded_parts reports an actual edit. The compiler
+requires a DFA for that plan.
+
+Against 92236daa all 24 holdout instruction comparisons for direct,
+shared OR 256 and disjoint OR 1024 fell. For prose medium the
+reduction was 1.82–1.90% on is_match and 8.56–8.78% on find_any.
+For banking short it was 1.21–1.27% and 5.80–6.02%. Chinese short
+and medium used about one to two fewer instructions per query.
+
+Including direct-16, banking short CPU / wall changed -1.05% /
+-1.90% and -2.79% / -3.06% respectively. Prose medium changed
+-0.62% / -0.39% and -3.12% / -3.14%. Across the two APIs,
+first-word hits, ASCII misses, mixed prefixes and fullwidth edits
+changed -3.52% / -3.58%, -1.31% / -1.28%, -1.43% / -1.42% and
++0.19% / +0.20%.
+
+Do not ship this build in isolation. The scalar report loop moved
+from offset 32 to 0 modulo 64. Chinese short CPU rose 13.60% and
+14.97%, medium 20.17% and 22.04%. Even find, outside the change,
+rose 4.81% and 15.54% on short and medium inputs. Recheck natural
+placement when sharing this helper with the batch API.
