@@ -287,3 +287,54 @@ eight-word lines. The cost-weighted CPU / wall changes were:
 On banking requests with prose terms, mixed rose 4.5% / 4.4% with
 all four selectors slower in both orders. Test a single witness window
 before extending this strategy to general inputs.
+
+### Restricting early tagged witnesses to one window
+
+Start from 6e19f815 and use the same folded proof for inputs up to
+WITNESS_PREFIX (128 bytes). Keep the existing dispatch for guarded
+masks and larger inputs. Repeat the 256-case panel and the 96-case
+short vocabulary swap. All result signatures agreed.
+
+The four 26-rule shapes on banking short improved 12.84% CPU and
+12.90% wall with 32 of 32 selectors faster in both orders. The two
+small shapes improved 34.24% / 34.27% with 16 of 16 faster. The
+26-rule shapes changed -0.39%, +0.30% and -0.02% CPU on banking,
+English and Chinese paragraphs respectively.
+
+| Documents | Banking terms CPU / wall | Prose terms CPU / wall |
+| --- | ---: | ---: |
+| Banking requests | -19.7% / -19.8% | -24.7% / -24.7% |
+| Eight-word prose | -23.5% / -23.5% | -31.3% / -31.4% |
+
+The mix hides increased work on misses. For banking terms on
+eight-word prose, mixed, mostly and reverse-mostly cost 2.5%, 3.8%
+and 3.2% more CPU. All twelve selectors agreed on the increase in
+both orders. Their holdout is_match instruction counts rose 1.77%,
+2.41% and 2.27%. The disjoint-mostly count fell 41.03%. With prose
+terms on the same short inputs, mostly fell 21.88% but mixed rose
+5.73%. Keep the short input and vocabulary swap as independent
+checks of any further witness change.
+
+Repeat against 92236daa, which drops the normalized start filter.
+Banking short still saved 13.18% CPU on the four core dictionaries
+and 33.55% on the pair shapes. The 600-selector check raised Chinese
+medium expression CPU / wall by 9.64% / 8.90%.
+
+To separate row length from term frequency, join whitespace-separated
+tokens from bank.txt and en-long.txt separately in each partition with
+one space. Cut non-overlapping 96, 128 and 129 byte slices, dropping
+incomplete slices and invalid UTF-8. Feed each set to both bank-short
+and en-long, preserving their respective dictionaries. These artificial
+rows can cross document or word boundaries. Run both witness APIs on
+mixed, mostly, reverse-mostly, disjoint-mostly, small-pair and
+reverse-pair in both orders with three pairs and four 5 ms blocks.
+
+At 128 bytes the prose vocabulary on prose cost 61.5% / 60.3% more
+CPU / wall on mixed, 12.3% / 12.3% on mostly, 36.9% / 36.9% on
+reverse-mostly and 15.2% / 15.1% on disjoint-mostly. Both partitions
+and both APIs regressed in both orders for every one of these shapes.
+Small-pair saved 44.6% / 44.8%. At 96 bytes mixed still cost 72.6% /
+73.2% more. At 129 bytes the original dispatch ran and the four
+corpus and vocabulary combinations were within 0.5% CPU. Reject the
+window shortcut. Length alone does not predict the cost of repeated
+folded hits.

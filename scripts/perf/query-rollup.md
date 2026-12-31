@@ -263,3 +263,31 @@ contracts. Formatting and all-target all-feature Clippy with warnings
 denied passed. The focused batch, literal, witness, masked expression
 and scalar trie suites passed 112 tests each under QEMU AArch64 musl
 and Node WASI. The native timings above are from x86-64 only.
+
+### Layout controls for 92236daa
+
+Repeat both orders with three pairs and four 10 ms blocks. Compare
+the same candidate against 33508f17 and a diagnostic build of that
+baseline padded by 16 bytes to match the three hot loop offsets
+modulo 64. Keep the production binaries unpadded. Both partitions
+use normalized dictionaries. Chinese is_match covers direct, shared
+OR 256 and disjoint OR 1024. English long find and batch_find_any
+cover direct, shared OR 256, links 128 and boundary. The wide batch
+collectors cover direct 256 on banking and English medium.
+
+| API and input | Natural CPU / wall | Matched CPU / wall |
+| --- | ---: | ---: |
+| Chinese short is_match | +2.97% / +2.47% | +1.77% / +2.33% |
+| Chinese medium is_match | +3.33% / +3.67% | +0.11% / -0.15% |
+| English long find | +2.37% / +2.55% | +0.08% / +0.53% |
+| Short and medium batch_find_any | +3.64% / +3.56% | -0.73% / -0.81% |
+| Wide batch IDs and positions | +1.79% / +1.26% | +2.44% / +2.39% |
+
+Layout accounts for much of the medium and long variation. Two
+residual costs warrant attention. Short Chinese witnesses still
+do extra dispatch work. The wide collectors also show increased
+holdout instructions for IDs and positions, respectively 1.083%
+and 0.646% on English medium and 0.238% and 0.111% on banking
+medium. Chinese short and medium batch_find_any gained three to
+four instructions on direct and shared dictionaries. Matched offsets
+alone cannot isolate all effects of code generation.
