@@ -485,3 +485,71 @@ instruction. Retain the original binary results as a deployment risk.
 The all-features suite and extended reference comparison passed.
 QEMU AArch64 musl and Node WASI each passed 19 focused tests,
 including the probe crossing and dictionary ownership check.
+
+## Batch witnesses with vetoes on every rule
+
+With a veto on every rule, a positive term alone cannot retire a row.
+Use the same final proof as batch_match_ids. For batch_is_match take
+presence of a proved rule and for batch_find_any return one proved
+subscriber. Retain each row's proof across lane refills. Leave empty
+placeholders alone after the scalar fallback. Test repeated exact
+terms, count thresholds, later vetoes, overlapping suffixes, projected
+and long rows and multiple tiles against full single-row results.
+
+First apply this to both local and combined masks on 6e19f815.
+On banking short the two witness APIs saved 35.65% CPU for links
+and 34.00% for one-count. On English medium they saved 4.16% and
+10.36%. But English medium normalized-links cost 6.83% more CPU
+and 6.88% more wall. Its holdout instruction counts increased 2.37%
+and 2.41% for batch_is_match and batch_find_any. Keep single-group
+queries on their existing route.
+
+Repeat with the shared mask path limited to multiple groups with
+one combined index on 92236daa. Check routing on both partitions.
+The two English vocabularies enter this path for links and one-count.
+A table of remapped raw terms is optional and cannot identify all
+eligible dictionaries. Use three worker pairs per order, four 6 ms
+blocks and one vCPU per source. Check signatures in both orders.
+
+```bash
+rows=(evidence{,-holdout}/{bank-short,bank-medium,en-medium,zh-medium}-{links,one-count,normalized-links,normalized-links-64,normalized-links-128,normalized-boundary,normalized-mixed,mixed,mostly,normalized-direct,raw-only-mixed,raw-only-bounded,raw-only-one-triple}/{batch_is_match,batch_find_any,batch_match_ids})
+```
+
+| links and one-count, both APIs | CPU / wall vs 92236daa | CPU / wall vs 33508f17 | Holdout CPU vs 92236daa |
+| --- | ---: | ---: | ---: |
+| Banking short | -34.71% / -34.68% | -35.68% / -35.76% | -35.72% |
+| Banking medium | -18.88% / -19.07% | -18.33% / -18.29% | -17.25% |
+| Prose medium | -8.10% / -8.07% | -8.64% / -8.44% | -4.03% |
+
+Of 24 selectors, 23 improved CPU in both orders against the previous
+kernel and one split. All 24 improved against the fixed baseline.
+Holdout batch_is_match instructions per row fell 22.87% and 21.19%
+on banking short, 14.57% and 14.47% on banking medium and 2.42%
+and 7.69% on prose medium. The corresponding batch_find_any
+reductions were 23.25% and 21.57%, 14.62% and 14.52%, 2.40% and
+7.66%. On the same sources the other witness selectors changed
++0.06%, -0.04% and -0.47% CPU against the previous kernel. For all
+ID selectors the changes were -0.39%, +0.14% and -0.02%.
+
+Chinese medium ran the original row algorithm but took 6.94% more
+CPU and 7.02% more wall on witness queries, 8.28% and 8.45% more
+on IDs. Against 33508f17 the increases were 8.25% / 8.17% for
+witnesses and 9.43% / 9.58% for IDs. Check this separately before
+adopting the combined mask path.
+
+Repeat against the fixed baseline with 32 bytes of diagnostic padding
+to match the scalar loop offset. Run links, one-count, normalized-links
+and normalized-direct on both partitions across the same three APIs
+using 7 ms blocks. Chinese medium changed +0.27% CPU / +0.26% wall
+over 24 selectors. Chinese short changed +0.92% / +0.91%. On Chinese
+medium, links and one-count witness CPU changed +0.79% and +0.47%,
+normalized-links -0.35%, and the four ID shapes together +0.09%.
+The natural binary still has a substantial placement penalty.
+
+On dense repeated words the eligible witnesses saved 19.03% CPU
+and 18.88% wall on banking short and 58.31% / 58.43% on prose medium
+against 92236daa. Fullwidth edits instead send the rows back through
+the single query. Banking short then cost 2.89% / 2.95% more with
+all eight selectors slower in both orders. Banking medium changed
+-0.22% / -0.31%. Against 33508f17 the fullwidth changes were
++2.18% / +2.05% and -0.04% / -0.04% respectively.
