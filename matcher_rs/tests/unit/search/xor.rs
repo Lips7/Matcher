@@ -264,14 +264,16 @@ fn scalar_reports_end_after_the_hit_and_projection_starts_before_the_edit() {
     let check = |index: &Normalized| {
         // É → é preserves width. Each form of s below requires projection.
         for (prefix, hits) in [("", &expected[..0]), ("🙂É猫s", &expected[..])] {
-            for edit in ["ß", "ｓ", "𝕤"] {
+            // Distinguish exhaustion after a final hit from a barrier
+            // on the last scalar, including when there is no prior hit.
+            for tail in ["", "ß", "ｓ", "𝕤", "ßé猫", "ｓé猫", "𝕤é猫"] {
                 let mut seen = Vec::new();
-                let result =
-                    index.scan::<()>(&ordinary, &format!("{prefix}{edit}é猫"), |id, span| {
-                        seen.push(Hit::new(span.start, span.end, id));
-                        ControlFlow::Continue(())
-                    });
-                assert_eq!(result, ControlFlow::Continue(Some(prefix.len())));
+                let result = index.scan::<()>(&ordinary, &format!("{prefix}{tail}"), |id, span| {
+                    seen.push(Hit::new(span.start, span.end, id));
+                    ControlFlow::Continue(())
+                });
+                let cut = (!tail.is_empty()).then_some(prefix.len());
+                assert_eq!(result, ControlFlow::Continue(cut));
                 assert_eq!(seen, hits);
             }
         }
