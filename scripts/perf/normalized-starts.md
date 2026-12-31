@@ -412,3 +412,58 @@ The second variant changed technical is_match and find_any CPU by
 both panels. At eight words sparse is_match rose 14.2%. CPU on the
 short and English controls stayed within 2.5%. Neither variant earns
 a permanent second transition path.
+
+## Start probes for normalized expression masks
+
+Start at 33508f17. Compile the existing literal start filter for a
+single normalized expression group when a local rule mask is available
+and terms have neither counts nor boundaries. Apply it before scanning
+labels for witnesses and IDs. All positive terms and vetoes contribute
+starts. A skipped prefix cannot contribute a term. The scan still
+evaluates the initial masks even if the suffix is empty. If a candidate
+edit requires projection, retry on the full source text.
+
+The first trial used the 128-byte impact check threshold for every
+eligible filter. Use the [paired procedure](shared-alternatives.md)
+on both partitions with three pairs of four blocks in each order.
+Use baseline CPU weights with replay disabled, recording CPU / wall
+changes. Run the first panel at 5 ms and the remaining panels at 6 ms.
+
+```bash
+rows=(evidence{,-holdout}/{zh-medium,zh-short,bank-short,en-medium}-normalized-{direct,links,links-64,links-128,boundary,mixed-edges}/{is_match,find_any,find,match_ids_into,find_all_into})
+medium=(evidence{,-holdout}/zh-medium-normalized-links-{8,16,32,64}/{is_match,find_any,match_ids_into})
+fragments=(evidence{,-holdout}/{zh-long,zh-sparse}-normalized-links-{8,16,32,64}/{is_match,find_any,match_ids_into})
+```
+
+Of 240 selectors in rows, 43 cost less CPU in both orders, 110 more,
+and 87 split or tied. The cost mix rose 1.27% / 1.21%. Chinese medium
+links rose 1.83% / 1.88%, links-64 rose 3.85% / 3.79%. On holdout
+their simulated instructions fell about 4.2% and 2.5% for is_match,
+find_any and match_ids_into. The two short Chinese controls added
+about seven instructions per call.
+
+Use [article fragments](aligned-answers.md#where-to-stop) of at most
+512 bytes, 128 rows per partition. The two article selectors use
+the same inputs with technical and command terms respectively.
+The table reports CPU changes by vocabulary size.
+
+| Source | 8 | 16 | 32 | 64 | Pooled CPU / wall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chinese medium | -21.76% | -10.21% | +2.11% | +4.11% | -5.86% / -5.71% |
+| Technical | -26.88% | -13.12% | -6.47% | -7.59% | -12.73% / -12.90% |
+| Sparse | -83.65% | -65.75% | -39.02% | -29.90% | -53.27% / -53.39% |
+
+All 48 fragment selectors used less CPU in both orders.
+On holdout technical fragments, is_match instruction counts changed
+by -21.20%, -7.94%, -0.85% and -0.04% respectively. Treat timing
+improvements in the two wider technical dictionaries with caution.
+For sparse fragments the 64-term is_match count fell 21.03%.
+
+Rotate the four CPUs by two. Repeat for fragments of 256 and 1,024
+bytes. At 256 bytes the technical and sparse panels changed
+-20.17% / -20.10% and -55.66% / -55.92%. At 1,024 bytes they changed
+-6.63% / -6.63% and -45.03% / -45.12%. Prepend 配置播放 to each
+512-byte fragment and truncate again on a scalar boundary. This
+deliberately puts a relevant spelling near the start for both
+vocabularies. Costs rose 3.80% / 3.61% and 5.45% / 5.36%.
+The start probe adds work when it can skip almost nothing.

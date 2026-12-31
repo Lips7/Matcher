@@ -232,3 +232,58 @@ vetoes. Use the mixed input above to check transfer. Keep coordinates
 for guards, remapped raw spellings and position contracts.
 
 See [the edit bitmap trial and separator proof](separators.md) for the follow-up.
+
+## Trying early retirement on joint folded witnesses
+
+Against 33508f17, try the existing tagged mask for unguarded folded
+groups that have at least one rule without a veto. Check source
+alignment first and limit the trial to the existing witness probe
+window. Process exact spelling, counts and scope using Proof::aligned.
+Only a proved rule with no veto can terminate the search early. At
+exhaustion return all proved rules. This trial precedes the separate
+raw witness path.
+
+Use the [paired procedure](shared-alternatives.md), three worker pairs
+of four 5 ms blocks in both orders, both partitions, CPU weights with
+replay disabled. Run one source per vCPU.
+
+```bash
+mixed=(evidence{,-holdout}/{bank-short,bank-medium,en-medium,zh-medium}-{mixed,mostly,reverse-mostly,disjoint-mostly,small-pair,reverse-pair,links,one-count}/{is_match,find_any,batch_is_match,batch_find_any})
+```
+
+All 256 selectors agreed on results. The first six shapes reached
+the new proof for the English sources. Chinese medium, links and
+one-count are controls. For each source pool the four 26-rule mixed
+and mostly shapes, 32 selectors per row.
+
+| Source | CPU | Wall |
+| --- | ---: | ---: |
+| Banking short | -21.33% | -21.41% |
+| Banking paragraphs | +9.04% | +9.14% |
+| English paragraphs | +44.37% | +44.58% |
+| Chinese paragraphs | +1.65% | +1.67% |
+
+All 32 banking short selectors used less CPU in both orders. All 32
+English paragraph selectors used more. On English paragraphs the
+two-rule small-pair saved 43.71% CPU but reverse-pair cost 232.31%
+more. The latter increased holdout is_match instructions by 283.80%.
+For mixed the instruction changes were -3.79% on banking short,
++57.21% on banking paragraphs and +97.81% on English paragraphs.
+Keep the existing joint witness dispatch.
+
+### Short inputs with swapped vocabularies
+
+Repeat is_match and find_any with six shapes (omit links and one-count),
+three pairs of four 6 ms blocks per order. Hold the vocabulary fixed
+by using bank-short for banking terms or en-long for prose terms.
+Use separate data roots for banking rows and English prose broken into
+eight-word lines. The cost-weighted CPU / wall changes were:
+
+| Documents | Banking terms | Prose terms |
+| --- | ---: | ---: |
+| Banking requests | -27.0% / -27.0% | -28.0% / -28.1% |
+| Eight-word prose | -28.8% / -29.0% | -34.9% / -34.9% |
+
+On banking requests with prose terms, mixed rose 4.5% / 4.4% with
+all four selectors slower in both orders. Test a single witness window
+before extending this strategy to general inputs.
