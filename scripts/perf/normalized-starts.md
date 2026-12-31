@@ -378,3 +378,37 @@ English medium is_match CPU rose 12.9–17.6% and banking short
 4.7–6.6%. These controls cannot use the new long prefix skip.
 Chinese short shared-64 IDs also rose 6.5%. Track these separately
 from the long witness measurements.
+
+## Checking the second transition
+
+Use adef1fc2 as baseline. The first variant checks an actual trie edge
+before resuming the scalar scan. Reject a pair when the second letter
+belongs to the alphabet but the XOR target has a different parent.
+Keep starts at an output or a projection barrier. A second variant
+leaves exhaustive queries unchanged and returns a hit immediately
+to the document witness or earliest-position caller when a direct
+output spans both scalars. A suffix alone cannot settle the earliest
+position. For instance, with 猫犬牛 and 犬 the second scalar can report
+犬 while a word at byte zero can still win.
+
+Use three pairs of four 6 ms blocks in both orders. Check both
+partitions, separate sparse and technical articles, and keep the
+shorter inputs and English documents as controls.
+
+```bash
+articles=(evidence{,-holdout}/{zh-long,zh-sparse}-normalized-direct{,-4,-8,-16,-64,-256}/{is_match,find_any,find,match_ids_into,find_all_into})
+controls=(evidence{,-holdout}/{zh-short,zh-medium,en-long}-normalized-{direct,shared-or-256}/{is_match,find_any,find})
+```
+
+The first variant cut holdout simulated instructions around 6.6%
+on sparse 64-word witnesses while increasing them 6% on technical
+64-word witnesses. The sparse 256-word find control rose 34.7% CPU
+even though this dictionary had no admissible start filter. Medium
+direct controls rose 14–24% without reaching the length gate. This
+build cannot isolate the cost of the additional lookup.
+
+The second variant changed technical is_match and find_any CPU by
+-2.9% and -4.2%, sparse by +2.9% and -0.8%. Find changed -0.1% on
+both panels. At eight words sparse is_match rose 14.2%. CPU on the
+short and English controls stayed within 2.5%. Neither variant earns
+a permanent second transition path.

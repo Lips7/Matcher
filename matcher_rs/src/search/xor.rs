@@ -148,36 +148,53 @@ impl Rows {
         Some(Box::new(Self { cells, reports }))
     }
 
-    #[inline(never)]
+    #[inline]
     fn walk<'r, const ALIAS: bool, B>(
         &'r self,
         labels: &[u16],
         text: &str,
         mut visit: impl FnMut(Option<&'r Report>, usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        let mut state = 0;
-        // A report needs the byte just past the match. A projection
-        // starts at the scalar itself. Misses require neither offset.
         let mut chars = text.chars();
-        while let Some(ch) = chars.next() {
+        let mut row = 0;
+        loop {
+            match self.next_report::<ALIAS>(labels, &mut chars, row) {
+                ControlFlow::Break(width) => {
+                    return visit(None, text.len() - chars.as_str().len() - width);
+                }
+                ControlFlow::Continue(None) => return ControlFlow::Continue(()),
+                ControlFlow::Continue(Some(report)) => {
+                    visit(Some(report), text.len() - chars.as_str().len())?;
+                    row = report.row;
+                }
+            }
+        }
+    }
+
+    // Consumers share the transition loop. Only an accepting state,
+    // a projection barrier or the end of the input returns to the caller.
+    #[inline(never)]
+    fn next_report<const ALIAS: bool>(
+        &self,
+        labels: &[u16],
+        chars: &mut std::str::Chars<'_>,
+        mut state: u32,
+    ) -> ControlFlow<usize, Option<&Report>> {
+        for ch in chars {
             let label = scalar_label::<ALIAS>(labels, ch);
             if ALIAS && label == PROJECT {
-                return visit(None, text.len() - chars.as_str().len() - ch.len_utf8());
+                return ControlFlow::Break(ch.len_utf8());
             }
-            // Column zero is the root in every row. Reset directly
-            // to break the chain of dependent loads at alphabet gaps.
             if label == 0 {
                 state = 0;
                 continue;
             }
-            state = self.cells[(state + label as u32) as usize];
+            state = self.cells[(state + u32::from(label)) as usize];
             if (state as i32) < 0 {
-                let report = &self.reports[!state as usize];
-                visit(Some(report), text.len() - chars.as_str().len())?;
-                state = report.row;
+                return ControlFlow::Continue(Some(&self.reports[!state as usize]));
             }
         }
-        ControlFlow::Continue(())
+        ControlFlow::Continue(None)
     }
 
     // One accepting report supplies both a witness and the first

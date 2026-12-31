@@ -111,3 +111,24 @@ even though simulated instruction counts fell 2.3% and 2.4%. The
 corresponding batch_is_match timings fell 3.2% and 2.8%. These results
 leave the source of the timing regressions open. The counts alone
 cannot distinguish instruction costs, memory stalls or layout effects.
+
+## Full comparison with resumable scalar scanning
+
+With the [resumable scalar loop](scan-sharing.md), run the four
+panels once more directly against 7fecb302. The extra spelling
+answer array and the dynamic batch callback are absent.
+
+| Panel | CPU | Wall | CPU lower both orders | Higher both | Split or tied |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Literal single | -7.5% | -8.6% | 119 | 13 | 28 |
+| Expression single | -5.6% | -6.2% | 85 | 36 | 39 |
+| Batch | -1.8% | -1.9% | 110 | 29 | 21 |
+| Long single | -2.8% | -3.1% | 73 | 16 | 31 |
+
+Chinese medium links CPU was still higher by 4.0% on is_match,
+3.8% on find_any and 2.9% on IDs. English medium batch_find_any
+fell 2.9% direct and 5.4% shared-256. The English folded dictionary
+does not use the scalar loop, so the reversal is consistent with
+placement sensitivity. The earlier regression remains relevant to
+future builds. Literal find_any improved 26.0% CPU with all 32
+selectors faster in both orders.
