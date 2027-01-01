@@ -178,28 +178,10 @@ impl Compiled {
     }
 
     pub(crate) fn find(&self, text: &str) -> Option<Match> {
-        let packed = match self {
-            Self::General(g) => return g.find(text),
-            Self::Packed(_) if text.is_empty() => return None,
-            Self::Packed(p) => p,
-        };
-        let first = packed.first_literal(text);
-        let Some(extra) = packed.competing() else {
-            return first;
-        };
-        let text = if let Some(hit) = first
-            && let [group] = extra.groups.as_slice()
-            && group.literal_only()
-            && group.pipeline == Transform::NORMALIZE
-        {
-            group.competing_prefix(text, hit.start, hit.end)
-        } else {
-            text
-        };
-        first
-            .into_iter()
-            .chain(extra.find(text))
-            .min_by_key(|m| (m.start, m.end, m.id))
+        match self {
+            Self::General(g) => g.find(text),
+            Self::Packed(p) => p.find(text),
+        }
     }
 
     pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
@@ -228,6 +210,31 @@ impl Compiled {
 }
 
 impl PackedRules {
+    // The competing prefix and its scan belong only to the packed path.
+    #[inline(never)]
+    fn find(&self, text: &str) -> Option<Match> {
+        if text.is_empty() {
+            return None;
+        }
+        let first = self.first_literal(text);
+        let Some(extra) = self.competing() else {
+            return first;
+        };
+        let text = if let Some(hit) = first
+            && let [group] = extra.groups.as_slice()
+            && group.literal_only()
+            && group.pipeline == Transform::NORMALIZE
+        {
+            group.competing_prefix(text, hit.start, hit.end)
+        } else {
+            text
+        };
+        first
+            .into_iter()
+            .chain(extra.find(text))
+            .min_by_key(|m| (m.start, m.end, m.id))
+    }
+
     // Keep scratch and the scanner stack frame local to the packed path.
     #[inline(never)]
     fn append<T>(
