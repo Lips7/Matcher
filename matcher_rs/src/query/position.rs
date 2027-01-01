@@ -5,7 +5,11 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::{Scratch, joined::{Coverage, ScanView}, scratch::Progress, Goal};
+use super::{
+    Goal, Scratch,
+    joined::{Coverage, ScanView},
+    scratch::Progress,
+};
 use crate::{
     Match,
     compiler::{Compiled, Evidence, Group, PositionCheck},

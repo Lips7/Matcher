@@ -6,7 +6,7 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::{Scratch, scratch::Progress, Goal};
+use super::{Goal, Scratch, scratch::Progress};
 use crate::{
     Match,
     compiler::{Compiled, Evidence, Group, Scope},

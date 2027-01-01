@@ -6,10 +6,7 @@ use std::ops::{ControlFlow, Range};
 
 pub(super) use first::visit_first_literal;
 
-use super::{
-    LiteralBits, Seen,
-    Goal, stream::Stream,
-};
+use super::{Goal, LiteralBits, Seen, stream::Stream};
 use crate::{
     Match, RuleId,
     compiler::{Compiled, FoldedLiterals, Group, LiteralSubscriber},
