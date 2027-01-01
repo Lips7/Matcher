@@ -101,6 +101,8 @@ event per occurrence. Keep scanner loops statically dispatched.
 | Coverage | 98971034 shares folded coverage across compiler, query and batch. | An auxiliary folded scan still allows a separate raw witness. |
 | Completion | 91306381 gives coverage a named outcome and shares counted ID delivery. | Retirement of a spelling is tested separately from completion of a query. |
 | Representation | 850fa20e restricts packed remainders to general programs and dispatches at query entry. | 9ff4e85b includes a packed dictionary with three folded competitors, reused outputs and a serialization round trip. |
+| Collection | d0649212 dispatches directly into either program for IDs and intervals. | The general path no longer sets up the packed collector stack. |
+| Ordered search | c20fc0e2 moves earliest-match competition inside the packed program. | Four link placements distinguish dispatch work from address sensitivity. |
 
 [Design](DESIGN.md) describes the resulting data flow. The
 [validation report](scripts/perf/query-architecture.md) records the
