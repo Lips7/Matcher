@@ -828,7 +828,7 @@ fn dense_blocks_keep_global_ids_and_exact_vetoes_at_word_boundaries() {
         assert_eq!(m.match_ids(&text), [17 + 3 * last]);
         assert!(m.match_ids(&format!("{text} z{last:03}")).is_empty());
         assert_eq!(m.match_ids("Ａ001 Ｄ001"), [20]);
-        assert_eq!(m.match_ids("A000 D000"), []);
+        assert!(m.match_ids("A000 D000").is_empty());
     }
 }
 
