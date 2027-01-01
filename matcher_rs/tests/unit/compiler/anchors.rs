@@ -10,7 +10,7 @@ fn merged_identity_preserves_local_plans() {
         .build()
         .unwrap();
     let text = "common tag1 extra";
-    let [merged] = matcher.compiled.input_groups(text, None, false) else {
+    let [merged] = matcher.general().input_groups(text, None, false) else {
         panic!("expected an identity group");
     };
     assert!(merged.local_anchors().is_some() && merged.local_masks().is_some());
@@ -39,7 +39,7 @@ fn merged_identity_keeps_companion_vetoes_and_counts() {
             })
             .build()
             .unwrap();
-        let [merged] = matcher.compiled.input_groups("gatekey07", None, false) else {
+        let [merged] = matcher.general().input_groups("gatekey07", None, false) else {
             panic!("expected an identity group");
         };
         assert!(merged.local_anchors().is_some());
@@ -82,13 +82,13 @@ fn local_plans_keep_companion_vetoes_and_global_rule_ids() {
         .build()
         .unwrap();
     let raw = combined
-        .compiled
+        .general()
         .groups
         .iter()
         .find(|g| g.pipeline == Transform::NONE)
         .unwrap();
     assert!(raw.local_masks().is_some() && raw.local_anchors().is_some());
-    for g in &combined.compiled.groups {
+    for g in &combined.general().groups {
         if g.pipeline != Transform::NONE {
             assert!(g.local_masks().is_none() && g.local_anchors().is_none());
         }
@@ -157,7 +157,7 @@ fn dictionary(extra: &str) -> Matcher {
 #[test]
 fn verify_candidates_after_all_evidence_including_late_vetoes() {
     let matcher = dictionary("common&other~tag001");
-    assert!(matcher.compiled.groups[0].local_anchors().is_some());
+    assert!(matcher.general().groups[0].local_anchors().is_some());
     for (text, expected) in [
         ("tag001 TAG001 common other tag002", &[11, 12][..]),
         ("common tag001 blocked", &[]),
@@ -184,11 +184,11 @@ fn a_proven_witness_can_finish_before_late_vetoes() {
     let gated = dictionary("common&other~tag001");
     let direct = dictionary("tag001");
     assert_eq!(
-        gated.compiled.groups[0].local_anchors().unwrap().witness,
+        gated.general().groups[0].local_anchors().unwrap().witness,
         IdScan::Buffered
     );
     assert_eq!(
-        direct.compiled.groups[0].local_anchors().unwrap().witness,
+        direct.general().groups[0].local_anchors().unwrap().witness,
         IdScan::Immediate
     );
     let text = format!("common tag001{}blocked", " common tag002".repeat(1000));
@@ -202,7 +202,7 @@ fn a_proven_witness_can_finish_before_late_vetoes() {
 fn anchored_conjunction_needs_every_count_and_no_pending_veto() {
     let matcher = dictionary("common&other{2,}");
     assert_eq!(
-        matcher.compiled.groups[0].local_anchors().unwrap().witness,
+        matcher.general().groups[0].local_anchors().unwrap().witness,
         IdScan::Progressive
     );
     // Both the first 384-byte flush and the next 8192-byte block can
@@ -270,7 +270,7 @@ fn positional_anchors_project_and_rank_surviving_rules() {
 fn guards_alternatives_and_conflicting_thresholds_use_regular_evidence() {
     for expression in ["common&other|else", "common{2,}&other", r"common&\bother"] {
         assert!(
-            dictionary(expression).compiled.groups[0]
+            dictionary(expression).general().groups[0]
                 .local_anchors()
                 .is_none()
         );
@@ -301,7 +301,7 @@ fn multiple_anchor_groups_match_regular_evidence() {
     let anchored = build(false);
     assert!(
         anchored
-            .compiled
+            .general()
             .groups
             .iter()
             .all(|g| g.targets.is_empty())
@@ -309,7 +309,7 @@ fn multiple_anchor_groups_match_regular_evidence() {
     let regular = build(true);
     assert_eq!(
         anchored
-            .compiled
+            .general()
             .groups
             .iter()
             .filter(|g| g.local_anchors().is_some())
@@ -317,12 +317,12 @@ fn multiple_anchor_groups_match_regular_evidence() {
         2
     );
     assert!(matches!(
-        anchored.compiled.input,
+        anchored.general().input,
         crate::compiler::InputPlan::Separate
     ));
     assert!(
         regular
-            .compiled
+            .general()
             .groups
             .iter()
             .any(|g| g.local_anchors().is_none())
@@ -394,13 +394,13 @@ fn local_anchors_preserve_source_ranges_with_shared_delete_prefix() {
     }
     let matcher = builder.build().unwrap();
     let delete = matcher
-        .compiled
+        .general()
         .groups
         .iter()
         .find(|group| group.pipeline == Transform::DELETE)
         .unwrap();
     assert!(delete.local_anchors().is_some());
-    assert!(!matcher.compiled.shared_prefixes.is_empty());
+    assert!(!matcher.general().shared_prefixes.is_empty());
 
     for (prefix, body) in [
         ("".to_owned(), "thekey207"),
@@ -435,7 +435,7 @@ fn anchor_fanout_three_rejects_and_four_admits_distributed_anchors() {
             .build()
             .unwrap();
         assert_eq!(
-            matcher.compiled.groups[0].local_anchors().is_some(),
+            matcher.general().groups[0].local_anchors().is_some(),
             count == 4
         );
         let hit = matcher.find("gate key02").unwrap();
@@ -455,7 +455,7 @@ fn anchored_groups_keep_targets_for_direct_and_joined_queries() {
         .fold(base, |b, i| b.add_literal(i, norm, format!("tag{i}")))
         .build()
         .unwrap();
-    let group = direct.compiled.direct_majority().unwrap();
+    let group = direct.general().direct_majority().unwrap();
     assert!(group.local_anchors().is_some());
     assert!(!group.targets.is_empty());
     assert_eq!(direct.find("tag8 gate key1").unwrap().id, 8);
@@ -473,7 +473,7 @@ fn anchored_groups_keep_targets_for_direct_and_joined_queries() {
         .build()
         .unwrap();
     let text = "gate key-1 key-2";
-    let merged = joined.compiled.joined_index(text).unwrap();
+    let merged = joined.general().joined_index(text).unwrap();
     assert!(merged.local_anchors().is_some());
     assert!(!merged.targets.is_empty());
     assert_eq!(joined.match_ids(text), [1]);
@@ -489,7 +489,7 @@ fn counted_anchors_can_finish_in_the_opposite_order() {
         })
         .build()
         .unwrap();
-    assert!(matcher.compiled.groups[0].local_anchors().is_some());
+    assert!(matcher.general().groups[0].local_anchors().is_some());
     let text = "gate k0 k1 k1 k0 k2";
     let mut hits = matcher.find_all(text);
     hits.sort_unstable_by_key(|hit| hit.id);

@@ -203,7 +203,7 @@ fn stable_sparse_scan_owns_prefix_hits_before_each_kind_of_cut() {
         builder = builder.add_expression(100 + n, P::NONE, format!("{c}{c}"));
     }
     let matcher = builder.build().unwrap();
-    let group = matcher.compiled.joint_fold().unwrap();
+    let group = matcher.general().joint_fold().unwrap();
     let Index::Charwise(scalar) = &group.index else {
         panic!("expected a scalar trie")
     };

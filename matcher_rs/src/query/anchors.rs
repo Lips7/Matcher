@@ -3,13 +3,13 @@
 use super::{Scratch, scratch::Progress};
 use crate::{
     Match, RuleId,
-    compiler::{AnchorPlan, Compiled, Group},
+    compiler::{AnchorPlan, GeneralRules, Group},
     search::IdScan,
     views::Projected,
 };
 use std::ops::ControlFlow;
 
-impl Compiled {
+impl GeneralRules {
     pub(super) fn search_anchors(
         &self,
         view: &str,
@@ -39,7 +39,7 @@ impl Compiled {
                         let id = group.rule_index(local).0;
                         let terms = plan.rule_terms(local);
                         if terms.len() == 1
-                            || (!self.general_rules()[id].has_negative
+                            || (!self.rules[id].has_negative
                                 && terms[1..].iter().all(|&t| {
                                     scratch.segments[t].reached(epoch, plan.thresholds[t])
                                 }))
@@ -55,7 +55,7 @@ impl Compiled {
         let found = group.index.scan_ids(view, delivery, scan);
         found?;
         let seen = &scratch.segments;
-        let rules = self.general_rules();
+        let rules = &self.rules;
         for local in scratch.anchors.drain(..) {
             let global = group.rule_index(local);
             let (positive, veto) = plan.rule_terms(local).split_at(rules[global.0].positive);
@@ -80,7 +80,7 @@ impl Compiled {
         if plan.checks.is_empty() {
             return None;
         }
-        let rules = self.general_rules();
+        let rules = &self.rules;
         let mut best: Option<Match> = None;
         let mut budget = 8;
         let mut checked = [None; AnchorPlan::MAX_CHECKS];
@@ -158,7 +158,7 @@ impl Compiled {
         scratch: &mut Scratch,
         mut emit: impl FnMut(Match),
     ) {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if !ALL
             && view.text.len() >= crate::search::MIN_BLOCK_BYTES
             && view.has_identity_offsets()

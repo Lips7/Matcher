@@ -374,7 +374,7 @@ fn batch_proofs_respect_document_local_counts_guards_and_vetoes() {
             .add_expression(17, folded, "dog{1,2}")
             .build()
             .unwrap();
-        assert!(matcher.compiled.proof_rows(&docs).is_some());
+        assert!(matcher.general().proof_rows(&docs).is_some());
         let mut hits = matcher.batch_find_all(&docs);
         let mut ids = matcher.batch_match_ids(&docs);
         for rows in [&docs[..], &docs[..8], &docs[..65], &docs[..7]] {
@@ -407,8 +407,8 @@ fn batch_proofs_preserve_early_direct_hits() {
         .build()
         .unwrap();
     let docs = ["abc"; 16];
-    assert!(m.compiled.direct_majority().is_some());
-    assert!(m.compiled.proof_rows(&docs).is_none());
+    assert!(m.general().direct_majority().is_some());
+    assert!(m.general().proof_rows(&docs).is_none());
     assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
 }
 
@@ -436,7 +436,7 @@ fn saved_batch_state_preserves_crossing_terms_and_counts() {
         .cycle()
         .take(131)
         .collect();
-    assert!(m.compiled.proof_rows(&docs).is_some());
+    assert!(m.general().proof_rows(&docs).is_some());
     let all = m.batch_find_all(&docs);
     let ids = m.batch_match_ids(&docs);
     let first = m.batch_find(&docs);
@@ -463,7 +463,7 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
     let docs = [
         "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
     ];
-    let plan = m.compiled.proof_rows(&docs).unwrap();
+    let plan = m.general().proof_rows(&docs).unwrap();
     assert!(plan.group.requires_non_ascii);
     assert!(plan.group.presence_only());
     assert!(!plan.retire_presence_ids);
@@ -528,7 +528,7 @@ fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
             })
             .build()
             .unwrap();
-        let plan = m.compiled.proof_rows(&rows).unwrap();
+        let plan = m.general().proof_rows(&rows).unwrap();
         assert!(plan.retire_presence_ids);
         let group = plan.group;
         assert!(group.limits.is_empty() && group.presence_only());
@@ -571,10 +571,10 @@ fn batch_shared_counts_use_the_largest_threshold() {
             builder = builder.add_expression(n, transform, expr);
         }
         let m = builder.build().unwrap();
-        let group = &m.compiled.groups[0];
+        let group = &m.general().groups[0];
         assert!(group.limits.contains(&2));
         assert_eq!(
-            m.compiled.proof_rows(&rows).is_some(),
+            m.general().proof_rows(&rows).is_some(),
             transform == Transform::NONE
         );
         check_batch_proofs(&m, &rows);
@@ -613,9 +613,9 @@ fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
             "",
         ];
         let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
-        let group = m.compiled.proof_rows(&rows).unwrap().group;
+        let group = m.general().proof_rows(&rows).unwrap().group;
         assert!(!group.limits.is_empty() && group.presence_only());
-        assert_eq!(m.compiled.direct_proofs(), !veto);
+        assert_eq!(m.general().direct_proofs(), !veto);
         let hits = m.batch_find_all(&rows);
         assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
         let first = m.batch_find(&rows)[0].unwrap();
@@ -644,7 +644,7 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
         .cycle()
         .take(68)
         .collect();
-    let group = m.compiled.proof_rows(&rows).unwrap().group;
+    let group = m.general().proof_rows(&rows).unwrap().group;
     assert!(!group.limits.is_empty() && !group.presence_only());
     let found = m.batch_find_all(&rows);
     for (i, hits) in found.iter().enumerate() {
@@ -698,7 +698,7 @@ fn normalized_batch_first_keeps_fallback_rows_and_alias_ties() {
         let rows: Vec<_> = docs.iter().copied().cycle().take(n).collect();
         let result = m.batch_find(&rows);
         assert_eq!(result, rows.iter().map(|s| m.find(s)).collect::<Vec<_>>());
-        assert_eq!(m.compiled.aligned_literal_first(&rows).is_some(), n >= 63);
+        assert_eq!(m.general().aligned_literal_first(&rows).is_some(), n >= 63);
     }
 }
 
@@ -729,7 +729,7 @@ fn aligned_batches_replace_rows_and_deliver_each_alias_once() {
     let mut ids = vec![vec![999]; 150];
     for transform in [Transform::NONE, Transform::NORMALIZE] {
         let m = aligned_matcher(transform, false);
-        let (group, _) = m.compiled.aligned_literals(&docs).unwrap();
+        let (group, _) = m.general().aligned_literals(&docs).unwrap();
         assert!(group.single_posting_literals());
         for rows in [
             &docs[..],
@@ -761,7 +761,7 @@ fn aligned_batches_replace_rows_and_deliver_each_alias_once() {
 
     // The earlier end of bc must not hide the earlier start of abcd.
     let m = aligned_matcher(Transform::NORMALIZE, true);
-    let (group, _) = m.compiled.aligned_literals(&docs).unwrap();
+    let (group, _) = m.general().aligned_literals(&docs).unwrap();
     assert!(!group.single_posting_literals());
     check_batch_proofs(&m, &docs);
 }
@@ -799,7 +799,7 @@ fn batch_mask_ids_recheck_suffixes_and_keep_fallback_slots() {
         &long,
     ];
     let docs: Vec<_> = examples.into_iter().cycle().take(131).collect();
-    let group = m.compiled.proof_rows(&docs).unwrap().group;
+    let group = m.general().proof_rows(&docs).unwrap().group;
     assert!(group.tagged_ids("card PIN").is_some());
     check_batch_proofs(&m, &docs);
     let mut output = vec![vec![123]; 140];
@@ -850,7 +850,7 @@ fn local_masks_expand_inherited_heads_at_the_word_limit() {
                 builder = builder.add_expression(i + 4, transform, format!("m{i:02}~q{i:02}"));
             }
             let m = builder.build().unwrap();
-            let group = m.compiled.proof_rows(&rows).unwrap().group;
+            let group = m.general().proof_rows(&rows).unwrap().group;
             assert!(group.local_masks().is_some());
             assert_eq!(group.literal_count(), n);
             check_batch_proofs(&m, &rows);
@@ -882,7 +882,7 @@ fn batch_mask_ids_preserve_all_local_rules_and_late_vetoes() {
             "",
         ];
         let docs: Vec<_> = texts.into_iter().cycle().take(135).collect();
-        let group = m.compiled.proof_rows(&docs).unwrap().group;
+        let group = m.general().proof_rows(&docs).unwrap().group;
         assert!(group.local_masks().is_some());
         let mut ids = m.batch_match_ids(&docs);
         for (row, text) in ids.iter_mut().zip(docs) {
@@ -919,7 +919,7 @@ fn aligned_position_delivery_keeps_unfinished_subscribers_live() {
         "ｃａｔ cat",
         "",
     ];
-    let group = m.compiled.proof_rows(&docs).unwrap().group;
+    let group = m.general().proof_rows(&docs).unwrap().group;
     assert!(group.ascii_folded && !group.uncounted);
     let mut spans: Vec<_> = m
         .find_all(text)
@@ -970,7 +970,7 @@ fn dense_rows_keep_suffix_counts_across_lane_refills_and_tiles() {
         &exact, "x",
     ];
     let docs: Vec<_> = samples.into_iter().cycle().take(131).collect();
-    assert!(m.compiled.proof_rows(&docs).is_some());
+    assert!(m.general().proof_rows(&docs).is_some());
     check_batch_proofs(&m, &docs);
 }
 
@@ -1004,8 +1004,8 @@ fn counted_rows_keep_exact_case_and_reset_after_refills() {
                 builder.add_expression(100 + i, transform, format!("p{i:03}{{3,}}~deny{i:03}"));
         }
         let m = builder.build().unwrap();
-        assert!(m.compiled.counted_index().is_some());
-        let group = m.compiled.proof_rows(&rows).unwrap().group;
+        assert!(m.general().counted_index().is_some());
+        let group = m.general().proof_rows(&rows).unwrap().group;
         assert!(group.limits.is_empty());
         check_batch_proofs(&m, &rows);
     }
@@ -1030,9 +1030,9 @@ fn guarded_counts_recheck_neighbors_after_batch_refills() {
                 builder.add_expression(100 + i, transform, format!("p{i:03}{{3,}}~deny{i:03}"));
         }
         let m = builder.build().unwrap();
-        assert!(m.compiled.counted_index().is_some());
+        assert!(m.general().counted_index().is_some());
         if transform == Transform::NONE {
-            assert!(m.compiled.proof_rows(&rows).is_some());
+            assert!(m.general().proof_rows(&rows).is_some());
         }
         check_batch_proofs(&m, &rows);
     }
@@ -1117,9 +1117,9 @@ fn asymmetric_views_agree_with_independent_rule_scans() {
                 );
             }
             let m = combined.build().unwrap();
-            assert_eq!(m.compiled.groups.len(), 2);
+            assert_eq!(m.general().groups.len(), 2);
             assert!(
-                m.compiled.combined_index().is_some(),
+                m.general().combined_index().is_some(),
                 "{direct:?} {conditions:?}"
             );
             for text in &texts {
@@ -1162,7 +1162,7 @@ fn counted_labels_keep_source_spans_and_normalized_neighbors() {
             .add_expression(8, t, "猫猫{2,}~停")
             .build()
             .unwrap();
-        let (group, _) = m.compiled.counted_index().unwrap();
+        let (group, _) = m.general().counted_index().unwrap();
         assert!(group.normalized.is_some());
         let separate = [(3, first), (7, "会社{2,}~禁止"), (8, "猫猫{2,}~停")].map(|(id, expr)| {
             Matcher::builder()
@@ -1234,7 +1234,7 @@ fn counted_labels_resume_crossing_an_expansion_once() {
         .add_expression(2, Transform::NORMALIZE, "雪{2,}~雨")
         .build()
         .unwrap();
-    let (group, _) = m.compiled.counted_index().unwrap();
+    let (group, _) = m.general().counted_index().unwrap();
     let text = "猫株 猫㍿";
     assert!(group.normalized_index(text).is_some());
     let hit = m.find(text).unwrap();
@@ -1270,7 +1270,7 @@ fn folded_positions_agree_with_case_aligned_raw_input() {
         let m = build(Transform::NORMALIZE);
         let reference = build(Transform::NONE);
         assert_eq!(m.compiled.rule_count(), 35);
-        let group = &m.compiled.groups[0];
+        let group = &m.general().groups[0];
         assert!(group.ascii_folded && !group.targets.is_empty() && group.local_anchors().is_none());
         let mut docs = vec![];
         for n in [0, 15, 255, 800] {
@@ -1328,10 +1328,10 @@ fn short_proofs_interleave_without_sharing_counts_with_long_rows() {
     .cycle()
     .take(137)
     .collect();
-    let group = m.compiled.proof_rows(&rows).unwrap().group;
+    let group = m.general().proof_rows(&rows).unwrap().group;
     if matches!(group.index, crate::search::Index::Prefix(_)) {
-        assert!(m.compiled.proof_rows(&[medium.as_str(); 32]).is_none());
-        assert!(m.compiled.proof_rows(&[short.as_str(); 32]).is_some());
+        assert!(m.general().proof_rows(&[medium.as_str(); 32]).is_none());
+        assert!(m.general().proof_rows(&[short.as_str(); 32]).is_some());
     }
     check_batch_proofs(&m, &rows);
 }
@@ -1348,7 +1348,7 @@ fn ascii_subset_never_hides_an_unmodified_unicode_row() {
         .unwrap();
     let mut docs = vec!["CARD bank"; 137];
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.aligned_literals(&docs).is_some());
+        assert!(m.general().aligned_literals(&docs).is_some());
     }
     check_batch_proofs(&m, &docs);
     let saturated = format!("ABC CARD BANK FEE MONEY {}", "abc ".repeat(80));
@@ -1359,7 +1359,7 @@ fn ascii_subset_never_hides_an_unmodified_unicode_row() {
     docs[136] = "㍿";
     docs[1] = "";
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.aligned_literals(&docs).is_some());
+        assert!(m.general().aligned_literals(&docs).is_some());
     }
     check_batch_proofs(&m, &docs);
     let witnesses = m.batch_find_any(&docs);
@@ -1404,7 +1404,7 @@ fn alternative_rows_preserve_suffixes_aliases_and_earlier_starts() {
         }
         let m = builder.build().unwrap();
         if transform == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            let (group, _) = m.compiled.aligned_literals(&texts).unwrap();
+            let (group, _) = m.general().aligned_literals(&texts).unwrap();
             assert!(!group.single_posting_literals());
         }
         check_batch_proofs(&m, &texts);
@@ -1457,8 +1457,8 @@ fn check_settled_rows(p: Transform) {
     .take(195)
     .collect();
     if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.first_alternative_positions());
-        assert!(m.compiled.aligned_literals(&rows).is_some());
+        assert!(m.general().first_alternative_positions());
+        assert!(m.general().aligned_literals(&rows).is_some());
     }
     check_batch_proofs(&m, &rows);
     for (text, hits) in rows.iter().zip(m.batch_find_all(&rows)) {
@@ -1482,7 +1482,7 @@ fn raw_alternatives_preserve_case_unicode_and_source_offsets() {
         .add_expression(3, p, "BANK|dog")
         .build()
         .unwrap();
-    assert!(m.compiled.first_alternative_positions());
+    assert!(m.general().first_alternative_positions());
     let rows = [
         "猫bank",
         "ＢＡＮＫ",
@@ -1518,7 +1518,7 @@ fn raw_alternatives_preserve_later_improvements_after_all_ids() {
         .add_expression(2, Transform::NONE, "b|xyz")
         .build()
         .unwrap();
-    assert!(!m.compiled.first_alternative_positions());
+    assert!(!m.general().first_alternative_positions());
     for mut hits in std::iter::once(m.find_all("abc")).chain(m.batch_find_all(&["abc"; 16])) {
         hits.sort_by_key(|h| h.id);
         assert_eq!(
@@ -1554,8 +1554,8 @@ fn alternative_mask_rows_cover_all_bits_and_preserve_suffixes() {
         ];
         let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
-            assert!(m.compiled.first_alternative_positions());
+            let (group, _) = m.general().aligned_literals(&rows).unwrap();
+            assert!(m.general().first_alternative_positions());
             assert_eq!(group.literal_masks().is_some(), count <= 64);
         }
         check_batch_proofs(&m, &rows);
@@ -1592,10 +1592,10 @@ fn alternative_mask_rows_map_local_bits_across_unicode_fallbacks() {
     ];
     let rows: Vec<_> = rows.into_iter().cycle().take(133).collect();
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
+        let (group, _) = m.general().aligned_literals(&rows).unwrap();
         assert_eq!(group.rules.len(), 64);
         assert!(group.literal_masks().is_some());
-        assert!(m.compiled.first_alternative_positions());
+        assert!(m.general().first_alternative_positions());
     }
     check_batch_proofs(&m, &rows);
     for (row, start) in [(0, 6), (1, 14)] {
@@ -1637,8 +1637,8 @@ fn alternative_rows_preserve_distinct_suffixes_after_rule_repeats() {
         ];
         let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
         if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            let (group, _) = m.compiled.aligned_literals(&rows).unwrap();
-            assert!(m.compiled.first_alternative_positions());
+            let (group, _) = m.general().aligned_literals(&rows).unwrap();
+            assert!(m.general().first_alternative_positions());
             assert!(group.literal_masks().is_none());
             assert!(group.single_subscribers().is_some());
         }
@@ -1677,8 +1677,8 @@ fn alternative_mask_rows_include_inherited_suffix_chains_only_for_ids() {
         .take(137)
         .collect();
         if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            let (group, _) = matcher.compiled.aligned_literals(&rows).unwrap();
-            assert!(matcher.compiled.first_alternative_positions());
+            let (group, _) = matcher.general().aligned_literals(&rows).unwrap();
+            assert!(matcher.general().first_alternative_positions());
             assert!(group.literal_masks().is_some());
         }
         check_batch_proofs(&matcher, &rows);
@@ -1735,10 +1735,10 @@ fn normalized_ids_resume_counts_and_vetoes_across_a_projection() {
             ][..],
         ),
     ] {
-        let group = &matcher.compiled.groups[0];
+        let group = &matcher.general().groups[0];
         assert!(group.normalized_index(cases[0].0).is_some());
         assert!(group.view_masks().is_none() && group.local_anchors().is_none());
-        assert!(matcher.compiled.counted_index().is_none());
+        assert!(matcher.general().counted_index().is_none());
         let rows = cases
             .iter()
             .cycle()
@@ -1770,7 +1770,7 @@ fn normalized_ids_preserve_distinct_thresholds_across_an_expansion() {
         builder = builder.add_expression(threshold, p, format!("猫株{{{threshold},}}"));
     }
     let matcher = builder.build().unwrap();
-    let group = &matcher.compiled.groups[0];
+    let group = &matcher.general().groups[0];
     assert!(group.normalized_index("猫株 猫㍿").is_some());
     assert!(!group.limits.is_empty() && group.local_anchors().is_none());
     for (text, expected) in [
@@ -1797,7 +1797,7 @@ fn independent_edge_facts_keep_their_first_accepted_span() {
             .build()
             .unwrap();
         assert!(
-            matcher.compiled.groups[0]
+            matcher.general().groups[0]
                 .view_masks()
                 .unwrap()
                 .direct_positions
@@ -1829,7 +1829,7 @@ fn independent_edge_facts_keep_their_first_accepted_span() {
                 hits.iter().min_by_key(|m| (m.start, m.end, m.id)).copied()
             );
         }
-        let group = &matcher.compiled.groups[0];
+        let group = &matcher.general().groups[0];
         assert!(
             group
                 .view_masks()
@@ -1845,7 +1845,7 @@ fn independent_edge_facts_keep_their_first_accepted_span() {
             .build()
             .unwrap();
         assert!(
-            !alternatives.compiled.groups[0]
+            !alternatives.general().groups[0]
                 .view_masks()
                 .unwrap()
                 .direct_positions
@@ -1865,7 +1865,7 @@ fn folded_edge_positions_keep_later_whole_words() {
         .add_expression(4, p, "bird~ignore")
         .build()
         .unwrap();
-    let group = &matcher.compiled.groups[0];
+    let group = &matcher.general().groups[0];
     let masks = group.view_masks().unwrap();
     assert!(masks.direct_positions);
     let text = "xCat DOG CAT";
@@ -1938,7 +1938,7 @@ fn batch_witness_checks_late_vetoes_and_exact_counts_after_refill() {
         "unrelated",
     ];
     let rows: Vec<_> = samples.into_iter().cycle().take(137).collect();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(!group.early_witness && group.aligned_masks().is_some());
     assert!(super::proof_batch(group, &rows).is_some());
     check_batch_proofs(&m, &rows);
@@ -1975,7 +1975,7 @@ fn batch_folded_misses_cross_edits_and_tile_boundaries() {
         "βdelta",
     ];
     let rows: Vec<_> = samples.into_iter().cycle().take(139).collect();
-    let (group, _) = matcher.compiled.aligned_literals(&rows).unwrap();
+    let (group, _) = matcher.general().aligned_literals(&rows).unwrap();
     assert!(group.ascii_folded && group.stream_index().is_some());
     check_batch_proofs(&matcher, &rows);
 }

@@ -3,7 +3,7 @@
 use super::Scratch;
 use crate::{
     Match,
-    compiler::{Check, Compiled, Group, Owner, SUFFICIENT, Scope, Start, Starts, spelling_bit},
+    compiler::{Check, GeneralRules, Group, Owner, SUFFICIENT, Scope, Start, Starts, spelling_bit},
     syntax::{UNCONDITIONAL, boundary},
     views::{Projected, ProjectionBuffer, Transform},
 };
@@ -145,7 +145,7 @@ impl Group {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     #[inline(never)]
     pub(super) fn check_starts(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
         let plan = self.starts.as_deref()?;

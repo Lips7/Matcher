@@ -1,4 +1,4 @@
-use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, InputPlan, RuleMasks};
+use super::{AnchorPlan, CompiledRule, GeneralRules, Group, GroupPlan, InputPlan, RuleMasks};
 use crate::search::Dfa;
 use crate::{
     syntax::{Parsed, UNCONDITIONAL},
@@ -306,7 +306,7 @@ impl Group {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     #[cfg(test)]
     pub(crate) fn joint_fold(&self) -> Option<&Group> {
         self.folded_proof()

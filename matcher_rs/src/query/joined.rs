@@ -9,7 +9,7 @@ use std::{
 use super::{Goal, Scratch, scratch::Progress};
 use crate::{
     Match,
-    compiler::{Compiled, Evidence, Group, Scope},
+    compiler::{Evidence, GeneralRules, Group, Scope},
     views::{Projected, Transform},
 };
 
@@ -129,7 +129,7 @@ impl ScanView<'_, '_> {
 const WITNESS_PREFIX: usize = 2 * crate::search::MAX_OVERLAP_PATTERN;
 const WITNESS_PROBE: usize = 4 * WITNESS_PREFIX;
 
-impl Compiled {
+impl GeneralRules {
     // Every rule needs its final veto state. Use the packed proof once,
     // either immediately or after a cheaper raw mask failed. Two local
     // masks can settle both scopes independently.
@@ -182,7 +182,7 @@ impl Compiled {
         // ordinary hit. Decide coverage before publishing any result.
         if covers {
             let mut crosses = view.gap_test(&scratch.gaps);
-            let rules = self.general_rules();
+            let rules = &self.rules;
             let mut remaining = rules.len();
             scratch.patterns.begin(0);
             let _ = group.index.group_hits(view.text(), |pattern, span| {
@@ -797,7 +797,7 @@ impl Compiled {
             // A rule's nominating fact may arrive before its other terms.
             // Recheck completed conjunctions here. A later veto could still
             // invalidate any rule with a negative condition.
-            let rules = self.general_rules();
+            let rules = &self.rules;
             if let Some(id) = scratch
                 .ids
                 .matching_indices(self)
@@ -965,7 +965,7 @@ impl Scratch {
     #[inline]
     fn joined_id(
         &mut self,
-        compiled: &Compiled,
+        compiled: &GeneralRules,
         target: &Evidence,
         goal: Goal,
         witness: bool,

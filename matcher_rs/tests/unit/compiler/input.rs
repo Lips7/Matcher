@@ -12,8 +12,13 @@ fn filter_requires_a_witness_in_any_eligible_view() {
         .add_expression(4, P::VARIANT | P::DELETE | P::NORMALIZE, "臺灣&中國")
         .build()
         .unwrap();
-    assert!(matches!(matcher.compiled.input, InputPlan::Filter(_)));
-    assert!(matcher.compiled.input_groups("xyz", None, false).is_empty());
+    assert!(matches!(matcher.general().input, InputPlan::Filter(_)));
+    assert!(
+        matcher
+            .general()
+            .input_groups("xyz", None, false)
+            .is_empty()
+    );
     let texts = [
         "xyz",
         "天气",
@@ -38,7 +43,7 @@ fn filter_requires_a_witness_in_any_eligible_view() {
         (words, first, m.is_match(text))
     };
     let actual = texts.map(|s| snapshot(&matcher, s));
-    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    matcher.general_mut().input = InputPlan::Separate;
     assert_eq!(actual, texts.map(|s| snapshot(&matcher, s)));
 }
 
@@ -55,8 +60,8 @@ fn ascii_views_preserve_companions_alternatives_and_ties() {
         .add_expression(10, P::NORMALIZE | P::EMOJI, "ABC")
         .build()
         .unwrap();
-    let ascii = matcher.compiled.input_groups("a-b AB", None, false);
-    assert!(ascii.len() < matcher.compiled.groups.len());
+    let ascii = matcher.general().input_groups("a-b AB", None, false);
+    assert!(ascii.len() < matcher.general().groups.len());
     assert!(
         ascii
             .iter()
@@ -94,7 +99,7 @@ fn ascii_views_preserve_companions_alternatives_and_ties() {
         &"a-b AB ".repeat(600),
     ];
     let hits = inputs.map(|s| snapshot(&matcher, s));
-    Arc::get_mut(&mut matcher.compiled).unwrap().input = InputPlan::Separate;
+    matcher.general_mut().input = InputPlan::Separate;
     assert_eq!(hits, inputs.map(|s| snapshot(&matcher, s)));
 }
 
@@ -105,7 +110,7 @@ fn ascii_can_rule_out_every_group() {
         .add_literal(2, P::VARIANT, "國")
         .build()
         .unwrap();
-    assert!(m.compiled.input_groups("ABC", None, false).is_empty());
+    assert!(m.general().input_groups("ABC", None, false).is_empty());
     assert!(!m.is_match("ABC"));
     assert!(m.find("ABC").is_none());
     assert!(m.match_ids("ABC").is_empty());
@@ -123,12 +128,12 @@ fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
         .add_literal(5, P::DIGIT, "1")
         .build()
         .unwrap();
-    let groups = |text| m.compiled.input_groups(text, None, false).len();
+    let groups = |text| m.general().input_groups(text, None, false).len();
     let text = "中国A一";
-    assert!(groups(text) < m.compiled.groups.len());
+    assert!(groups(text) < m.general().groups.len());
     let long = text.repeat(512);
-    let original = m.compiled.groups.len();
-    assert_eq!(m.compiled.input_groups(&long, None, true).len(), original);
+    let original = m.general().groups.len();
+    assert_eq!(m.general().input_groups(&long, None, true).len(), original);
     assert!(groups(&long) < original);
     assert_eq!(m.find(&long), m.find(text));
     let mut ids = m.match_ids(text);
@@ -145,7 +150,7 @@ fn unicode_views_keep_active_stages_and_fall_back_on_generated_changes() {
         Some("Ａ")
     );
     for text in ["見", "⾒"] {
-        assert_eq!(groups(text), m.compiled.groups.len());
+        assert_eq!(groups(text), m.general().groups.len());
         assert_eq!(m.match_ids(text), [3]);
     }
 }
@@ -177,7 +182,7 @@ fn stable_raw_terms_only_prove_positive_witnesses() {
         .add_expression(3, p, "服务~慢")
         .build()
         .unwrap();
-    assert!(m.compiled.direct_majority().unwrap().stable_terms);
+    assert!(m.general().direct_majority().unwrap().stable_terms);
     for (doc, ids) in [
         ("服务慢".to_owned(), vec![]),
         ("服务慢⾒".to_owned(), vec![1]),
@@ -202,7 +207,7 @@ fn raw_mask_proves_conjunctions_but_waits_for_generated_vetoes() {
         .add_expression(5, p, "戊")
         .build()
         .unwrap();
-    let g = m.compiled.direct_majority().unwrap();
+    let g = m.general().direct_majority().unwrap();
     assert!(g.stable_terms && g.local_masks().is_some());
     for (s, ids) in [
         ("甲ß乙", vec![1]),
@@ -400,7 +405,7 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
     let edited = "天-地 天气 ⾒";
     let long = "天-地 ⾒".repeat(600);
     assert_eq!(m.find("⾒").unwrap().id, 4);
-    let groups = |s| m.compiled.input_groups(s, None, false);
+    let groups = |s| m.general().input_groups(s, None, false);
     assert!(
         groups(plain)
             .iter()
@@ -414,8 +419,8 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
     // Both witnesses and complete ID sets can settle on the prefix.
     for early in [false, true] {
         assert!(std::ptr::eq(
-            m.compiled.input_groups(&long, None, early),
-            m.compiled.groups.as_ref()
+            m.general().input_groups(&long, None, early),
+            m.general().groups.as_ref()
         ));
     }
 
@@ -438,7 +443,7 @@ fn shared_normalization_check_preserves_prefixes_and_ties() {
         (m.is_match(s), m.find(s), ids, hits)
     };
     let actual = cases.map(|s| snapshot(&m, s));
-    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    m.general_mut().input = InputPlan::Separate;
     assert_eq!(actual, cases.map(|s| snapshot(&m, s)));
 }
 
@@ -473,7 +478,7 @@ fn joint_fold_keeps_raw_guards_counts_and_vetoes_on_the_source() {
         b.build().unwrap()
     };
     let combined = matcher(&[P::NONE, P::NORMALIZE]);
-    assert!(combined.compiled.joint_fold().is_some());
+    assert!(combined.general().joint_fold().is_some());
     let raw = matcher(&[P::NONE]);
     let folded = matcher(&[P::NORMALIZE]);
     let mut docs = vec![String::new()];
@@ -540,7 +545,7 @@ fn joint_fold_rejects_unstable_raw_alternatives_and_vetoes() {
             .add_expression(2, P::NORMALIZE, r"\bffi\b")
             .build()
             .unwrap();
-        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.general().joint_fold().is_none());
     }
 }
 
@@ -587,7 +592,14 @@ fn remapped_keys_verify_raw_alternatives_and_vetoes() {
     let both = build(true, true);
     let exact = build(true, false);
     let folded = build(false, true);
-    assert!(!both.compiled.combined_index().unwrap().raw_words.is_empty());
+    assert!(
+        !both
+            .general()
+            .combined_index()
+            .unwrap()
+            .raw_words
+            .is_empty()
+    );
     for pad in [0, 63, 125, 127, 128, 255, 4096] {
         for tail in [
             "ＡＢ",
@@ -632,8 +644,8 @@ fn joint_fold_rejects_unstable_raw_terms_in_other_pipelines() {
             .add_expression(2, pipeline, r"\b见\b")
             .build()
             .unwrap();
-        assert!(m.compiled.joint_fold().is_none());
-        assert!(m.compiled.combined_index().is_none());
+        assert!(m.general().joint_fold().is_none());
+        assert!(m.general().combined_index().is_none());
     }
 }
 
@@ -647,10 +659,10 @@ fn remapped_ascii_hits_need_exact_bytes_even_without_counts() {
             .add_expression(4, P::NORMALIZE, "echo~foxtrot")
             .build()
             .unwrap();
-        let group = m.compiled.combined_index().unwrap();
+        let group = m.general().combined_index().unwrap();
         assert!(group.ascii_folded && group.uncounted);
         assert_eq!(group.presence_only(), raw == "Alpha|Ａlpha");
-        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.general().joint_fold().is_none());
         for (text, ids) in [
             ("alpha", &[2][..]),
             ("ALPHA", &[2]),
@@ -682,7 +694,7 @@ fn joint_fold_preserves_counts_and_defers_guards_at_witness_cuts() {
         .add_expression(4, P::NONE, "gh~z")
         .build()
         .unwrap();
-    assert!(m.compiled.joint_fold().is_some());
+    assert!(m.general().joint_fold().is_some());
     for (term, expected) in [
         ("abz", None),
         ("CDz", None),
@@ -730,7 +742,7 @@ fn joint_fold_matches_independent_scalar_pipelines() {
         // The generated spelling changes under the pipeline, so omit that
         // alternative on the raw side to keep it eligible for the joint index.
         let combined = build(&[P::NONE, pipeline]);
-        assert!(combined.compiled.joint_fold().is_some(), "{pipeline:?}");
+        assert!(combined.general().joint_fold().is_some(), "{pipeline:?}");
         let raw = build(&[P::NONE]);
         let folded = build(&[pipeline]);
         for text in [
@@ -760,7 +772,7 @@ fn joint_fold_excludes_token_spacing_and_companion_views() {
             .add_expression(2, flags, r"\bword\b&ok")
             .build()
             .unwrap();
-        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.general().joint_fold().is_none());
     }
 }
 
@@ -771,7 +783,7 @@ fn keep_separate_groups_for_direct_and_high_fanout_terms() {
         .add_expression(1, P::NORMALIZE, r"\bfoo\b")
         .build()
         .unwrap();
-    assert!(direct.compiled.joint_fold().is_none());
+    assert!(direct.general().joint_fold().is_none());
 
     for (many, other) in [(P::NONE, P::NORMALIZE), (P::NORMALIZE, P::NONE)] {
         let mut b = Matcher::builder().add_expression(0, other, r"\btest\b");
@@ -779,7 +791,7 @@ fn keep_separate_groups_for_direct_and_high_fanout_terms() {
             b = b.add_expression(i, many, format!("a|word{i}~v"));
         }
         let m = b.build().unwrap();
-        assert!(m.compiled.joint_fold().is_none());
+        assert!(m.general().joint_fold().is_none());
         assert_eq!(m.match_ids(&"a".repeat(256)).len(), 32);
         assert_eq!(
             m.match_ids("Ａ").len(),
@@ -797,9 +809,9 @@ fn shared_fact_with_private_anchors_retains_the_local_plan() {
         b = b.add_expression(i, P::NONE, format!("word{i}&z"));
     }
     let m = b.build().unwrap();
-    assert!(m.compiled.joint_fold().is_none());
+    assert!(m.general().joint_fold().is_none());
     assert!(
-        m.compiled
+        m.general()
             .groups
             .iter()
             .any(|group| group.local_anchors().is_some())
@@ -815,7 +827,7 @@ fn joint_fold_allows_either_term_order_but_waits_for_vetoes() {
         .add_expression(42, P::NORMALIZE, "one&two~stop")
         .build()
         .unwrap();
-    assert!(m.compiled.joint_fold().is_some());
+    assert!(m.general().joint_fold().is_some());
     for (prefix, expected) in [
         ("foo bar", Some(9)),
         ("bar foo", Some(9)),
@@ -858,7 +870,7 @@ fn identical_guarded_conditions_share_the_folded_scan_without_crossing_scopes() 
     let both = matcher(&[P::NONE, P::NORMALIZE]);
     let raw = matcher(&[P::NONE]);
     let folded = matcher(&[P::NORMALIZE]);
-    assert!(both.compiled.joint_fold().unwrap().ascii_folded);
+    assert!(both.general().joint_fold().unwrap().ascii_folded);
     // A non-ASCII key can expand entirely to ASCII.
     let expansion = checked_positions(&both, "shared daß");
     assert!(expansion.iter().any(|hit| hit.id == 33));
@@ -912,8 +924,8 @@ fn joint_witness_requires_a_complete_scan_when_every_rule_has_a_veto() {
     };
     let veto = build(false);
     let mixed = build(true);
-    assert!(!veto.compiled.joint_fold().unwrap().early_witness);
-    assert!(mixed.compiled.joint_fold().unwrap().early_witness);
+    assert!(!veto.general().joint_fold().unwrap().early_witness);
+    assert!(mixed.general().joint_fold().unwrap().early_witness);
     for len in [0, 128, 384, 4096, 8192] {
         let prefix = format!("permit permit daß ok done {}", " ".repeat(len));
         let docs = ["deny ＳＴＯＰ", "deny", "STOP"].map(|tail| format!("{prefix}{tail}"));
@@ -941,7 +953,7 @@ fn joint_witness_windows_count_crossing_hits_once_and_keep_guards() {
         .add_expression(4, P::NORMALIZE, r"\bpermit\b~stop")
         .build()
         .unwrap();
-    assert!(m.compiled.joint_fold().is_some());
+    assert!(m.general().joint_fold().is_some());
     for pad in 111..132 {
         for (middle, end, expected) in [
             ("word", "tail", None),
@@ -986,7 +998,7 @@ fn normalized_first_prefix_respects_crossings_and_original_offsets() {
     })
     .build()
     .unwrap();
-    assert!(matcher.compiled.groups[0].ascii_folded);
+    assert!(matcher.general().groups[0].ascii_folded);
     for length in [4095, 4096, 4097, 16383, 16384] {
         for pad in [0, 52, 57, 60, 61, 62, 63, 64, 65, 127, 382] {
             for s in [
@@ -1040,9 +1052,9 @@ fn counted_spellings_retire_without_hiding_other_proofs() {
         let exact = build(&[P::NONE]);
         let folded = build(&[P::NORMALIZE]);
         let group = if remap {
-            both.compiled.combined_index().unwrap()
+            both.general().combined_index().unwrap()
         } else {
-            both.compiled.joint_fold().unwrap()
+            both.general().joint_fold().unwrap()
         };
         assert_eq!(!group.raw_words.is_empty(), remap);
         assert!(!group.uncounted && group.quads.is_none() && group.index.dfa().is_some());
@@ -1106,7 +1118,7 @@ fn folded_repetition_keeps_other_scopes_alternatives_and_counts_live() {
     let both = build(&[P::NONE, P::NORMALIZE]);
     let raw = build(&[P::NONE]);
     let folded = build(&[P::NORMALIZE]);
-    assert!(both.compiled.joint_fold().is_some());
+    assert!(both.general().joint_fold().is_some());
     // "pie" ends before "applepiex", but the longer alternative starts first.
     // The guarded spelling has to survive failed guards and folded-only hits.
     for initial in ["applepiex bobcatx", "APPLEPIEX CAT", "ß ＣＡＴ", "ss abc"] {
@@ -1143,7 +1155,7 @@ fn unguarded_folded_witness_reuses_facts_and_rechecks_changed_spelling() {
         .add_expression(6, P::NONE, "dass|ffi&raw")
         .build()
         .unwrap();
-    let group = m.compiled.joint_fold().unwrap();
+    let group = m.general().joint_fold().unwrap();
     assert!(group.ascii_folded && group.presence_only());
     for pad in [
         0, 64, 124, 241, 246, 248, 250, 252, 253, 254, 255, 256, 512, 4096,
@@ -1194,7 +1206,7 @@ fn unguarded_folded_terms_cross_the_last_proven_prefix_byte() {
             .unwrap();
         // The width-65 dictionary uses the ordinary independent plans.
         if n <= 64 {
-            let group = m.compiled.joint_fold().unwrap();
+            let group = m.general().joint_fold().unwrap();
             assert!(group.ascii_folded && group.presence_only());
         }
         for end in 251..260 {
@@ -1218,9 +1230,9 @@ fn non_ascii_spelling_checks_both_normalized_neighbor_edges() {
         .add_expression(2, P::NORMALIZE, r"\b見学\b{2,}~\b明日\b")
         .build()
         .unwrap();
-    let group = &one.compiled.groups[0];
+    let group = &one.general().groups[0];
     assert!(group.view_masks().is_some());
-    assert!(counted.compiled.counted_index().is_some());
+    assert!(counted.general().counted_index().is_some());
     // An ASCII replacement cannot participate in these spellings, but
     // the last and first normalized scalars may change different edges.
     for n in [0, 63, 127, 128, 4096] {
@@ -1268,11 +1280,11 @@ fn joined_non_ascii_terms_ignore_ascii_replacements_only_with_raw_guards() {
     };
     let raw = build(P::NONE);
     let both = build(P::NORMALIZE);
-    let group = raw.compiled.joint_fold().unwrap();
+    let group = raw.general().joint_fold().unwrap();
     assert_eq!(group.search_pipeline("見学™Ａ，"), P::NONE);
     assert_eq!(group.search_pipeline("⾒学"), P::NORMALIZE);
     assert!(
-        both.compiled
+        both.general()
             .joint_fold()
             .unwrap()
             .normalization_check
@@ -1335,11 +1347,11 @@ fn joint_prefix_probes_keep_independent_occurrences_and_counted_order() {
     let independent = build("東京大学{2,}");
     let alternatives = build("東京大学|京大{2,}");
     assert!(matches!(
-        independent.compiled.joint_fold().unwrap().index,
+        independent.general().joint_fold().unwrap().index,
         Index::Prefix(_)
     ));
     assert!(!matches!(
-        alternatives.compiled.joint_fold().unwrap().index,
+        alternatives.general().joint_fold().unwrap().index,
         Index::Prefix(_)
     ));
 
@@ -1391,7 +1403,7 @@ fn raw_witness_waits_for_vetoes_even_after_count_and_boundary_hits() {
         .add_expression(9, P::NONE, "dawn|sun~stop")
         .build()
         .unwrap();
-    let [group] = matcher.compiled.groups.as_slice() else {
+    let [group] = matcher.general().groups.as_slice() else {
         panic!()
     };
     assert!(!group.early_witness);
@@ -1426,13 +1438,13 @@ fn folded_unit_thresholds_share_guard_classes_but_keep_raw_spelling() {
             })
     };
     let joint = build().build().unwrap();
-    let group = joint.compiled.joint_fold().unwrap();
+    let group = joint.general().joint_fold().unwrap();
     assert!(group.ascii_folded && group.uncounted && !group.presence_only());
     let counted = build()
         .add_expression(6, P::NORMALIZE, "lime{2,}")
         .build()
         .unwrap();
-    assert!(!counted.compiled.joint_fold().unwrap().uncounted);
+    assert!(!counted.general().joint_fold().unwrap().uncounted);
     assert!(counted.find("LIME").is_none());
     assert_eq!(counted.find("LIME lime").unwrap().id, 6);
 
@@ -1483,7 +1495,7 @@ fn independent_prefixes_preserve_counts_and_ranges_across_expansions() {
     }
     let matcher = builder.build().unwrap();
     assert!(matches!(
-        matcher.compiled.joint_fold().unwrap().index,
+        matcher.general().joint_fold().unwrap().index,
         crate::search::Index::Prefix(_)
     ));
     // Both halves of the expansion refer to the same original scalar.
@@ -1523,7 +1535,7 @@ fn many_raw_spellings_sharing_one_key_keep_separate_scans() {
             builder = builder.add_expression(i as u32 + 1, P::NONE, format!(r"\b{word}\b"));
         }
         let m = builder.build().unwrap();
-        assert_eq!(m.compiled.combined_index().is_none(), n == words.len());
+        assert_eq!(m.general().combined_index().is_none(), n == words.len());
         for (i, word) in words[..n].iter().enumerate() {
             let hits = checked_positions(&m, word);
             assert!(hits.iter().map(|hit| hit.id).eq([0, i as u32 + 1]));
@@ -1544,7 +1556,7 @@ fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
     let required = build("山|川&go");
     assert!(
         required
-            .compiled
+            .general()
             .combined_index()
             .unwrap()
             .requires_non_ascii
@@ -1552,7 +1564,7 @@ fn ascii_rejection_requires_a_mandatory_non_ascii_segment_in_every_rule() {
     let choice = build("山|ok&go");
     let veto = build("ok~山");
     for m in [&choice, &veto] {
-        assert!(!m.compiled.combined_index().unwrap().requires_non_ascii);
+        assert!(!m.general().combined_index().unwrap().requires_non_ascii);
     }
     for len in [127usize, 128, 129, 4096] {
         for (s, ids) in [
@@ -1619,7 +1631,13 @@ fn normalized_input_labels_preserve_source_guards_and_counts_across_edits() {
     let both = build(true, true);
     let exact = build(true, false);
     let projected = build(false, true);
-    assert!(both.compiled.combined_index().unwrap().normalized.is_some());
+    assert!(
+        both.general()
+            .combined_index()
+            .unwrap()
+            .normalized
+            .is_some()
+    );
     // U+2103 and U+013F expand to neighbors with asymmetric word edges.
     // The corporation sign contributes several dictionary characters.
     // An unmapped supplementary scalar just interrupts the current word.
@@ -1679,7 +1697,7 @@ fn remapped_witness_preserves_counts_and_guards_on_both_sides_of_the_probe_limit
         .add_expression(4, P::NORMALIZE, "会|社{2}")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.normalized.is_some());
     assert!(group.index.max_pattern_len() <= crate::search::MAX_OVERLAP_PATTERN);
     for prefix in [0, 82, 126, 128, 380] {
@@ -1715,7 +1733,7 @@ fn alias_witness_counts_the_first_projected_scalar_once() {
         .add_expression(2, P::NORMALIZE, "αα{2}~ω|ψ")
         .build()
         .unwrap();
-    assert!(m.compiled.combined_index().unwrap().normalized.is_some());
+    assert!(m.general().combined_index().unwrap().normalized.is_some());
     for size in [127usize, 128, 129, 255, 256, 257, 383, 384, 511, 512, 513] {
         for (s, expected) in [
             ("αα𝛂", true),
@@ -1745,9 +1763,9 @@ fn aligned_scalars_keep_raw_and_normalized_neighbors_independent() {
         }
         let matcher = builder.build().unwrap();
         let group = if remap {
-            matcher.compiled.combined_index().unwrap()
+            matcher.general().combined_index().unwrap()
         } else {
-            matcher.compiled.joint_fold().unwrap()
+            matcher.general().joint_fold().unwrap()
         };
         assert!(!group.ascii_folded);
         for pad in 128..192 {
@@ -1809,7 +1827,7 @@ fn stable_scalar_scan_preserves_both_scopes_across_projection() {
     let both = build(true, true);
     let exact = build(true, false);
     let folded = build(false, true);
-    let group = both.compiled.joint_fold().unwrap();
+    let group = both.general().joint_fold().unwrap();
     assert!(group.raw_words.is_empty());
     assert!(matches!(
         group.normalized.as_deref(),
@@ -1894,7 +1912,7 @@ fn stable_scalar_start_miss_still_checks_normalized_initials() {
         );
     }
     let matcher = builder.build().unwrap();
-    let group = matcher.compiled.joint_fold().unwrap();
+    let group = matcher.general().joint_fold().unwrap();
     assert!(matches!(
         group.normalized.as_deref(),
         Some(crate::search::Normalized::Stable(_))
@@ -1942,9 +1960,9 @@ fn folded_alternative_ties_are_resolved_on_the_source() {
             }
             let matcher = builder.build().unwrap();
             let group = if raw {
-                matcher.compiled.joint_fold().unwrap()
+                matcher.general().joint_fold().unwrap()
             } else {
-                &matcher.compiled.groups[0]
+                &matcher.general().groups[0]
             };
             assert!(group.ascii_folded && group.index.dfa().is_some());
             for pad in [0, 63, 128, 380, 384, 4096] {
@@ -1982,7 +2000,7 @@ fn stable_prefix_keeps_transformed_guards_and_raw_neighbors_separate() {
     };
     for guard in [false, true] {
         let matcher = build(guard);
-        let group = matcher.compiled.joint_fold().unwrap();
+        let group = matcher.general().joint_fold().unwrap();
         let crate::search::Index::Prefix(prefix) = &group.index else {
             panic!("expected a prefix dictionary")
         };
@@ -2039,7 +2057,7 @@ fn complete_literal_scans_keep_aliases_live_until_the_raw_spelling_matches() {
         .add_literal(u32::MAX, P::NONE, "dog")
         .build()
         .unwrap();
-    assert!(m.compiled.folded_literals("fi").unwrap().ascii_folded);
+    assert!(m.general().folded_literals("fi").unwrap().ascii_folded);
     check_proofs(&m, "ﬃ", &[(1, "ﬃ"), (7, "ﬃ"), (9, "ﬃ")]);
     for n in [1, 43, 128, 4096] {
         let text = format!("{} FFI ffi", "ﬃ".repeat(n));
@@ -2057,7 +2075,7 @@ fn complete_literal_scans_keep_aliases_live_until_the_raw_spelling_matches() {
         );
     }
     let text = "FFI ".repeat(9000);
-    assert!(m.compiled.folded_literals(&text).is_none());
+    assert!(m.general().folded_literals(&text).is_none());
     check_proofs(&m, &text, &[(1, "FI"), (5, "FFI"), (9, "FFI")]);
 }
 
@@ -2072,7 +2090,7 @@ fn joint_literals_compare_exact_bytes_in_each_scope() {
         .add_literal(u32::MAX, P::NONE, "Ａ")
         .build()
         .unwrap();
-    assert!(!m.compiled.folded_literals("θα").unwrap().ascii_folded);
+    assert!(!m.general().folded_literals("θα").unwrap().ascii_folded);
     let text = format!("{}θα Α Ａ", "ΘΑ".repeat(1600));
     let docs = ["α", "Α", "ΘΑ", "Ａ", &text, "θα", "Θα", "θα α ΘΑ"];
     let expected = docs.map(|doc| checked_positions(&m, doc));
@@ -2081,7 +2099,7 @@ fn joint_literals_compare_exact_bytes_in_each_scope() {
         hits.sort_by_key(|hit| hit.id);
     }
     assert_eq!(batch, expected);
-    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    m.general_mut().input = InputPlan::Separate;
     assert_eq!(expected, docs.map(|doc| checked_positions(&m, doc)));
 }
 
@@ -2094,7 +2112,7 @@ fn joint_literals_need_exactly_one_unguarded_spelling_per_rule() {
             .add_expression(3, P::NORMALIZE, "x")
             .build()
             .unwrap();
-        assert!(m.compiled.folded_literals("abc").is_none());
+        assert!(m.general().folded_literals("abc").is_none());
     }
 }
 
@@ -2109,7 +2127,7 @@ fn one_posting_per_rule_settles_aliases_across_expansions_and_tiles() {
         .add_expression(u32::MAX, P::NORMALIZE, "sffiα")
         .build()
         .unwrap();
-    let [group] = m.compiled.groups.as_slice() else {
+    let [group] = m.general().groups.as_slice() else {
         panic!("expected one normalized view")
     };
     assert!(group.stream_index().is_none() && group.shift_plan().is_none());
@@ -2138,7 +2156,7 @@ fn one_posting_retains_each_shift_alias_once() {
         .add_expression(5, P::NORMALIZE, "sffi")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(group.shift_plan().is_some() && group.single_posting_literals());
     check_proofs(
         &m,
@@ -2154,7 +2172,7 @@ fn alternatives_and_companions_can_still_improve_a_literal_span() {
         .add_literal(3, P::NORMALIZE, "abc")
         .build()
         .unwrap();
-    assert!(!m.compiled.groups[0].single_posting_literals());
+    assert!(!m.general().groups[0].single_posting_literals());
     check_proofs(&m, "XY ABC", &[(2, "XY"), (3, "ABC")]);
 
     let both = P::NORMALIZE | P::DELETE;
@@ -2164,7 +2182,7 @@ fn alternatives_and_companions_can_still_improve_a_literal_span() {
         .build()
         .unwrap();
     let text = "Ａ™b ab";
-    let groups = m.compiled.input_groups(text, None, false);
+    let groups = m.general().input_groups(text, None, false);
     assert_eq!(groups.len(), 2);
     assert!(groups.iter().all(|group| group.single_posting_literals()));
     // Ordinary finds ab later. Compact finds it earlier but never sees tm.
@@ -2183,14 +2201,14 @@ fn ascii_rejection_requires_every_compiled_alternative_to_need_unicode() {
             .unwrap()
     };
     let m = build("d山|x树");
-    assert!(matches!(m.compiled.input, InputPlan::NeedsNonAscii));
+    assert!(matches!(m.general().input, InputPlan::NeedsNonAscii));
     let ascii = "ABC".repeat(2048);
     assert!(checked_positions(&m, &ascii).is_empty());
     let hits = checked_positions(&m, &format!("{ascii}A猫"));
     assert_eq!((hits[0].id, hits[0].start), (1, ascii.len()));
     for spelling in ["猫|ok", "ＯＫ"] {
         let m = build(spelling);
-        assert!(!matches!(m.compiled.input, InputPlan::NeedsNonAscii));
+        assert!(!matches!(m.general().input, InputPlan::NeedsNonAscii));
         assert_eq!(checked_positions(&m, "OK")[0].id, 4);
     }
 }
@@ -2226,7 +2244,7 @@ fn normalized_literal_positions_match_projection_across_edits_and_suffixes() {
         "猫犬x㍿",
     ];
     let actual = docs.map(|s| checked_positions(&m, s));
-    let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+    let group = &mut m.general_mut().groups[0];
     assert!(
         Arc::get_mut(&mut group.dictionary)
             .unwrap()
@@ -2289,7 +2307,7 @@ fn compact_literals_keep_the_first_valid_hit_per_subscriber() {
         "银行银行银行",
         "----",
     ];
-    assert!(m.compiled.compact_literals(docs[0]).is_some());
+    assert!(m.general().compact_literals(docs[0]).is_some());
     let actual = docs.map(|s| checked_positions(&m, s));
     let spans = |i: usize| {
         actual[i]
@@ -2300,7 +2318,7 @@ fn compact_literals_keep_the_first_valid_hit_per_subscriber() {
     assert_eq!(spans(0), [(1, 7, 13), (2, 0, 7)]);
     assert_eq!(spans(1), [(3, 5, 9), (4, 0, 5), (7, 0, 5)]);
     assert_eq!(spans(5), [(5, 3, 6), (6, 0, 9)]);
-    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    m.general_mut().input = InputPlan::Separate;
     assert_eq!(actual, docs.map(|s| checked_positions(&m, s)));
 
     for rule in ["c-ard", "card|ar"] {
@@ -2309,7 +2327,7 @@ fn compact_literals_keep_the_first_valid_hit_per_subscriber() {
             .add_literal(2, d, "card")
             .build()
             .unwrap();
-        assert!(m.compiled.compact_literals("C-ARD").is_none());
+        assert!(m.general().compact_literals("C-ARD").is_none());
     }
 }
 
@@ -2328,7 +2346,7 @@ fn complete_scans_keep_aliases_across_the_byte_lane_threshold() {
             })
             .build()
             .unwrap();
-        let group = &m.compiled.groups[0];
+        let group = &m.general().groups[0];
         assert!(group.prefer_byte_scan);
         for len in [
             crate::search::MIN_EVIDENCE_BYTES - 1,
@@ -2389,7 +2407,7 @@ fn normalized_masks_keep_late_vetoes_and_replay_expansions() {
         assert!(actual[1].is_empty());
         assert_eq!(actual[2].len(), 1);
         assert_eq!(actual[2][0].id, 2);
-        let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+        let group = &mut m.general_mut().groups[0];
         assert!(group.local_masks().is_some());
         assert!(
             Arc::get_mut(&mut group.dictionary)
@@ -2418,7 +2436,7 @@ fn folded_masks_require_complete_evidence_for_absence_and_vetoes() {
         builder = builder.add_literal(10 + i as u32, P::NORMALIZE, *term);
     }
     let m = builder.build().unwrap();
-    let group = m.compiled.direct_majority().unwrap();
+    let group = m.general().direct_majority().unwrap();
     assert!(group.ascii_folded && group.local_masks().is_some());
     let crossing = format!("{}BAＮK", ".".repeat(126));
     let late = format!("CARD{}ＳTOP", ".".repeat(160));
@@ -2454,7 +2472,7 @@ fn normalized_anchor_masks_use_the_local_position_plan() {
         })
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(group.local_anchors().is_some());
     assert!(group.local_masks().is_some());
     assert!(group.targets.is_empty());
@@ -2487,7 +2505,7 @@ fn scalar_first_proofs_keep_earlier_competitors_and_projected_ties() {
         ("西", None),
         ("北", Some(2)),
     ];
-    let group = m.compiled.direct_majority().unwrap();
+    let group = m.general().direct_majority().unwrap();
     assert!(group.local_masks().is_some() && group.normalized.is_some());
     let snapshot = |m: &Matcher| {
         docs.map(|(s, id)| {
@@ -2496,7 +2514,7 @@ fn scalar_first_proofs_keep_earlier_competitors_and_projected_ties() {
         })
     };
     let hits = snapshot(&m);
-    let group = &mut Arc::get_mut(&mut m.compiled).unwrap().groups[0];
+    let group = &mut m.general_mut().groups[0];
     Arc::get_mut(&mut group.dictionary).unwrap().normalized = None;
     assert_eq!(snapshot(&m), hits);
 }
@@ -2515,7 +2533,7 @@ fn folded_postings_keep_raw_aliases_across_projection_replay() {
         .build()
         .unwrap();
     assert!(
-        m.compiled
+        m.general()
             .folded_literals("Σ猫")
             .unwrap()
             .normalized
@@ -2536,7 +2554,7 @@ fn folded_postings_keep_raw_aliases_across_projection_replay() {
         expected[2].iter().map(|m| m.id).collect::<Vec<_>>(),
         [4, 6, 8]
     );
-    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    m.general_mut().input = InputPlan::Separate;
     assert_eq!(expected, docs.map(|s| checked_positions(&m, s)));
 }
 
@@ -2550,7 +2568,7 @@ fn independent_literals_emit_each_alias_once_alongside_expressions() {
         .build()
         .unwrap();
     assert!(
-        m.compiled
+        m.general()
             .groups
             .iter()
             .any(|group| group.local_literal_ids())
@@ -2574,7 +2592,7 @@ fn normalized_literal_witness_and_leftmost_cross_block_cuts() {
         .add_literal(3, P::NORMALIZE, "大見学者")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     for n in [0, 63, 4094, 16384] {
         let pad = format!("。{}", " ".repeat(n));
         let tail = "。".repeat(1500);
@@ -2602,7 +2620,7 @@ fn normalized_long_literals_keep_earlier_prefixes_and_crossing_edits() {
         .unwrap();
     let dense = "猫空".repeat(800);
     let sparse = "空甲".repeat(800);
-    let group = &matcher.compiled.groups[0];
+    let group = &matcher.general().groups[0];
     if group.starts.is_some() {
         let (_, offset) = group.normalized_literal_start(&sparse).unwrap();
         assert_eq!(offset, sparse.len());
@@ -2667,7 +2685,7 @@ fn direct_position_masks_keep_shared_conditions_and_late_vetoes() {
         .add_expression(99, P::NORMALIZE, "猫&山")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     let masks = group.local_masks().unwrap();
     assert!(masks.direct_positions);
     let mut spans = [(0, 0); 64];
@@ -2690,7 +2708,7 @@ fn direct_position_masks_preserve_first_spans_at_capacity() {
             b = b.add_expression(i, P::NONE, format!("common&x{i:02}"));
         }
         let m = b.build().unwrap();
-        let g = &m.compiled.groups[0];
+        let g = &m.general().groups[0];
         assert_eq!(g.local_masks().unwrap().direct_positions, size == 64);
         check_proofs(&m, "x63 common x63", &[(63, "x63 common")]);
     }
@@ -2727,19 +2745,21 @@ fn ascii_subset_keeps_original_subscribers_and_unicode_expansions() {
     ];
     let snapshot = |m: &Matcher| texts.map(|s| checked_positions(m, s));
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.ascii_literals().is_some());
+        assert!(m.general().ascii_literals().is_some());
         assert_eq!(
-            m.compiled.input_groups("card", None, true)[0].rules.len(),
+            m.general().input_groups("card", None, true)[0].rules.len(),
             5
         );
         assert_eq!(
-            m.compiled.input_groups("card猫", None, true)[0].rules.len(),
+            m.general().input_groups("card猫", None, true)[0]
+                .rules
+                .len(),
             8
         );
     }
     check_proofs(&m, "CARD", &[(3, "CARD"), (31, "CARD")]);
     let actual = snapshot(&m);
-    Arc::get_mut(&mut m.compiled).unwrap().input = InputPlan::Separate;
+    m.general_mut().input = InputPlan::Separate;
     assert_eq!(actual, snapshot(&m));
 }
 
@@ -2752,8 +2772,11 @@ fn ascii_subset_counts_spellings_and_preserves_long_witnesses() {
         .unwrap();
     let long = format!("BANK{}", ".".repeat(crate::search::MIN_BLOCK_BYTES));
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.ascii_literals().is_some());
-        assert_eq!(m.compiled.input_groups(&long, None, true)[0].rules.len(), 2);
+        assert!(m.general().ascii_literals().is_some());
+        assert_eq!(
+            m.general().input_groups(&long, None, true)[0].rules.len(),
+            2
+        );
     }
     check_proofs(&m, &long, &[(7, "BANK")]);
     check_proofs(&m, "CASH bank", &[(7, "CASH")]);
@@ -2783,7 +2806,7 @@ fn stable_literal_probes_retry_expansions_and_preserve_aliases() {
         b = b.add_literal(i as u32, P::NORMALIZE, word);
     }
     let m = b.build().unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     #[cfg(target_arch = "x86_64")]
     assert_eq!(
         group.source_prefix().is_some(),
@@ -2841,7 +2864,7 @@ fn source_alternatives_retry_only_missing_ids_and_keep_earliest_positions() {
         .add_expression(2, P::NORMALIZE, "日历|日历表")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(!group.single_posting_literals());
     #[cfg(target_arch = "x86_64")]
     assert_eq!(
@@ -2905,7 +2928,7 @@ fn short_literal_retries_preserve_prior_output_and_every_alias() {
             b = b.add_literal(id + 100, P::NORMALIZE, format!("词{id}"));
         }
         let m = b.build().unwrap();
-        assert!(m.compiled.aligned_literal_plan());
+        assert!(m.general().aligned_literal_plan());
         let limit = crate::search::MIN_EVIDENCE_BYTES;
         for len in [64, 127, 128, 129, limit - 1, limit, limit + 1] {
             let pad = ".".repeat(len - "天气天气㏠历".len());
@@ -2960,8 +2983,8 @@ fn aligned_literal_rows_keep_late_unicode_and_ascii_subsets_separate() {
     }
     let m = builder.build().unwrap();
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.ascii_literals().is_some());
-        assert!(m.compiled.aligned_literal_plan());
+        assert!(m.general().ascii_literals().is_some());
+        assert!(m.general().aligned_literal_plan());
     }
     for len in [63, 64, 65, 103, 127, 252, 359, 384] {
         let pad = " ".repeat(len);
@@ -2981,7 +3004,7 @@ fn aligned_literal_retry_spans_both_sides_of_one_expansion() {
         .add_literal(3, P::NORMALIZE, "日历")
         .build()
         .unwrap();
-    assert!(m.compiled.aligned_literal_plan());
+    assert!(m.general().aligned_literal_plan());
     check_proofs(
         &m,
         "猫猫a㏠历",
@@ -2997,7 +3020,7 @@ fn alternatives_can_improve_positions_after_every_id_is_proved() {
         .add_expression(9, P::NORMALIZE, "乙丙|明天")
         .build()
         .unwrap();
-    assert!(m.compiled.aligned_alternatives());
+    assert!(m.general().aligned_alternatives());
     for _ in 0..2 {
         check_proofs(&m, "甲乙丙㏠", &[(7, "甲乙丙㏠"), (8, "乙丙"), (9, "乙丙")]);
         check_proofs(&m, "明天乙丙", &[(7, "乙丙"), (8, "乙丙"), (9, "明天")]);
@@ -3014,7 +3037,7 @@ fn alternatives_compare_original_intervals_and_isolate_rows() {
         .add_expression(u32::MAX, P::NORMALIZE, "i|ffix|猫")
         .build()
         .unwrap();
-    assert!(m.compiled.aligned_literal_plan());
+    assert!(m.general().aligned_literal_plan());
     check_proofs(&m, "ﬃx", &[(u32::MAX, "ﬃ")]);
     let mut ids = vec![u32::MAX];
     let mut hits = m.find_all("猫");
@@ -3048,7 +3071,7 @@ fn ascii_alternatives_use_global_rule_indices() {
         .build()
         .unwrap();
     if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.compiled.ascii_literals().is_some());
+        assert!(m.general().ascii_literals().is_some());
     }
     for (text, first) in [("APPLEPIEX", "APPLEPIEX"), ("CASH PIE", "CASH")] {
         check_proofs(
@@ -3086,7 +3109,7 @@ fn rule_positions_settle_only_without_interior_alternatives() {
     ] {
         let m = build(expr);
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            assert!(m.compiled.first_alternative_positions(), "{expr}");
+            assert!(m.general().first_alternative_positions(), "{expr}");
         }
         let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
         assert_eq!(&text[hit.start..hit.end], expected);
@@ -3098,7 +3121,7 @@ fn rule_positions_settle_only_without_interior_alternatives() {
         ("i|ffia", "ﬃa", "ﬃ"),
     ] {
         let m = build(expr);
-        assert!(!m.compiled.first_alternative_positions(), "{expr}");
+        assert!(!m.general().first_alternative_positions(), "{expr}");
         let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
         assert_eq!(&text[hit.start..hit.end], expected);
         checked_positions(&m, text);
@@ -3155,7 +3178,7 @@ fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
             .build()
             .unwrap();
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            assert_eq!(matcher.compiled.first_alternative_positions(), settled);
+            assert_eq!(matcher.general().first_alternative_positions(), settled);
         }
         for _ in 0..2 {
             check_proofs(
@@ -3187,7 +3210,7 @@ fn direct_position_masks_bound_guarded_facts_even_with_shared_spellings() {
             b = b.add_expression(32, P::NONE, "word00~stop00");
         }
         let m = b.build().unwrap();
-        let group = &m.compiled.groups[0];
+        let group = &m.general().groups[0];
         assert_eq!(group.literal_count(), 64);
         assert_eq!(group.view_masks().unwrap().direct_positions, !extra);
         check_proofs(&m, "word31 word00 stop00", &[(31, "word31")]);
@@ -3211,7 +3234,7 @@ fn wide_literal_views_preserve_shared_rows_and_normalization_edits() {
         b = b.add_expression(100 + i, P::NORMALIZE, format!("{initial}岸|{initial}湖"));
     }
     let m = b.build().unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(group.literal_count() > 1024);
     #[cfg(target_arch = "x86_64")]
     if std::is_x86_feature_detected!("avx2") {

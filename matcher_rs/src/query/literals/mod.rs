@@ -9,7 +9,7 @@ pub(super) use first::visit_first_literal;
 use super::{Goal, LiteralBits, Seen, stream::Stream};
 use crate::{
     Match, RuleId,
-    compiler::{Compiled, FoldedLiterals, Group, LiteralSubscriber},
+    compiler::{FoldedLiterals, GeneralRules, Group, LiteralSubscriber},
     views::{Projected, Transform},
 };
 
@@ -123,7 +123,7 @@ struct ShortView<'a> {
     text: &'a str,
 }
 
-impl Compiled {
+impl GeneralRules {
     #[inline]
     pub(super) fn try_short_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
         if text.len() >= crate::search::MIN_EVIDENCE_BYTES || !self.aligned_literal_plan() {
@@ -141,7 +141,7 @@ impl Compiled {
             let group = row.group;
             if let Some(masks) = group.literal_masks() {
                 let proved = self.short_mask(row, masks, false, |_, _, _| {});
-                let rules = self.general_rules();
+                let rules = &self.rules;
                 out.extend(super::evaluate::mask_rules(group, proved).map(|i| rules[i].id()));
                 return;
             }
@@ -152,7 +152,7 @@ impl Compiled {
                 let [patterns, ids, ..] = &mut bits.rules;
                 // A reduced ASCII view has fewer possible witnesses but
                 // its rule ordinals still index the entire dictionary.
-                let mut fresh = short_set(self.rule_count(), ids);
+                let mut fresh = short_set(self.rules.len(), ids);
                 let start = out.len();
                 self.short_postings(row, false, patterns, |i, hit, count| {
                     if fresh(i) {
@@ -185,7 +185,7 @@ impl Compiled {
             if self.first_alternative_positions()
                 && let Some(masks) = group.literal_masks()
             {
-                let rules = self.general_rules();
+                let rules = &self.rules;
                 self.short_mask(row, masks, true, |new, span, view| {
                     if new == 0 {
                         return;
@@ -250,7 +250,7 @@ impl Compiled {
         mut emit: impl FnMut(Match),
     ) {
         super::LITERAL_BITS.with_borrow_mut(|bits| {
-            let mut fresh = short_set(self.rule_count(), &mut bits.rules[0]);
+            let mut fresh = short_set(self.rules.len(), &mut bits.rules[0]);
             let mut left = row.group.rules.len();
             self.short_scan(row, positions, |pattern, span, view| {
                 let posting = postings[pattern];
@@ -437,9 +437,6 @@ impl Compiled {
         bits: &mut LiteralBits,
         output: &mut Vec<RuleId>,
     ) {
-        if let Some(rules) = self.plain_rules() {
-            return rules.all_ids(text, bits, output);
-        }
         if let Some(plan) = self.folded_literals(text) {
             return plan.collect(text, &mut |hit| output.push(hit.id));
         }
@@ -452,7 +449,7 @@ impl Compiled {
             }
             return;
         }
-        let rule_count = self.rule_count();
+        let rule_count = self.rules.len();
         let mut seen = Seen::new(rule_count, &mut bits.rules[0]);
         let mut delivered = 0usize;
         let mut groups = self.query_groups(text, None, false).peekable();

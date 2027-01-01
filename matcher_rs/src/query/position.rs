@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     Match,
-    compiler::{Compiled, Evidence, Group, PositionCheck},
+    compiler::{Evidence, GeneralRules, Group, PositionCheck},
     views::{Projected, Transform},
 };
 
@@ -54,9 +54,9 @@ impl<'a> LiteralPositions<'a> {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     pub(crate) fn first(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if text.len() >= super::frontier::MIN_INPUT
             && self.starts.is_some()
             && let Some(hit) = self.check_starts(text, scratch)
@@ -101,7 +101,7 @@ impl Compiled {
     }
 
     fn first_proof(&self, text: &str, scratch: &mut Scratch) -> Option<Match> {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
             && group.guarded_single_literal().is_some()
@@ -198,7 +198,7 @@ impl Compiled {
         let Some(proved) = masks.positions(group, text, &mut spans) else {
             return false;
         };
-        let rules = self.general_rules();
+        let rules = &self.rules;
         for id in super::evaluate::mask_rules(group, proved) {
             let rule = &rules[id];
             let mut start = u16::MAX;
@@ -217,7 +217,7 @@ impl Compiled {
     }
 
     pub(super) fn emit_positions(&self, scratch: &Scratch, mut emit: impl FnMut(Match)) {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         for (fact, initial) in scratch.ranges.iter() {
             let mut bounds = *initial;
             let result = match self.facts.position_check(fact) {
@@ -275,7 +275,7 @@ impl Compiled {
         scratch: &mut Scratch,
         mut emit: impl FnMut(Match),
     ) {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         let mut literal = None;
         let stage = self.shared_prefixes.projection_stage(text);
         let mut prefix = None;

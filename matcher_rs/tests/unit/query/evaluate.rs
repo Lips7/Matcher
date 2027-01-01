@@ -1,4 +1,4 @@
-use super::{Compiled, Scratch};
+use super::{GeneralRules, Scratch};
 use crate::{RuleKind, Transform, compiler::RuleSpec};
 use std::ops::ControlFlow;
 
@@ -13,11 +13,10 @@ fn rule(id: u32, transform: Transform, text: &str) -> RuleSpec<'_> {
 
 #[test]
 fn completed_raw_group_can_settle_a_veto_before_normalization() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(17, Transform::NONE, r"\bFoo\b~STOP"),
         rule(31, Transform::NORMALIZE, "foo&bar"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.combined_index().is_some());
     let mut scratch = Scratch::new();
     let pad = ".".repeat(4096);
@@ -51,14 +50,14 @@ fn completed_raw_group_can_settle_a_veto_before_normalization() {
 
 #[test]
 fn companion_view_can_still_supply_the_veto() {
-    let c = Compiled::build(vec![rule(17, Transform::DELETE, r"\bFoo\b~STOP")]).unwrap();
+    let c = GeneralRules::fixture(vec![rule(17, Transform::DELETE, r"\bFoo\b~STOP")]);
     assert!(c.combined_index().is_none());
     let pad = ".".repeat(4096);
     assert_eq!(c.find_any(&format!("Foo{pad}stop")), Some(17));
     assert_eq!(c.find_any(&format!("Foo{pad}S.T.O.P")), None);
 }
 
-fn check_ids(compiled: &Compiled, text: &str, expected: &[u32]) {
+fn check_ids(compiled: &GeneralRules, text: &str, expected: &[u32]) {
     let mut ids = Vec::new();
     compiled.append_match_ids(text, &mut ids);
     ids.sort_unstable();
@@ -88,7 +87,7 @@ fn shared_vetoes_still_reach_other_rule_blocks() {
                 rule(id, view, expr)
             })
             .collect();
-        let c = Compiled::build(specs).unwrap();
+        let c = GeneralRules::fixture(specs);
         assert!(c.facts.masks.is_some());
         assert!(!c.joint_fold().unwrap().early_witness);
         check_ids(&c, "go one", &[]);
@@ -115,13 +114,12 @@ fn shared_vetoes_still_reach_other_rule_blocks() {
 
 #[test]
 fn joined_masks_keep_aliases_counts_and_opposite_uses_separate() {
-    let mut c = Compiled::build(vec![
+    let mut c = GeneralRules::fixture(vec![
         rule(2, Transform::NONE, r"\bCat\b|kit&ß~DENY"),
         rule(7, Transform::NORMALIZE, r"\bcat\b|kit&s{2}~deny"),
         rule(11, Transform::NONE, "DENY~ß"),
         rule(21, Transform::NORMALIZE, r"deny~\bcat\b|kit"),
-    ])
-    .unwrap();
+    ]);
     assert!(!c.combined_index().unwrap().raw_words.is_empty());
     let cases: &[(&str, &[u32])] = &[
         ("Cat ß", &[2, 7]),
@@ -147,11 +145,10 @@ fn joined_masks_keep_aliases_counts_and_opposite_uses_separate() {
 
 #[test]
 fn fourth_required_fact_keeps_the_ordinary_joined_scan() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(12, Transform::NONE, r"\bone\b&two&three&four~stop"),
         rule(31, Transform::NORMALIZE, r"\bhelp\b&me"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.joint_fold().is_some());
     assert!(c.facts.masks.is_none());
     check_ids(&c, "one two three HELP ME", &[31]);
@@ -161,11 +158,10 @@ fn fourth_required_fact_keeps_the_ordinary_joined_scan() {
 
 #[test]
 fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(17, Transform::NONE, "foo{2,}~stop"),
         rule(31, Transform::NORMALIZE, "foo&bar"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.combined_index().unwrap().raw_words.is_empty());
     assert!(c.groups[0].local_masks().is_none());
     let pad = ".".repeat(1536);
@@ -182,7 +178,7 @@ fn stable_spelling_can_finish_a_counted_veto_in_the_raw_scope() {
 
 #[test]
 fn block_selection_depends_on_shared_words_not_dictionary_size() {
-    fn build(n: usize, make: impl Fn(usize) -> String) -> Compiled {
+    fn build(n: usize, make: impl Fn(usize) -> String) -> GeneralRules {
         let expressions = (0..n).map(make).collect::<Vec<_>>();
         let rules = expressions
             .iter()
@@ -196,7 +192,7 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
                 rule(i as u32 + 1, view, text)
             })
             .collect();
-        let compiled = Compiled::build(rules).unwrap();
+        let compiled = GeneralRules::fixture(rules);
         assert!(compiled.joint_fold().is_some() || compiled.combined_index().is_some());
         compiled
     }
@@ -227,7 +223,7 @@ fn block_selection_depends_on_shared_words_not_dictionary_size() {
 fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
     for remap in [false, true] {
         let exact = if remap { r"\bCat\b" } else { r"\bcat\b" };
-        let c = Compiled::build(vec![
+        let c = GeneralRules::fixture(vec![
             rule(1, Transform::NONE, exact),
             rule(2, Transform::NORMALIZE, r"\bdog\b"),
             rule(3, Transform::NONE, "moon~exit"),
@@ -235,8 +231,7 @@ fn folded_source_witness_checks_both_edges_and_discards_speculative_evidence() {
             rule(5, Transform::NONE, "aa{2,}&red"),
             rule(6, Transform::NORMALIZE, "ss{2,}"),
             rule(7, Transform::NORMALIZE, "café&blue"),
-        ])
-        .unwrap();
+        ]);
         let group = if remap {
             c.combined_index().unwrap()
         } else {
@@ -299,10 +294,10 @@ fn position_checks_keep_shared_candidates_and_late_vetoes() {
         .build()
         .unwrap();
     let check = |id| {
-        let compiled = m.compiled.general_rules();
+        let compiled = &m.general().rules;
         let rule = compiled.iter().position(|r| r.id() == id).unwrap();
-        let fact = m.compiled.facts.conditions(compiled, rule)[0];
-        m.compiled.facts.position_check(fact)
+        let fact = m.general().facts.conditions(compiled, rule)[0];
+        m.general().facts.position_check(fact)
     };
     assert!(matches!(check(17), PositionCheck::General));
     assert!(matches!(
@@ -364,7 +359,7 @@ fn position_checks_distinguish_earliest_anchor_from_completion() {
 #[test]
 fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
     for transform in [Transform::NONE, Transform::NORMALIZE] {
-        let c = Compiled::build(vec![
+        let c = GeneralRules::fixture(vec![
             rule(19, transform, "a|aa{3,}~deny"),
             rule(45, transform, "go&a|aa{0,2}"),
             rule(99, transform, "pin{3,}~cancel"),
@@ -372,8 +367,7 @@ fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
             rule(501, transform, "seen{3,}"),
             // Four positive terms keep the generic evaluator under test.
             rule(502, transform, "never&alpha&beta&gamma"),
-        ])
-        .unwrap();
+        ]);
         assert!(c.counted_index().is_none());
         let mut scratch = Scratch::default();
         for pad in [0, 62, 383, 4095, 8191] {
@@ -396,12 +390,11 @@ fn counted_ids_keep_overlaps_and_opposite_polarity_without_spans() {
 #[test]
 fn single_pipeline_counted_proofs_preserve_case_overlap_and_late_vetoes() {
     for transform in [Transform::NONE, Transform::NORMALIZE] {
-        let c = Compiled::build(vec![
+        let c = GeneralRules::fixture(vec![
             rule(17, transform, "PIN{3,}~stop"),
             rule(103, transform, "a|aa{3,}~snow"),
             rule(207, transform, "go&PIN{0,2}"),
-        ])
-        .unwrap();
+        ]);
         assert!(c.counted_index().is_some());
         assert!(c.facts.masks.is_none());
         let mut scratch = Scratch::default();
@@ -429,20 +422,19 @@ fn single_pipeline_counted_proofs_preserve_case_overlap_and_late_vetoes() {
 
 #[test]
 fn single_veto_still_uses_its_deferred_check() {
-    let c = Compiled::build(vec![rule(7, Transform::NONE, "x{3,}~stop")]).unwrap();
+    let c = GeneralRules::fixture(vec![rule(7, Transform::NONE, "x{3,}~stop")]);
     assert!(c.counted_index().is_none());
 }
 
 #[test]
 fn guarded_counts_merge_aliases_once_and_revisit_later_edges() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(1, Transform::NORMALIZE, r"\bA|a\b{2}~deny"),
         rule(2, Transform::NORMALIZE, r"\ba\b{2,}~deny"),
         rule(3, Transform::NORMALIZE, r"go&\ba\b{0,1}"),
         rule(4, Transform::NORMALIZE, r"\bt|m\b{2}~deny"),
         rule(5, Transform::NORMALIZE, r"\ba|aa\b{2}~deny"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.counted_index().is_some());
     for pad in [0, 4096] {
         for (text, expected) in [
@@ -467,11 +459,10 @@ fn guarded_counts_merge_aliases_once_and_revisit_later_edges() {
 
 #[test]
 fn guarded_counts_keep_raw_and_normalized_neighbors_separate() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(1, Transform::NONE, r"\b猫\b{3,}~烟"),
         rule(2, Transform::NORMALIZE, r"\b猫\b{3,}~烟"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.counted_index().is_none());
     check_ids(&c, "™猫™ ™猫™ ™猫™", &[1]);
     check_ids(&c, "猫 猫 猫", &[1, 2]);
@@ -492,7 +483,7 @@ fn long_counted_views_retire_only_after_all_subscribers_finish() {
             text: format!("x{i:03}~z{i:03}").into(),
         });
     }
-    let c = Compiled::build(specs).unwrap();
+    let c = GeneralRules::fixture(specs);
     assert!(c.counted_index().is_some());
     for n in [0, 4096, 8192] {
         let text = format!("go aa {} x005 x069 x069", " ".repeat(n));
@@ -506,12 +497,11 @@ fn long_counted_views_retire_only_after_all_subscribers_finish() {
 #[test]
 fn complete_id_queries_can_pack_rules_with_early_witnesses() {
     for transform in [Transform::NONE, Transform::NORMALIZE] {
-        let c = Compiled::build(vec![
+        let c = GeneralRules::fixture(vec![
             rule(7, transform, "x{3,}"),
             rule(8, transform, "y~z"),
             rule(9, transform, "y&x{1,2}"),
-        ])
-        .unwrap();
+        ]);
         let (group, _) = c.counted_index().unwrap();
         assert!(group.early_witness);
         let mut scratch = Scratch::default();
@@ -544,7 +534,7 @@ fn counted_id_output_includes_the_last_partial_block() {
                 text: format!("x{i:03}~z{i:03}").into(),
             });
         }
-        let c = Compiled::build(specs).unwrap();
+        let c = GeneralRules::fixture(specs);
         assert_eq!(c.counted_index().is_some(), size <= 128);
         check_ids(&c, &format!("aaa x{size:03}"), &[1, 3 * size]);
         check_ids(&c, &format!("aaa x{size:03} z{size:03}"), &[1]);
@@ -553,13 +543,12 @@ fn counted_id_output_includes_the_last_partial_block() {
 
 #[test]
 fn counted_edges_share_a_spelling_without_retiring_other_classes() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(10, Transform::NONE, r"\bx{2,}~deny"),
         rule(20, Transform::NONE, r"x\b{2,}~deny"),
         rule(30, Transform::NONE, "x{3,}~deny"),
         rule(40, Transform::NONE, r"\bx\b{2,}~deny"),
-    ])
-    .unwrap();
+    ]);
     assert!(c.counted_index().is_some());
     for n in [3, 1400] {
         let head = "ax ".repeat(n);
@@ -582,7 +571,7 @@ fn guarded_rows_keep_direct_subscribers_outside_the_counter_budget() {
                 text: format!(r"\bx{i:03}\b~deny{i:03}").into(),
             });
         }
-        let c = Compiled::build(rules).unwrap();
+        let c = GeneralRules::fixture(rules);
         assert_eq!(c.counted_index().is_some(), size <= 128);
         check_ids(&c, &format!("a a x{size:03}"), &[1, size]);
         check_ids(&c, &format!("a xa x{size:03}y"), &[]);
@@ -600,7 +589,7 @@ fn guarded_row_ordinals_above_a_word_never_alias_lower_rows() {
             text: format!(r"\bx{id:03}\b{{2}}~stop").into(),
         })
         .collect();
-    let c = Compiled::build(specs).unwrap();
+    let c = GeneralRules::fixture(specs);
     assert!(c.counted_index().is_some());
     let mut text = " ".repeat(4096);
     for id in 1..=17 {
@@ -613,12 +602,11 @@ fn guarded_row_ordinals_above_a_word_never_alias_lower_rows() {
 
 #[test]
 fn position_delivery_retires_only_after_all_subscribers_accept() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(1, Transform::NONE, "cat{2,}~deny"),
         rule(2, Transform::NONE, r"\bcat\b{3,}~stop"),
         rule(3, Transform::NONE, "cat{4,}~gone"),
-    ])
-    .unwrap();
+    ]);
     let group = &c.groups[0];
     let mut scratch = Scratch::new();
     // The first two occurrences contribute only to unguarded counts.
@@ -651,20 +639,18 @@ fn position_delivery_retires_only_after_all_subscribers_accept() {
 
 #[test]
 fn retiring_a_spelling_preserves_other_starts_and_edge_classes() {
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(1, Transform::NONE, "a|baaaa{2,}~x"),
         rule(2, Transform::NONE, "dog~no"),
-    ])
-    .unwrap();
+    ]);
     let hit = c.find("baaaa").unwrap();
     assert_eq!((hit.id, hit.start, hit.end), (1, 0, 5));
 
-    let c = Compiled::build(vec![
+    let c = GeneralRules::fixture(vec![
         rule(1, Transform::NONE, r"\ba{2}~x"),
         rule(2, Transform::NONE, r"a\b{2,}~y"),
         rule(3, Transform::NONE, r"\ba\b~z"),
-    ])
-    .unwrap();
+    ]);
     let mut scratch = Scratch::new();
     let mut hits = Vec::new();
     for (text, first) in [("aX Xa a", true), ("aX Xa a a", false), ("aX Xa a", true)] {
@@ -682,7 +668,7 @@ fn retiring_a_spelling_preserves_other_starts_and_edge_classes() {
 
 #[test]
 fn a_settled_alternative_cannot_complete_a_later_condition() {
-    let c = Compiled::build(vec![rule(1, Transform::NONE, "a|b{2,}&z")]).unwrap();
+    let c = GeneralRules::fixture(vec![rule(1, Transform::NONE, "a|b{2,}&z")]);
     assert!(c.direct_proofs());
     for n in [6, 512, 8192] {
         let text = format!("aab{}z", ".".repeat(n));

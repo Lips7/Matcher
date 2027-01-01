@@ -2,7 +2,7 @@ use std::ops::{ControlFlow, Range};
 
 use super::position::{Bounds, SegmentPosition};
 use crate::{
-    compiler::{Compiled, Group, LocalRuleIndex},
+    compiler::{GeneralRules, Group, LocalRuleIndex},
     views::{CACHE_BYTES, ProjectionBuffer},
 };
 
@@ -83,7 +83,7 @@ impl Ids {
     }
 
     #[inline]
-    pub(super) fn mask_fact(&mut self, compiled: &Compiled, fact: usize) {
+    pub(super) fn mask_fact(&mut self, compiled: &GeneralRules, fact: usize) {
         let hits = &compiled.facts.masks.as_ref().unwrap().hits;
         let mut hit = hits[fact];
         // One word is an idempotent OR. Follow a shared chain at most
@@ -117,7 +117,7 @@ impl Ids {
     #[inline]
     pub(super) fn notify(
         &mut self,
-        compiled: &Compiled,
+        compiled: &GeneralRules,
         fact: usize,
         witness: bool,
     ) -> ControlFlow<usize> {
@@ -136,7 +136,7 @@ impl Ids {
             return ControlFlow::Continue(());
         }
         if witness {
-            let rules = compiled.general_rules();
+            let rules = &compiled.rules;
             for id in facts.nominees(fact) {
                 let rule = &rules[id];
                 if rule.has_negative {
@@ -165,9 +165,9 @@ impl Ids {
 
     pub(super) fn matching_indices<'a>(
         &'a self,
-        compiled: &'a Compiled,
+        compiled: &'a GeneralRules,
     ) -> impl Iterator<Item = usize> + 'a {
-        let rules = compiled.general_rules();
+        let rules = &compiled.rules;
         let facts = &compiled.facts;
         self.nominations
             .iter()
