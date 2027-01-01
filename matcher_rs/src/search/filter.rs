@@ -6,7 +6,7 @@ use super::{Hit, Index, Patterns, simd};
 pub(crate) struct Filter {
     pub(crate) index: Box<Index>,
     backend: simd::Backend,
-    tables: simd::Nibbles,
+    tables: simd::Triples,
     all: u64,
     pairs: u16,
 }
@@ -32,19 +32,23 @@ impl Filter {
         let Some(backend) = simd::Backend::detect() else {
             return Err(index);
         };
-        let mut tables = [[[0; 16]; 2]; 3];
+        let mut tables = [[0u8; 64]; 3];
         let mut pairs = 0u16;
         for (id, word) in words.iter().enumerate() {
-            // A two-byte spelling accepts every possible third byte.
             if word.len() == 2 {
                 pairs |= 1 << id;
-                for mask in tables[2].iter_mut().flatten() {
+                for mask in &mut tables[2] {
                     *mask |= 1 << (id % 8);
                 }
             }
             for (table, &b) in tables.iter_mut().zip(word.as_bytes()) {
-                table[0][usize::from(b & 15)] |= 1 << (id % 8);
-                table[1][usize::from(b >> 4)] |= 1 << (id % 8);
+                let bit = 1 << (id % 8);
+                if backend.rows() == 64 {
+                    table[usize::from(b & 63)] |= bit;
+                } else {
+                    table[usize::from(b & 15)] |= bit;
+                    table[16 + usize::from(b >> 4)] |= bit;
+                }
             }
         }
         Ok(Box::new(Self {

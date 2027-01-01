@@ -55,7 +55,7 @@ impl Backend {
         }
     }
 
-    pub(in crate::search) fn rows(self) -> usize {
+    pub(in crate::search) const fn rows(self) -> usize {
         match self.0 {
             Width::Ssse3 | Width::Avx2Slim => 16,
             Width::Avx2 => 32,
@@ -98,6 +98,7 @@ macro_rules! kernel {
             struct Bytes<const SLIM: bool>($v);
             impl<const SLIM: bool> Block for Bytes<SLIM> {
                 const LANES: usize = $lanes;
+                const ROWS: usize = if SLIM { 16 } else { Backend(Width::$width).rows() };
                 const PAIR_MULTIPLIER: u8 = Backend(Width::$width).multiplier();
                 #[inline(always)]
                 fn load(bytes: &[u8]) -> Self {

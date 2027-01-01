@@ -107,6 +107,10 @@ fn check_small(words: &[&str]) {
             "ababcà",
             "aj",
             "ajab",
+            "!\"",
+            "!\"#",
+            "!\"#abc",
+            "ᡢᡢᡢab",
             "播放音乐é",
             "猫音频",
         ] {

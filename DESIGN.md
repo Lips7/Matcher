@@ -748,12 +748,20 @@ transition rows use the exact class count, rounded only to the block boundary
 when sharing blocks.
 
 Packed dictionaries of 2–16 literals of 3–64 bytes can use a
-[three-byte nibble filter](matcher_rs/src/search/filter.rs) with a dense
+[three-byte candidate filter](matcher_rs/src/search/filter.rs) with a dense
 DFA. A shared prefix finder takes precedence. When the DFA already uses
 a selective byte search, the filter also admits two-byte words. These
 accept any third byte in their bucket. The scanner checks exact spellings
 and leaves the last possible two-byte start to the DFA. Other dictionaries
 with two-byte words keep their parallel DFA lanes.
+
+Each of the three bytes selects a mask of eight buckets. A backend
+with 64 table entries (VBMI or NEON) indexes by the low six bits
+of each byte. Narrower backends intersect two 16-entry masks per
+byte, one for each nibble. Both layouts use 192 bytes per filter and
+intersect all three masks. Bytes differing by 64 can alias on a wide
+table, just as words sharing a bucket can mix nibbles on a narrow
+one. Only a full spelling comparison establishes a hit.
 
 The filter skips an ASCII prefix when every word starts with a non-ASCII
 byte. It preserves absolute byte offsets and starts vector scanning without

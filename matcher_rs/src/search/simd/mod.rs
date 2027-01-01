@@ -23,6 +23,7 @@ const BITS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128
 
 pub(super) type Nibbles = [[[u8; 16]; 2]; 3];
 type Table = [u8; 64];
+pub(super) type Triples = [Table; 3];
 pub(super) type Pairs = [Table; 6];
 pub(super) type Prefix = [Table; 2];
 
@@ -70,11 +71,7 @@ mod fixed {
         }
 
         pub(in crate::search) fn rows(self) -> usize {
-            if cfg!(target_arch = "aarch64") {
-                64
-            } else {
-                16
-            }
+            Bytes::ROWS
         }
 
         #[inline(always)]
@@ -124,6 +121,7 @@ pub(super) const MULTIPLIER: u8 = if cfg!(target_arch = "aarch64") {
 
 pub(super) trait Block: Copy {
     const LANES: usize;
+    const ROWS: usize = 16;
     fn load(bytes: &[u8]) -> Self;
     // A backend with masked loads can probe a single short vector.
     fn partial<P: Probe>(_probe: &P, _bytes: &[u8]) -> Option<Self> {
@@ -147,6 +145,29 @@ pub(super) trait Probe {
     // Every offset is at most EXTRA. The caller supplies the same
     // number of valid starts in each load, even in a partial block.
     fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V;
+}
+
+impl Probe for Triples {
+    const EXTRA: usize = 2;
+    #[inline(always)]
+    fn candidates<V: Block>(&self, load: impl Fn(usize) -> V) -> V {
+        // A 64-entry lookup replaces both nibble shuffles. On smaller
+        // tables keep both nibbles to avoid excessive aliasing.
+        // Keep all vector operations in the backend's target-feature scope.
+        let [a, b, c] = [load(0), load(1), load(2)];
+        if V::ROWS == 64 {
+            // A zero second operand leaves the first index unchanged.
+            let zero = V::load(&[0; 64]);
+            a.pair(zero, &self[0])
+                .and(b.pair(zero, &self[1]))
+                .and(c.pair(zero, &self[2]))
+        } else {
+            let [x, y, z] = self;
+            a.nibbles(x.as_chunks::<16>().0.first_chunk().unwrap())
+                .and(b.nibbles(y.as_chunks::<16>().0.first_chunk().unwrap()))
+                .and(c.nibbles(z.as_chunks::<16>().0.first_chunk().unwrap()))
+        }
+    }
 }
 
 impl Probe for Nibbles {

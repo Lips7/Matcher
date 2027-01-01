@@ -61,12 +61,14 @@ fn available_scanners_preserve_bucket_bits_order_and_tails() {
             let data: [u8; 320] = std::array::from_fn(|_| byte());
             let nibbles: Nibbles =
                 std::array::from_fn(|_| std::array::from_fn(|_| std::array::from_fn(|_| byte())));
+            let triples: super::Triples = std::array::from_fn(|_| std::array::from_fn(|_| byte()));
             let pairs: Pairs = std::array::from_fn(|_| std::array::from_fn(|_| byte()));
             let prefix: Prefix = std::array::from_fn(|_| std::array::from_fn(|_| byte()));
             for len in (0..=75).chain(125..=195) {
                 let start = len % 64;
                 let bytes = &data[start..start + len];
                 compare(backend, &nibbles, bytes);
+                compare(backend, &triples, bytes);
                 compare(backend, &pairs, bytes);
                 compare(backend, &prefix, bytes);
             }
@@ -86,6 +88,7 @@ fn all_active_lanes_stop_at_the_last_complete_start() {
             // the pair and nibble filters. Padding cannot reach the visitor.
             let bytes = vec![0x80; len].into_boxed_slice();
             compare(backend, &[[[255; 16]; 2]; 3], &bytes);
+            compare(backend, &[[255; 64]; 3], &bytes);
             compare(backend, &[[255; 64]; 6], &bytes);
             compare(backend, &[[255; 64]; 2], &bytes);
         }

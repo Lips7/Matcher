@@ -11,6 +11,7 @@ fn lookup(table: &Table, row: Bytes) -> Bytes {
 
 impl Block for Bytes {
     const LANES: usize = 16;
+    const ROWS: usize = 64;
 
     #[inline(always)]
     fn load(bytes: &[u8]) -> Self {
