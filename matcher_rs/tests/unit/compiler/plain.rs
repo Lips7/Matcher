@@ -445,6 +445,69 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
 }
 
 #[test]
+fn packed_rows_release_scratch_before_collecting_folded_aliases() {
+    let matcher = (0..128)
+        .fold(Matcher::builder(), |b, i| {
+            b.add_literal(100 + i, Transform::NONE, format!("key{i:03}"))
+        })
+        .add_literal(1, Transform::NORMALIZE, "KEY000")
+        .add_literal(2, Transform::NORMALIZE, "fox")
+        .add_literal(300, Transform::NORMALIZE, "key000")
+        .build()
+        .unwrap();
+    #[cfg(feature = "serde")]
+    let matcher = {
+        let json = serde_json::to_string(&matcher).unwrap();
+        let restored: Matcher = serde_json::from_str(&json).unwrap();
+        assert!(matcher.compiled.rules().eq(restored.compiled.rules()));
+        restored
+    };
+    let packed = matcher.compiled.plain_rules().unwrap();
+    assert_eq!(packed.competing().unwrap().rules.len(), 3);
+
+    // Expected proofs in ID order, with byte offsets in the original row.
+    let long = format!("FOX key000{}", ".".repeat(crate::search::MIN_BLOCK_BYTES));
+    let cases = [
+        ("", vec![]),
+        ("missing", vec![]),
+        ("key127", vec![(227, 0, 6)]),
+        ("key000", vec![(1, 0, 6), (100, 0, 6), (300, 0, 6)]),
+        ("ＫＥＹ０００", vec![(1, 0, 18), (300, 0, 18)]),
+        ("猫FOX", vec![(2, 3, 6)]),
+        ("KEY000 key000", vec![(1, 0, 6), (100, 7, 13), (300, 0, 6)]),
+        (
+            &long[..],
+            vec![(1, 4, 10), (2, 0, 3), (100, 4, 10), (300, 4, 10)],
+        ),
+    ];
+    let docs = cases.each_ref().map(|&(text, _)| text);
+    let mut ids = matcher.batch_match_ids(&["key000"; 9]);
+    let mut hits = matcher.batch_find_all(&["key000"; 9]);
+    matcher.batch_match_ids_into(&docs, &mut ids);
+    matcher.batch_find_all_into(&docs, &mut hits);
+    let exists = matcher.batch_is_match(&docs);
+    let any = matcher.batch_find_any(&docs);
+    let first = matcher.batch_find(&docs);
+    assert_eq!((ids.len(), hits.len()), (docs.len(), docs.len()));
+    for (i, (_, row)) in cases.into_iter().enumerate() {
+        let expected: Vec<_> = row
+            .into_iter()
+            .map(|(id, start, end)| crate::Match { id, start, end })
+            .collect();
+        ids[i].sort_unstable();
+        hits[i].sort_unstable_by_key(|h| h.id);
+        assert_eq!(hits[i], expected);
+        assert!(ids[i].iter().copied().eq(expected.iter().map(|h| h.id)));
+        assert_eq!(exists[i], !expected.is_empty());
+        assert!(any[i].map_or(expected.is_empty(), |id| ids[i].contains(&id)));
+        assert_eq!(
+            first[i],
+            expected.into_iter().min_by_key(|h| (h.start, h.end, h.id))
+        );
+    }
+}
+
+#[test]
 fn derived_terms_keep_sorted_dfa_ordinals() {
     let longest = "a-very-long-unique-pattern";
     let matcher = (0..1021)
