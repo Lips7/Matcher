@@ -238,8 +238,10 @@ the first possible source hit. Each letter admits both cases. Even
 a shared bucket requires an ASCII first byte, so the suffix begins
 on a UTF-8 boundary. The DFA verifies from that point, using
 independent lanes only if the remaining input can accommodate the
-overlap. A miss still needs the original input because normalization
-can create an earlier hit. See [query cost attribution](scripts/perf/query-attribution.md).
+overlap. Before splitting, probe up to the longest spelling so a
+match at the first candidate can finish in one lane. A miss still
+needs the original input because normalization can create an earlier
+hit. See [query cost attribution](scripts/perf/query-attribution.md).
 
 For complete ID and position results in one normalized literal view,
 the compiler distinguishes rules with one spelling from rules with

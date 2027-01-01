@@ -65,7 +65,9 @@ impl Compiled {
                     // A late candidate may leave too little input for
                     // independent lanes to amortize their overlap.
                     if dfa.can_split(input.len()) {
-                        group.index.plain_any(input)
+                        // Give a spelling at the candidate one full
+                        // chance to finish before starting other lanes.
+                        group.index.probe_any(input, dfa.max_pattern_len())
                     } else {
                         group.index.first_pattern(input)
                     }

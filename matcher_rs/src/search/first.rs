@@ -27,6 +27,11 @@ impl Index {
 
     #[inline]
     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
+        self.probe_any(text, 16)
+    }
+
+    #[inline]
+    pub(crate) fn probe_any(&self, text: &str, prefix: usize) -> Option<usize> {
         let Some((dfa, start)) = self.unfiltered_dfa() else {
             return self.any_pattern(text);
         };
@@ -39,7 +44,7 @@ impl Index {
         };
         // A witness can come from any lane. Keep this serial probe short
         // even when earliest-start queries profit from a longer prefix.
-        let end = bytes.len().min(16);
+        let end = bytes.len().min(prefix);
         if let Some((s, _)) = dfa.probe(&bytes[..end]) {
             return Some(dfa.longest(s));
         }
