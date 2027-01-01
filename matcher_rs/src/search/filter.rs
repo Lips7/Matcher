@@ -8,15 +8,24 @@ pub(crate) struct Filter {
     backend: simd::Backend,
     tables: simd::Nibbles,
     all: u64,
+    pairs: u16,
 }
 
 impl Filter {
     pub(crate) fn build(words: &[&str], index: Box<Index>) -> Result<Box<Self>, Box<Index>> {
         // Each bucket represents at most two words. Wider buckets raised
         // verification cost above a four-lane DFA on ordinary prose.
-        if !(2..=16).contains(&words.len())
-            || words.iter().any(|s| !(3..=64).contains(&s.len()))
-            || index.unfiltered_dfa().is_none()
+        let Some((dfa, start)) = index.dense_index() else {
+            return Err(index);
+        };
+        // A common prefix makes every candidate select every bucket.
+        if matches!(start, super::Start::Shared(_)) {
+            return Err(index);
+        }
+        // Two-byte keys reduce selectivity. Prefer independent DFA
+        // lanes when that alternative is available.
+        let min = if dfa.filtered() { 2 } else { 3 };
+        if !(2..=16).contains(&words.len()) || words.iter().any(|s| !(min..=64).contains(&s.len()))
         {
             return Err(index);
         }
@@ -24,7 +33,15 @@ impl Filter {
             return Err(index);
         };
         let mut tables = [[[0; 16]; 2]; 3];
+        let mut pairs = 0u16;
         for (id, word) in words.iter().enumerate() {
+            // A two-byte spelling accepts every possible third byte.
+            if word.len() == 2 {
+                pairs |= 1 << id;
+                for mask in tables[2].iter_mut().flatten() {
+                    *mask |= 1 << (id % 8);
+                }
+            }
             for (table, &b) in tables.iter_mut().zip(word.as_bytes()) {
                 table[0][usize::from(b & 15)] |= 1 << (id % 8);
                 table[1][usize::from(b >> 4)] |= 1 << (id % 8);
@@ -35,6 +52,7 @@ impl Filter {
             backend,
             tables,
             all: (1 << words.len()) - 1,
+            pairs,
         }))
     }
 
@@ -45,40 +63,8 @@ impl Filter {
             .is_continue()
     }
 
-    #[inline]
-    pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
-        let index = &self.index;
-        if text.len() < 64 {
-            return index.plain_first(text);
-        }
-        let Some(dfa) = index.dfa() else {
-            return index.plain_first(text);
-        };
-        if let Some((s, end)) = dfa.probe(&text.as_bytes()[..16]) {
-            return Some(dfa.refine(text.as_bytes(), s, end));
-        }
-        self.tail(patterns, text)
-    }
-
-    #[inline]
-    pub(crate) fn any<const PROBED: bool>(
-        &self,
-        patterns: Patterns<'_>,
-        text: &str,
-    ) -> Option<usize> {
-        if !PROBED {
-            if text.len() < 64 {
-                return self.index.plain_first(text).map(|h| h.pattern);
-            }
-            if let Some(id) = self.index.probe_any(text) {
-                return Some(id);
-            }
-        }
-        self.any_tail(patterns, text)
-    }
-
     #[inline(never)]
-    fn any_tail(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
+    pub(crate) fn any(&self, patterns: Patterns<'_>, text: &str) -> Option<usize> {
         match self.scan(patterns, text, true, |hit| ControlFlow::Break(hit.pattern)) {
             ControlFlow::Break(pattern) => Some(pattern),
             ControlFlow::Continue((_, 0)) => None,
@@ -87,7 +73,7 @@ impl Filter {
     }
 
     #[inline(never)]
-    fn tail(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
+    pub(crate) fn first(&self, patterns: Patterns<'_>, text: &str) -> Option<Hit> {
         match self.scan(patterns, text, false, ControlFlow::Break) {
             ControlFlow::Break(hit) => Some(hit),
             ControlFlow::Continue((_, 0)) => None,
@@ -132,11 +118,12 @@ impl Filter {
         witness: bool,
         mut hit: impl FnMut(Hit) -> ControlFlow<B>,
     ) -> ControlFlow<B, (usize, u64)> {
-        if text.len() < 64 {
-            return ControlFlow::Continue((0, self.all));
-        }
+        let (_, start) = self.index.dense_index().expect("filter requires a DFA");
+        let Some(base) = start.offset(text) else {
+            return ControlFlow::Continue((text.len(), 0));
+        };
         let mut missing = self.all;
-        let bytes = text.as_bytes();
+        let bytes = &text.as_bytes()[base..];
         let mut attempts = 0;
         let result = self.backend.scan(&self.tables, bytes, |start, flags| {
             // IDs follow lexical order. At one start, shorter matches win.
@@ -146,7 +133,8 @@ impl Filter {
                 ids &= ids - 1;
                 let word = &patterns.text.as_bytes()[patterns.range(id)];
                 if bytes[start..].starts_with(word) {
-                    if let ControlFlow::Break(value) = hit(Hit::new(start, start + word.len(), id))
+                    if let ControlFlow::Break(value) =
+                        hit(Hit::new(base + start, base + start + word.len(), id))
                     {
                         return ControlFlow::Break(Err(value));
                     }
@@ -171,14 +159,15 @@ impl Filter {
         });
         let pos = match result {
             ControlFlow::Break(Err(value)) => return ControlFlow::Break(value),
-            // The final vector covers every three-byte start. Only an
-            // early stop or a row too short for one vector needs the DFA.
+            // The final vector covers every three-byte start. Only a
+            // two-byte spelling can begin at the next unchecked offset.
             ControlFlow::Continue(pos) if pos != 0 => {
-                return ControlFlow::Continue((bytes.len(), 0));
+                missing &= u64::from(self.pairs);
+                pos
             }
             ControlFlow::Break(Ok(pos)) | ControlFlow::Continue(pos) => pos,
         };
-        ControlFlow::Continue((text.ceil_char_boundary(pos), missing))
+        ControlFlow::Continue((text.ceil_char_boundary(base + pos), missing))
     }
 }
 

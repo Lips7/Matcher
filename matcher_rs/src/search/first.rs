@@ -25,15 +25,6 @@ impl Index {
     // parts of the text. The tail replays at most max_len - 1 bytes.
     const PREFIX: usize = 512;
 
-    // Before entering a vector scan, give early witnesses the same
-    // short probe as the interleaved and independent DFA paths.
-    #[inline]
-    pub(crate) fn probe_any(&self, text: &str) -> Option<usize> {
-        let dfa = self.dfa()?;
-        let (state, _) = dfa.probe(&text.as_bytes()[..text.len().min(16)])?;
-        Some(dfa.longest(state))
-    }
-
     #[inline]
     pub(crate) fn plain_any(&self, text: &str) -> Option<usize> {
         let Some((dfa, start)) = self.unfiltered_dfa() else {

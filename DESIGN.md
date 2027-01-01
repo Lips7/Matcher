@@ -741,10 +741,22 @@ can resume with the split scanners.
 transition bytes to select a finder, DFA or double array. The DFA builder
 counts distinct prefixes and budgets for a power-of-two alphabet. The actual
 transition rows use the exact class count, rounded only to the block boundary
-when sharing blocks. Packed dictionaries of 2–16 literals without a
-selective byte filter can use a [three-byte nibble filter](matcher_rs/src/search/filter.rs).
-It verifies candidates and resumes DFA scanning at the first untested start
-if too many survive. For words beginning with two three-byte UTF-8 scalars,
+when sharing blocks.
+
+Packed dictionaries of 2–16 literals of 3–64 bytes can use a
+[three-byte nibble filter](matcher_rs/src/search/filter.rs) with a dense
+DFA. A shared prefix finder takes precedence. When the DFA already uses
+a selective byte search, the filter also admits two-byte words. These
+accept any third byte in their bucket. The scanner checks exact spellings
+and leaves the last possible two-byte start to the DFA. Other dictionaries
+with two-byte words keep their parallel DFA lanes.
+
+The filter skips an ASCII prefix when every word starts with a non-ASCII
+byte. It preserves absolute byte offsets and starts vector scanning without
+a separate scalar probe. If the backend cannot cover the input or too many
+candidates survive, the DFA resumes at the first unchecked UTF-8 boundary.
+
+For words beginning with two three-byte UTF-8 scalars,
 the [prefix filter](matcher_rs/src/search/pair.rs) tests continuation-byte
 pairs before checking the prefix tag. It considers up to 16 words per table row.
 On SIMD backends with 64 rows (or 32 for up to 64 spellings),

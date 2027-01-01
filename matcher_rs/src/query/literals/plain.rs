@@ -212,7 +212,7 @@ impl PackedRules {
     // Existence and witness queries need the same proof. Only the
     // witness query has to translate a pattern number to a rule ID.
     #[inline]
-    pub(crate) fn any_pattern<const PROBED: bool>(&self, text: &str) -> Option<usize> {
+    pub(crate) fn any_pattern(&self, text: &str) -> Option<usize> {
         let text = if let Some(w) = self.windows(text, WindowGoal::Any) {
             match w.any(self.patterns(), text) {
                 Ok(hit) => return hit,
@@ -226,17 +226,17 @@ impl PackedRules {
             PlainIndex::Prefix(prefix) => {
                 prefix.first(self.patterns(), text).map(|hit| hit.pattern)
             }
-            PlainIndex::Small(filter) => filter.any::<PROBED>(self.patterns(), text),
+            PlainIndex::Small(filter) => filter.any(self.patterns(), text),
             PlainIndex::Search { index, .. } => index.plain_any(text),
         }
     }
 
     pub(crate) fn is_match(&self, text: &str) -> bool {
-        self.any_pattern::<false>(text).is_some()
+        self.any_pattern(text).is_some()
     }
 
     pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
-        self.any_pattern::<false>(text).map(|id| self.id(id))
+        self.any_pattern(text).map(|id| self.id(id))
     }
 
     pub(crate) fn plain_positions(

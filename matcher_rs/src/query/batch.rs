@@ -391,7 +391,7 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
         texts,
         output,
         |_| true,
-        Some(|s: &str| rules.any_pattern::<true>(s)),
+        Some(|s: &str| rules.any_pattern(s)),
     );
 }
 
@@ -416,7 +416,7 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
         texts,
         output,
         |pattern| Some(rules.id(pattern)),
-        vector.then_some(|s: &str| rules.any_pattern::<true>(s)),
+        vector.then_some(|s: &str| rules.any_pattern(s)),
     );
 }
 

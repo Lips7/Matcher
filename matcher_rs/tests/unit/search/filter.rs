@@ -67,3 +67,75 @@ fn small_dictionary_matches_each_start_and_fallback_tail() {
         }
     }
 }
+
+#[test]
+fn two_byte_spellings_cover_the_final_start_and_shared_buckets() {
+    let words = [
+        "ab", "abc", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak", "al", "am", "an", "ao", "é",
+        "à",
+    ];
+    check_small(&words);
+    check_small(&["音乐", "音频", "播放", "é"]);
+}
+
+fn check_small(words: &[&str]) {
+    let m = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, w)| {
+            b.add_literal(i as u32, Transform::NONE, *w)
+        })
+        .build()
+        .unwrap();
+    if crate::search::simd::Backend::detect().is_some() {
+        assert!(matches!(
+            m.compiled.plain_rules().unwrap().scan,
+            crate::compiler::PlainIndex::Small(_)
+        ));
+    }
+    for n in [0, 1, 15, 16, 31, 32, 61, 62, 63, 64, 65, 95, 127, 128] {
+        for end in [
+            "ab",
+            "abc",
+            "é",
+            "à",
+            "éab",
+            "abcé",
+            "xx",
+            "猫",
+            "🦀",
+            "ababcà",
+            "aj",
+            "ajab",
+            "播放音乐é",
+            "猫音频",
+        ] {
+            let text = format!("{}{end}", ".".repeat(n));
+            let mut expected: Vec<_> = words
+                .iter()
+                .enumerate()
+                .filter_map(|(i, w)| {
+                    let at = text.find(*w)?;
+                    Some((at, at + w.len(), i as u32))
+                })
+                .collect();
+            expected.sort_unstable();
+            assert_eq!(m.is_match(&text), !expected.is_empty());
+            assert_eq!(
+                m.batch_is_match(&[&text, ""]),
+                [!expected.is_empty(), false]
+            );
+            assert_eq!(
+                m.find(&text).map(|h| (h.start, h.end, h.id)),
+                expected.first().copied()
+            );
+            let mut hits: Vec<_> = m
+                .find_all(&text)
+                .iter()
+                .map(|h| (h.start, h.end, h.id))
+                .collect();
+            hits.sort_unstable();
+            assert_eq!(hits, expected);
+        }
+    }
+}
