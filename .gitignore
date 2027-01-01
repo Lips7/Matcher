@@ -35,8 +35,5 @@ matcher_java/*.class
 matcher_java/.classpath
 matcher_java/.project
 
-# Local benchmark run sets
-scripts/bench_records/
-
 # AI
 .claude/

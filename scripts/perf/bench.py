@@ -17,7 +17,6 @@ from pathlib import Path
 import prepare_bench
 
 ROOT = prepare_bench.ROOT
-RECORDS = ROOT / "scripts/bench_records"
 KEY = ("suite", "case", "query")
 FIELDS = (*KEY, "ns", "proof", "samples")
 
@@ -309,7 +308,7 @@ def main():
     prepare_bench.prepare()
     source = source_hash()
     inputs = workload(args.runner)
-    directory = RECORDS / args.tier
+    directory = args.target_dir.resolve() / "bench-records" / args.tier
     directory.mkdir(parents=True, exist_ok=True)
     if args.baseline:
         last = args.baseline.resolve()

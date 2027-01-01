@@ -18,7 +18,6 @@ fn main() {
                 ))
             }
             "--holdout" => holdout = true,
-            "--fixed-work" => focus.fixed_work = true,
             "--verify-only" => focus.verify = true,
             "--large" => focus.large = true,
             "--allow-custom-data" => focus.custom = true,
@@ -35,7 +34,7 @@ fn main() {
             }
             "--help" => {
                 println!(
-                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|evidence|varied|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data --fixed-work]"
+                    "suite [--tier quick|standard|full] [--case SUITE/CASE | --focus decisions|matrix|corpus-dev|mixed-rules|batch|evidence|varied|scaling [FILTER ...]] [--holdout --large --verify-only --allow-custom-data]"
                 );
                 std::process::exit(0);
             }
@@ -55,12 +54,6 @@ fn main() {
                 _ => panic!("--holdout requires --focus corpus-dev, evidence or varied"),
             }
             .into(),
-        );
-    }
-    if focus.fixed_work {
-        assert!(
-            !focus.verify && focus.suite.as_deref().is_some_and(|s| s != "scaling"),
-            "--fixed-work requires --focus on a workload suite without --verify-only"
         );
     }
     if focus.custom || focus.verify || focus.large {

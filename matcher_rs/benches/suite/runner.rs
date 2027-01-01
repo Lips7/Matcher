@@ -82,23 +82,9 @@ pub struct Focus {
     pub large: bool,
     pub custom: bool,
     pub verify: bool,
-    pub fixed_work: bool,
-}
-
-// Callgrind toggles collection around the inner function and dumps after
-// the outer one. One dump per printed row, with no calibration or clock.
-#[inline(never)]
-fn count_unit<T>(run: impl FnOnce() -> T) -> T {
-    black_box(run())
-}
-
-#[inline(never)]
-fn trace_unit<T>(run: impl FnOnce() -> T) -> T {
-    black_box(count_unit(run))
 }
 
 pub trait Profiler {
-    fn verified(&self, _units: usize, _proof: u64) {}
     fn query(&self, run: &mut Query<'_>);
     fn build(&self, build: &dyn Fn() -> Matcher) -> Matcher;
 }
@@ -155,16 +141,8 @@ impl Runner<'_> {
         if let Some((wanted, profiler)) = &self.profile {
             if wanted == query {
                 profiler.query(run);
-                profiler.verified(docs, proof);
                 self.ran.set(true);
             }
-            return;
-        }
-        if self.focus.fixed_work {
-            let expected = black_box(run());
-            assert_eq!(trace_unit(run), expected);
-            println!("{suite}\t{case}\t{query}\t{docs}\t{proof:016x}");
-            self.ran.set(true);
             return;
         }
         let samples = measure(self.tier, self.sample_ms, docs, run);
@@ -179,24 +157,14 @@ impl Runner<'_> {
                 (profiler.build(&|| dict.build()), [0; 5])
             }
             Some(_) => (dict.build(), [0; 5]),
-            None if self.focus.fixed_work => (trace_unit(|| dict.build()), [0; 5]),
             None => build::measure(|| dict.build()),
         };
         let digest = dict.verify(&matcher);
         (matcher, times, digest)
     }
     fn build_row(&self, suite: &str, case: &str, ns: [u128; 5], proof: u64) {
-        if let Some((query, profiler)) = &self.profile {
-            if query == "build" {
-                profiler.verified(1, proof);
-            }
-        } else if self.wants("build") {
-            if self.focus.fixed_work {
-                println!("{suite}\t{case}\tbuild\t1\t{proof:016x}");
-                self.ran.set(true);
-            } else {
-                self.row(suite, case, "build", proof, ns.map(|x| x as f64));
-            }
+        if self.profile.is_none() && self.wants("build") {
+            self.row(suite, case, "build", proof, ns.map(|x| x as f64));
         }
     }
     fn validate(matcher: &Matcher, docs: &[&str], digest: u64) -> u64 {
@@ -485,8 +453,6 @@ pub fn run(
 ) {
     if focus.verify {
         println!("split\tcase\tdocs\tbytes\tmatching_docs\thits\tproof\tdictionary");
-    } else if focus.fixed_work {
-        println!("suite\tcase\tquery\tunits\tproof");
     } else if profile.is_none() {
         println!("suite\tcase\tquery\tns\tproof\tsamples");
     }
