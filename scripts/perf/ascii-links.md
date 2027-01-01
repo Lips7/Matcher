@@ -255,3 +255,24 @@ every rule has a veto and the DFA is unfiltered. Filtered DFAs cannot
 split into four lanes and need the existing dense candidate sampler.
 The larger presence-only plan has no equivalent all-veto mask and keeps
 its previous long scan.
+
+### One spelling can veto every rule
+
+Test 512 identical rows against bank~stop, ank~stop and nk~stop.
+Use both raw and NORMALIZE, lengths 64 and 352 bytes, stop at the
+start, at the end or absent, and fill with repeated bank or x.
+The normalized plan at e342fd00 kept reading even after the first
+stop. For 352-byte rows the leading veto raised CPU by 904% with
+the dense tail and 570% with the empty tail against 9f83dc85. The
+raw plan stayed within 3%. A late veto or no veto saved about 70%
+on the dense normalized rows, but that benefit does not justify
+giving up the immediate decision.
+
+Make eligibility a compile-time decision. Each spelling already
+has a veto mask. If one equals the valid rule bits, that spelling
+alone can settle the row. Keep immediate delivery in this case.
+The check visits at most 64 mask entries during construction and
+adds no work per hit. Leading veto instructions per row fell from
+5,012 and 3,488 to 474 in both cases, against 471 at 9f83dc85.
+Multiple spellings can still collectively settle the proof before
+all heads arrive. No union table or extra per-hit decision is used.

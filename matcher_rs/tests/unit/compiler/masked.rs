@@ -27,7 +27,10 @@ fn words(n: usize) -> Vec<String> {
 
 #[test]
 fn masked_limits_and_priorities() {
-    assert!(compile(&words(3)).groups[0].local_masks().is_some());
+    let ordinary = compile(&words(3));
+    assert!(ordinary.groups[0].local_masks().unwrap().collect_heads);
+    let shared = compile(&["bank~stop", "ank~stop", "nk~stop"].map(str::to_owned));
+    assert!(!shared.groups[0].local_masks().unwrap().collect_heads);
     assert!(compile(&words(4)).groups[0].local_masks().is_some());
     assert!(compile(&words(64)).groups[0].local_masks().is_some());
     assert!(compile(&words(65)).groups[0].local_masks().is_none());

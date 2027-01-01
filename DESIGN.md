@@ -1061,11 +1061,11 @@ record only the longest output at each accepting state in one word per
 row. After scanning the tile, expand each recorded spelling and its
 fixed suffix chain. A previously visited spelling ends the walk because
 its entire suffix chain has already contributed. Stop a row as soon
-as all spelling bits are set. A shared veto can settle several rules
-before this happens. The scanner may read the rest of that short row
-but updates each spelling's mask at most once.
+as all spelling bits are set. If one spelling can veto every rule,
+the compiler keeps immediate delivery so that the first such hit
+can end the row.
 
-Larger local masks and scope-aware proofs update four rule masks as
+The remaining local masks and scope-aware proofs update four masks as
 each pattern arrives. A later spelling can still validate a raw suffix
 after a folded-only hit. Visit all suffixes until every rule has been
 vetoed or a veto-free local mask has proved every rule. Rows needing

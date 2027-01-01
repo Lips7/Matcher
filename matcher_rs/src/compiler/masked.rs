@@ -12,6 +12,7 @@ pub(crate) struct RuleMasks {
     // Each fact has a single spelling. Only fully unguarded plans
     // use spelling indices as fact IDs.
     pub(crate) direct_positions: bool,
+    collect_heads: bool,
     // Indexed by pattern ID. The fourth lane contains all veto subscribers.
     patterns: Vec<[u64; 4]>,
     initial: [u64; 4],
@@ -226,9 +227,7 @@ impl AlignedMasks<'_> {
     ) {
         use crate::search::BatchAction;
         if let Self::Local(masks) = self
-            && masks.twice == 0
-            && masks.edges.is_empty()
-            && masks.patterns.len() <= u64::BITS as usize
+            && masks.collect_heads
         {
             return batch.visit_heads::<N>(texts, |row, id| {
                 let _ = proofs[row].merge(masks.patterns[id], u64::MAX);
@@ -667,6 +666,11 @@ impl RuleMasks {
         }
         Some(RuleMasks {
             direct_positions: false,
+            // Keep immediate delivery when a single spelling can veto every rule.
+            collect_heads: twice == 0
+                && edges.is_empty()
+                && patterns.len() <= u64::BITS as usize
+                && !patterns.iter().any(|hit| hit[3] == valid),
             twice,
             edges: edges.into_boxed_slice(),
             patterns,
