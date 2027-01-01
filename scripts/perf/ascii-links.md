@@ -276,3 +276,103 @@ adds no work per hit. Leading veto instructions per row fell from
 5,012 and 3,488 to 474 in both cases, against 471 at 9f83dc85.
 Multiple spellings can still collectively settle the proof before
 all heads arrive. No union table or extra per-hit decision is used.
+
+## Delivery at a5201dcd
+
+The final code includes the compile-time shared veto decision. On the
+core panel against e01748e5, 62 of 64 selectors saved CPU in both orders.
+One cost more and one split. The averages below include is_match,
+find_any, match_ids_into and batch_match_ids on both widths and both
+partitions. They are specific to these fixtures.
+
+| Corpus | CPU / wall vs e01748e5 | CPU / wall vs edb357f9 |
+| --- | ---: | ---: |
+| Banking short | −4.37 / −4.38% | −7.95 / −7.80% |
+| Banking paragraphs | −12.21 / −12.22% | −5.75 / −5.39% |
+| English paragraphs | −15.58 / −15.61% | −1.85 / −1.97% |
+| Chinese paragraphs | −5.88 / −5.72% | −48.22 / −48.25% |
+
+English paragraphs versus e01748e5 broke down as follows.
+
+| Width | is_match | match_ids_into | batch_match_ids |
+| --- | ---: | ---: | ---: |
+| 26 | −23.35 / −24.07% | −21.07 / −21.27% | −35.06 / −34.97% |
+| 128 | −11.04 / −10.55% | −4.58 / −4.42% | −13.96 / −14.27% |
+
+Against 9f83dc85, long English 26-rule is_match saved 56.62/56.63%
+and IDs saved 56.30/56.33%. An independent order-paired run at 7 ms
+instead of 6 ms saved 57.71/57.67% and 56.52/56.45%. Instructions
+fell 60.4%. Equal-length misses, sparse hits and the banking vocabulary
+on prose saved 5–8% CPU with slightly more instructions. On the same
+baseline, the eight-term prefix tests saved 35–42% CPU including
+dense tails. On the 120 count, raw and guarded controls, CPU ranged
+from −4.06% to −0.62% by corpus.
+
+The standard panels use three worker pairs per order and four 4 ms
+blocks per pair. Pin one panel per vCPU. The long panel includes
+links-128 and excludes the smaller all-veto case above.
+
+| Panel | CPU / wall vs e01748e5 | Holdout CPU / wall | CPU lower / higher / split |
+| --- | ---: | ---: | ---: |
+| Literal single | −0.46 / −0.41% | −0.47 / −0.35% | 74 / 34 / 52 |
+| Expression single | −4.32 / −4.34% | −3.97 / −3.96% | 114 / 13 / 33 |
+| Batch | −3.10 / −3.20% | −2.56 / −2.81% | 107 / 13 / 40 |
+| Long single | −0.28 / −0.30% | −0.25 / −0.26% | 44 / 29 / 47 |
+
+The common benchmark build uses 3,377,894 bytes of native text and
+4,277,537 bytes of read-only data, up 5,264 and 32 bytes from e01748e5.
+The master control uses 1,734,118 and 3,154,457 bytes. Functional
+verification used the original harness, 662 native tests, 205,738
+extended differential cases, and 116 tests each under AArch64 musl
+QEMU and Node WASI. Formatting and all-target, all-feature Clippy
+with warnings denied passed.
+
+### Master comparison
+
+These numbers include all earlier work on perf/matcher. Do not
+attribute them to the changes since e01748e5.
+
+| Panel | CPU / wall vs edb357f9 | Holdout CPU / wall |
+| --- | ---: | ---: |
+| Literal single | −45.58 / −45.68% | −45.56 / −45.68% |
+| Expression single | −43.35 / −43.39% | −42.97 / −43.03% |
+| Batch | −43.35 / −43.44% | −42.35 / −42.49% |
+| Long single | −67.28 / −67.44% | −66.38 / −66.55% |
+
+Across the 600 selectors, 556 used less CPU in both orders, 23 more
+and 21 split. For wall time the counts were 558, 22 and 20. Against
+e01748e5 the corresponding counts were 339, 89 and 172 for CPU and
+338, 95 and 167 for wall time. The two runs used matching units,
+signatures and selector sets. Direction counts include small differences.
+
+One residual gap is long English links-128. Against master, find_any
+cost +6.40/+6.55% and is_match +3.19/+3.21%. Boolean instructions
+rose 13.71% before this round and stayed essentially flat since
+e01748e5. Master allowed immediate witness delivery even when every
+rule needed a final veto check. The wide plan now buffers a complete
+scan. The four-lane countercheck cut instructions but split on CPU
+for is_match (+0.03% pooled) and saved 3.06% on IDs. Keep the simple
+full scan here. The immediate stop available to a local all-veto mask
+does not extend to this plan.
+
+### Placement checks on the delivered code
+
+Against e01748e5, the natural binary showed +8.61%, +10.52% and
++6.88% CPU on English paragraph direct, shared and disjoint find,
+and +10.93% on Chinese short disjoint IDs. At matched loop offsets
+the four-layout geometric means were +1.58%, +1.76%, +1.43% and
++0.64%. Use both orders and 8 ms blocks. English paragraph links
+batch IDs at 26 rules saved 38.39/39.17% across layouts. Chinese
+paragraph links Boolean and batch IDs changed +0.35/+0.55% and
++0.43/−0.98%. The natural Chinese speedup is sensitive to placement.
+
+In the 352-byte shared veto probe, matched test-only relinks with
+0, 16, 32 and 48 bytes of padding and rotated CPUs gave dense-tail
+CPU changes of +36.57%, −1.17%, −0.45% and −24.37% against 9f83dc85.
+The geometric means were +0.40/+0.36% for dense tails and
++0.68/+0.72% for sparse tails. The batch entry had the same 2,014
+instructions after relocation normalization. Its alignment changed.
+Both versions execute about 114 DFA scan instructions per row for
+64 and 352 bytes. The longer row adds 210 instructions in the caller,
+which checks whether the ASCII view can be used. Early retirement is
+working. No further query dispatch change follows from this timing.
