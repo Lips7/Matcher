@@ -622,6 +622,10 @@ hit and only for exhaustive results. Other rules can compete independently.
 Packed scanners borrow literal bytes and offsets. Queries map pattern numbers
 to rule IDs. A selective [prefix index](matcher_rs/src/search/prefix.rs) probes
 six or nine bytes at UTF-8 starts and verifies candidates against the literals.
+Eight adjacent hash slots share one chain head. The byte tags keep their
+original resolution, so a negative probe never loads a chain. Positive
+probes can require more comparisons. Chains retain literal order and the
+planner rejects this index if a chain would exceed 64 entries.
 The [split index](matcher_rs/src/search/split.rs) requires every literal to be
 entirely ASCII or entirely non-ASCII. Exhaustive queries can scan runs, use a
 joint DFA or make two passes when runs are fragmented. Each ID belongs to one

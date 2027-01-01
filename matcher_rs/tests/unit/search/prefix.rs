@@ -277,8 +277,8 @@ fn prefix_routes_cover_bucket_collision_and_short_tail() {
     assert!(!index.long_filter);
     let bucket = |s: &str, l: &str| {
         (
-            index.hash(super::short_key(s.as_bytes())) >> 1,
-            index.hash(super::long_key(l.as_bytes())) >> 1,
+            index.hash(super::short_key(s.as_bytes())) >> super::HEAD_SHIFT,
+            index.hash(super::long_key(l.as_bytes())) >> super::HEAD_SHIFT,
         )
     };
     let mut packed = String::new();

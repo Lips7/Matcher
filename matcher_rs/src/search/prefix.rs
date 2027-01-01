@@ -27,6 +27,9 @@ pub(crate) struct PrefixIndex {
     next: Box<[u32]>,
 }
 
+// Group adjacent tags under one chain head. Only a positive tag
+// needs the head and the exact spelling checks.
+const HEAD_SHIFT: usize = 3;
 const SHORT_TAG: u8 = 0b01;
 const LONG_TAG: u8 = 0b10;
 
@@ -70,7 +73,8 @@ impl PrefixIndex {
     // A literal view already has an exact fallback. Allow an auxiliary
     // prefix table without a continuation filter within the scanner
     // budget. Charge the rounded tag and head arrays, plus the chain,
-    // end offset and maximum copied spelling length per entry.
+    // end offset and maximum copied spelling length per entry. Budget
+    // at two tags per head to keep auxiliary eligibility unchanged.
     pub(super) fn auxiliary(words: &[&str]) -> Option<Box<Self>> {
         if words.len() < 128 {
             return Self::filtered(words);
@@ -140,7 +144,7 @@ impl PrefixIndex {
                 Box::new(memchr::memmem::Finder::new(&words[0].as_bytes()[..3]).into_owned())
             }),
             tags: vec![0; size * 32].into_boxed_slice(),
-            heads: vec![0; size * 16].into_boxed_slice(),
+            heads: vec![0; (size * 32) >> HEAD_SHIFT].into_boxed_slice(),
             // Global ordinals keep verification identical for split and pure indexes.
             next: vec![0; base + words.len()].into_boxed_slice(),
         };
@@ -161,7 +165,7 @@ impl PrefixIndex {
             let tag = if b.len() >= 9 { LONG_TAG } else { SHORT_TAG };
             let probe = if long_filter { key } else { short };
             result.tags[probe] |= tag;
-            let bucket = key >> 1;
+            let bucket = key >> HEAD_SHIFT;
             let head = result.heads[bucket];
             if head != 0 {
                 let length = successors[(head - 1) as usize - base] + 1;
@@ -179,7 +183,6 @@ impl PrefixIndex {
 
     #[inline(always)]
     fn hash(&self, key: u64) -> usize {
-        // Two tag slots share a chain head. Both use the high hash bits.
         let bits = self.tags.len().trailing_zeros();
         (key.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - bits)) as usize
     }
@@ -236,11 +239,11 @@ impl PrefixIndex {
         }
         let mut verify = |pos: usize, key: usize, tags: u8| {
             let tail = &bytes[pos..];
-            let short_bucket = key >> 1;
+            let short_bucket = key >> HEAD_SHIFT;
             let short_enabled = WIDTH == 6 && tags & SHORT_TAG != 0;
             let long_enabled = tags & LONG_TAG != 0 && (WIDTH == 9 || tail.len() >= 9);
             let long_bucket = if WIDTH == 6 && long_enabled {
-                self.hash(long_key(tail)) >> 1
+                self.hash(long_key(tail)) >> HEAD_SHIFT
             } else {
                 short_bucket
             };
