@@ -1,5 +1,5 @@
 use super::*;
-use crate::query::stream::Goal;
+use crate::query::Goal;
 use crate::{
     Matcher,
     compiler::{Compiled, RuleSpec},

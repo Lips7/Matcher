@@ -1,7 +1,7 @@
 use std::ops::{ControlFlow, Range};
 
 use super::PREFIX_BYTES;
-use crate::query::stream::Goal;
+use crate::query::Goal;
 use crate::{
     Match,
     compiler::{Compiled, Group, PlainIndex},

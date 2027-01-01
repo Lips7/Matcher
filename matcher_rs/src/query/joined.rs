@@ -6,12 +6,17 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::{Scratch, scratch::Progress, stream::Goal};
+use super::{Scratch, scratch::Progress, Goal};
 use crate::{
     Match,
     compiler::{Compiled, Evidence, Group, Scope},
     views::{Projected, Transform},
 };
+
+pub(super) enum Coverage {
+    Complete,
+    Separate,
+}
 
 // A shared prefix must support later transformations. A final expression
 // view only needs to resolve the two endpoints of a nonempty match.
@@ -211,20 +216,20 @@ impl Compiled {
         covers
     }
 
-    // Break carries a winning rule. Continue(true) means the scan handled
-    // all views, including a definitive miss. Otherwise scan them separately.
+    // Break carries a winning rule. On a miss the caller still needs to
+    // know whether the scan covered every view.
     #[inline(always)]
     pub(super) fn joined_proofs(
         &self,
         text: &str,
         scratch: &mut Scratch,
         goal: Goal,
-    ) -> ControlFlow<usize, bool> {
+    ) -> ControlFlow<usize, Coverage> {
         if let Some(proof) = self.folded_proof() {
             let group = proof.group;
             // Neither scope can satisfy a mandatory non-ASCII segment.
             if group.requires_non_ascii && text.is_ascii() {
-                return ControlFlow::Continue(true);
+                return ControlFlow::Continue(Coverage::Complete);
             }
             if matches!(goal, Goal::Witness) {
                 // A separate raw index can settle a witness in one pass.
@@ -242,16 +247,16 @@ impl Compiled {
                 {
                     return match super::evaluate::mask_rules(group, proved).next() {
                         Some(id) => ControlFlow::Break(id),
-                        None => ControlFlow::Continue(true),
+                        None => ControlFlow::Continue(Coverage::Complete),
                     };
                 }
                 if let Some(result) = self.packed_witness(group, text, false) {
-                    return result.map_continue(|()| true);
+                    return result.map_continue(|()| Coverage::Complete);
                 }
                 // In a single witness window stable scalar labels can
                 // settle both scopes without a second normalization pass.
                 if separate && (group.normalized.is_none() || text.len() >= 2 * WITNESS_PREFIX) {
-                    return ControlFlow::Continue(false);
+                    return ControlFlow::Continue(Coverage::Separate);
                 }
             }
             // Keep the separate raw witness plan on larger remapped inputs.
@@ -263,7 +268,7 @@ impl Compiled {
             {
                 self.source_witness(group, text, scratch)?;
                 if group.fold_preserves_spans(text) {
-                    return ControlFlow::Continue(true);
+                    return ControlFlow::Continue(Coverage::Complete);
                 }
                 // An edit may have supplied a missing term or a veto. Start
                 // again in the projected view with no speculative nominees.
@@ -280,9 +285,9 @@ impl Compiled {
                             && group.quads.is_none()
                             && group.index.dfa().is_some()))
             };
-            let positions = matches!(goal, Goal::First | Goal::Positions);
+            let positions = goal.needs_positions();
             if positions && self.aligned_positions(group, text, scratch, goal) {
-                return ControlFlow::Continue(true);
+                return ControlFlow::Continue(Coverage::Complete);
             }
             if !group.raw_words.is_empty() {
                 // With scalar labels we can search both sets of keys
@@ -292,7 +297,7 @@ impl Compiled {
                     && text.len() > WITNESS_PREFIX
                     && (group.normalized.is_none() || text.len() > WITNESS_PROBE)
                 {
-                    return ControlFlow::Continue(false);
+                    return ControlFlow::Continue(Coverage::Separate);
                 }
                 if retire(goal) {
                     return self.scan_folded::<true, true>(group, text, scratch, goal);
@@ -329,7 +334,7 @@ impl Compiled {
                     matches!(goal, Goal::Witness),
                     self.aligned_hits::<false>(group, text, scratch, goal),
                 )?;
-                return ControlFlow::Continue(true);
+                return ControlFlow::Continue(Coverage::Complete);
             }
             return self.scan_folded::<false, false>(group, text, scratch, goal);
         }
@@ -357,7 +362,7 @@ impl Compiled {
         } else if let Some(group) = self.joined_index(text) {
             return self.joined_views::<false>(group, text, scratch, goal);
         }
-        ControlFlow::Continue(false)
+        ControlFlow::Continue(Coverage::Separate)
     }
 
     // Each stable folded occurrence survives in the true normalized input.
@@ -479,10 +484,8 @@ impl Compiled {
                     if progress != Progress::Pending {
                         pending -= 1;
                     }
-                } else if target.threshold == 1 || scratch.count(target.fact, target.threshold) {
-                    scratch
-                        .ids
-                        .joined(self, target.fact, goal, matches!(goal, Goal::Witness))?;
+                } else {
+                    scratch.joined_id(self, target, goal, matches!(goal, Goal::Witness))?;
                 }
                 ControlFlow::Continue(())
             })?;
@@ -502,7 +505,7 @@ impl Compiled {
         group: &Group,
         text: &str,
         scratch: &mut Scratch,
-    ) -> ControlFlow<usize, bool> {
+    ) -> ControlFlow<usize, Coverage> {
         // Bound the work before the first possible early return.
         let probe = &text[..text.floor_char_boundary(4 * crate::search::MAX_OVERLAP_PATTERN)];
         let clear = crate::views::folded_parts(probe).map_or(probe, |(prefix, _)| prefix);
@@ -521,7 +524,7 @@ impl Compiled {
             })?;
         }
         if clear.len() == text.len() {
-            return ControlFlow::Continue(true);
+            return ControlFlow::Continue(Coverage::Complete);
         }
         let overlap = group.index.max_pattern_len() - 1;
         let resume = clear.floor_char_boundary(clear.len().saturating_sub(overlap));
@@ -538,7 +541,7 @@ impl Compiled {
         goal: Goal,
     ) -> ControlFlow<usize, Option<usize>> {
         use crate::syntax::{UNCONDITIONAL, boundary};
-        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let positions = goal.needs_positions();
         let witness = matches!(goal, Goal::Witness);
         index.scan(&group.index, text, |pattern, span| {
             if RETIRE && scratch.patterns.contains(pattern) {
@@ -589,9 +592,9 @@ impl Compiled {
         text: &str,
         scratch: &mut Scratch,
         goal: Goal,
-    ) -> ControlFlow<usize, bool> {
+    ) -> ControlFlow<usize, Coverage> {
         use crate::syntax::{UNCONDITIONAL, boundary};
-        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let positions = goal.needs_positions();
         let witness = !RETIRE && matches!(goal, Goal::Witness);
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
@@ -618,7 +621,7 @@ impl Compiled {
             if !REMAPPED && group.index.scalar_start(text).is_none() {
                 let bits = group.normalization_check.unwrap_or(group.pipeline.bits());
                 if bits == 0 || !crate::views::may_change(text, bits) {
-                    return ControlFlow::Continue(true);
+                    return ControlFlow::Continue(Coverage::Complete);
                 }
             }
             let cut = if RETIRE && !REMAPPED {
@@ -628,7 +631,7 @@ impl Compiled {
             };
             let Some(cut) = cut else {
                 scratch.finish_positions();
-                return ControlFlow::Continue(true);
+                return ControlFlow::Continue(Coverage::Complete);
             };
             // Every participating symbol before the cut preserves its
             // width. Keep one spelling and its left neighbor to recover
@@ -702,7 +705,7 @@ impl Compiled {
                     }
                     ControlFlow::Continue(())
                 })?;
-                return ControlFlow::Continue(true);
+                return ControlFlow::Continue(Coverage::Complete);
             }
             let mut record =
                 |pattern: usize,
@@ -823,7 +826,7 @@ impl Compiled {
             }
         }
         scratch.finish_positions();
-        ControlFlow::Continue(true)
+        ControlFlow::Continue(Coverage::Complete)
     }
 
     #[inline(never)]
@@ -833,8 +836,8 @@ impl Compiled {
         text: &str,
         scratch: &mut Scratch,
         mut goal: Goal,
-    ) -> ControlFlow<usize, bool> {
-        let positions = matches!(goal, Goal::First | Goal::Positions);
+    ) -> ControlFlow<usize, Coverage> {
+        let positions = goal.needs_positions();
         // A short prefix gives witnesses a chance to finish before
         // projecting the entire input. Overlap is safe for presence-only
         // facts, including vetoes. Long queries keep their block plans.
@@ -891,7 +894,7 @@ impl Compiled {
             raw.recycle(scratch);
             result?;
         }
-        ControlFlow::Continue(true)
+        ControlFlow::Continue(Coverage::Complete)
     }
 
     fn scan_joined<const WITNESS: bool>(
@@ -901,7 +904,7 @@ impl Compiled {
         scratch: &mut Scratch,
         goal: Goal,
     ) -> ControlFlow<usize> {
-        let positions = matches!(goal, Goal::First | Goal::Positions);
+        let positions = goal.needs_positions();
         if let ScanView::Deferred(flat) = view
             && scratch.gaps.is_empty()
         {
@@ -974,7 +977,11 @@ impl Scratch {
                 Progress::Reached => {}
             }
         }
-        self.ids.joined(compiled, target.fact, goal, witness)?;
+        if matches!(goal, Goal::MaskedIds) {
+            self.ids.mask_fact(compiled, target.fact);
+        } else {
+            self.ids.notify(compiled, target.fact, witness)?;
+        }
         ControlFlow::Continue(true)
     }
 }

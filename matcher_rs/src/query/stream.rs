@@ -2,6 +2,7 @@
 //! all its literals are ASCII and unconditional. Input samples affect cost only.
 use std::{iter::Peekable, ops::ControlFlow};
 
+use super::Goal;
 use crate::search::Dfa;
 
 use crate::compiler::{Compiled, ExistencePlan, Group};
@@ -18,17 +19,6 @@ pub(super) enum Stream<'a> {
         Option<&'a crate::search::Impact>,
     ),
     Separate,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum Goal {
-    Witness,
-    Ids,
-    // Distinct from Ids. A witness with pending vetoes also needs a
-    // complete scan, but still reads the ordinary nomination list.
-    MaskedIds,
-    First,
-    Positions,
 }
 
 impl Group {

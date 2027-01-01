@@ -7,11 +7,28 @@ mod joined;
 mod literals;
 mod position;
 mod scratch;
-pub(crate) mod stream;
+mod stream;
 
 use crate::{Match, RuleId, Transform, compiler::Compiled};
 use scratch::{Bitmap, LiteralBits, Scratch, Seen};
 use std::{cell::RefCell, ops::ControlFlow};
+
+#[derive(Clone, Copy)]
+pub(crate) enum Goal {
+    Witness,
+    Ids,
+    // Distinct from Ids. A witness with pending vetoes also needs a
+    // complete scan, but still reads the ordinary nomination list.
+    MaskedIds,
+    First,
+    Positions,
+}
+
+impl Goal {
+    fn needs_positions(self) -> bool {
+        matches!(self, Self::First | Self::Positions)
+    }
+}
 
 thread_local! {
     static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::new());

@@ -1,5 +1,5 @@
 //! Stop on the first unconditional proof. The chosen ID need not be the earliest.
-use crate::query::stream::Goal;
+use crate::query::Goal;
 use std::ops::ControlFlow;
 
 use crate::search::Dfa;

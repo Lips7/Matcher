@@ -16,7 +16,7 @@ struct ProofRows<'a> {
     batch: BatchDfa<'a>,
     // Only a standalone presence proof can retire the spelling itself.
     // A folded hit may still leave an exact subscriber pending.
-    presence: bool,
+    retire_presence_ids: bool,
 }
 
 impl Compiled {
@@ -263,7 +263,7 @@ impl Compiled {
         if self.literal_queries() || self.direct_majority().is_some() {
             return None;
         }
-        let (group, presence) = if let Some(proof) = self.folded_proof() {
+        let (group, retire_presence_ids) = if let Some(proof) = self.folded_proof() {
             (proof.group, false)
         } else {
             let [group] = self.groups.as_slice() else {
@@ -277,7 +277,7 @@ impl Compiled {
         Some(ProofRows {
             group,
             batch: proof_batch(group, texts)?,
-            presence,
+            retire_presence_ids,
         })
     }
 
@@ -296,7 +296,7 @@ impl Compiled {
         let ProofRows {
             group,
             batch,
-            presence,
+            retire_presence_ids,
         } = plan;
         let dense = self
             .facts
@@ -335,15 +335,15 @@ impl Compiled {
                 } else {
                     scratch.ids.clear();
                 }
-                if (!POS && presence) || !group.limits.is_empty() {
+                if (!POS && retire_presence_ids) || !group.limits.is_empty() {
                     self.shared_proofs::<POS>(group, text, row, scratch);
                 } else {
                     let goal = if POS {
                         scratch.positions.clear();
-                        super::stream::Goal::Positions
+                        super::Goal::Positions
                     } else {
                         scratch.begin_terms(0);
-                        super::stream::Goal::Ids
+                        super::Goal::Ids
                     };
                     let _ = row.visit(self.aligned_hits::<POS>(group, text, scratch, goal));
                 }

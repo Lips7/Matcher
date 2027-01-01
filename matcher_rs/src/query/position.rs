@@ -5,7 +5,7 @@ use std::{
     ops::{ControlFlow, Range},
 };
 
-use super::{Scratch, joined::ScanView, scratch::Progress, stream::Goal};
+use super::{Scratch, joined::{Coverage, ScanView}, scratch::Progress, Goal};
 use crate::{
     Match,
     compiler::{Compiled, Evidence, Group, PositionCheck},
@@ -157,7 +157,7 @@ impl Compiled {
         let goal = if ALL { Goal::Positions } else { Goal::First };
         if matches!(
             self.joined_proofs(text, scratch, goal),
-            ControlFlow::Continue(false)
+            ControlFlow::Continue(Coverage::Separate)
         ) {
             if let Some(group) = self.raw_expression() {
                 let view = ScanView::Deferred(Cow::Borrowed(text));

@@ -1,5 +1,5 @@
 //! General rule evaluation for witnesses and IDs.
-use super::{Scratch, Seen, stream::Goal};
+use super::{Goal, Scratch, Seen, joined::Coverage};
 use crate::{
     RuleId,
     compiler::{Compiled, Group},
@@ -167,7 +167,7 @@ impl Compiled {
             }
             scratch.ids.begin_masks(masks.initial.len());
             let result = self.joined_proofs(text, scratch, Goal::MaskedIds);
-            debug_assert!(matches!(result, ControlFlow::Continue(true)));
+            debug_assert!(matches!(result, ControlFlow::Continue(Coverage::Complete)));
             output.extend(
                 scratch
                     .ids
@@ -230,7 +230,7 @@ impl Compiled {
         scratch.ids.clear();
         let witness = output.is_none();
         let goal = if witness { Goal::Witness } else { Goal::Ids };
-        if self.joined_proofs(text, scratch, goal)? {
+        if let Coverage::Complete = self.joined_proofs(text, scratch, goal)? {
             return ControlFlow::Continue(());
         }
         if let Some(group) = self.raw_expression() {

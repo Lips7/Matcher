@@ -463,8 +463,10 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
     let docs = [
         "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
     ];
-    let group = m.compiled.proof_rows(&docs).unwrap().group;
-    assert!(group.requires_non_ascii);
+    let plan = m.compiled.proof_rows(&docs).unwrap();
+    assert!(plan.group.requires_non_ascii);
+    assert!(plan.group.presence_only());
+    assert!(!plan.retire_presence_ids);
     assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
     assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
     assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
@@ -526,7 +528,9 @@ fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
             })
             .build()
             .unwrap();
-        let group = m.compiled.proof_rows(&rows).unwrap().group;
+        let plan = m.compiled.proof_rows(&rows).unwrap();
+        assert!(plan.retire_presence_ids);
+        let group = plan.group;
         assert!(group.limits.is_empty() && group.presence_only());
         assert!(group.aligned_masks().is_none());
         assert!(veto.len() < group.index.proof_row_limit());

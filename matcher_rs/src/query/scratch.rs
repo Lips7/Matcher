@@ -82,22 +82,6 @@ impl Ids {
         }
     }
 
-    #[inline(always)]
-    pub(super) fn joined(
-        &mut self,
-        compiled: &Compiled,
-        fact: usize,
-        goal: super::stream::Goal,
-        witness: bool,
-    ) -> ControlFlow<usize> {
-        if matches!(goal, super::stream::Goal::MaskedIds) {
-            self.mask_fact(compiled, fact);
-            ControlFlow::Continue(())
-        } else {
-            self.notify(compiled, fact, witness)
-        }
-    }
-
     #[inline]
     pub(super) fn mask_fact(&mut self, compiled: &Compiled, fact: usize) {
         let hits = &compiled.facts.masks.as_ref().unwrap().hits;

@@ -8,7 +8,7 @@ pub(super) use first::visit_first_literal;
 
 use super::{
     LiteralBits, Seen,
-    stream::{Goal, Stream},
+    Goal, stream::Stream,
 };
 use crate::{
     Match, RuleId,
