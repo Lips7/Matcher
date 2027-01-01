@@ -303,7 +303,7 @@ impl Compiled {
 
     #[cfg(any(feature = "serde", test))]
     pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
-        (0..self.rule_count()).map(|i| match self {
+        (0..self.rule_count()).map(move |i| match self {
             Self::Packed(p) => p.rule(p.ordered_index(i)),
             Self::General(g) => g.rule_at(i),
         })
