@@ -447,7 +447,11 @@ impl<const GENERAL: bool> Table<GENERAL> {
 
     #[inline]
     pub(crate) fn outputs(&self, state: State) -> impl Iterator<Item = usize> + '_ {
-        let mut id = self.heads[self.state_index(state)].id;
+        self.suffixes(self.heads[self.state_index(state)].id)
+    }
+
+    #[inline]
+    pub(super) fn suffixes(&self, mut id: u32) -> impl Iterator<Item = usize> + '_ {
         std::iter::from_fn(move || {
             if id == NONE {
                 return None;

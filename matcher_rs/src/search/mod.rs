@@ -140,7 +140,7 @@ impl Index {
     // Interleaved scans and external filters bypass the DFA candidate
     // search. Callers still decide how to honor the start constraint.
     #[inline]
-    fn unfiltered_dfa(&self) -> Option<(&Dfa, &Start)> {
+    pub(crate) fn unfiltered_dfa(&self) -> Option<(&Dfa, &Start)> {
         self.dense_index().filter(|(dfa, _)| !dfa.filtered())
     }
 

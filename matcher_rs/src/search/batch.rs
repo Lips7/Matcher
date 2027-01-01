@@ -247,6 +247,35 @@ impl BatchDfa<'_> {
         }
     }
 
+    // Each head implies the same suffix chain wherever it occurs.
+    // Collect heads by row so lane refills need no resets.
+    pub(crate) fn visit_heads<const N: usize>(
+        &self,
+        texts: &[&str],
+        mut emit: impl FnMut(usize, usize),
+    ) {
+        debug_assert!((1..=u64::BITS as usize).contains(&self.dfa.patterns_len()));
+        let mut heads = [0u64; N];
+        let full = u64::MAX >> (u64::BITS as usize - self.dfa.patterns_len());
+        self.scan::<true, FULL>(texts, |_, row, dfa, state, _| {
+            heads[row] |= 1u64 << dfa.longest(state);
+            heads[row] == full
+        });
+        for (row, mut pending) in heads[..texts.len()].iter().copied().enumerate() {
+            let mut seen = 0u64;
+            while pending != 0 {
+                for id in self.dfa.suffixes(pending.trailing_zeros()) {
+                    if seen & (1 << id) != 0 {
+                        break;
+                    }
+                    seen |= 1 << id;
+                    emit(row, id);
+                }
+                pending &= !seen;
+            }
+        }
+    }
+
     // Retire a document when the visitor has collected all its patterns.
     pub(crate) fn visit(
         &self,

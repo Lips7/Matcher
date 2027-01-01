@@ -218,13 +218,22 @@ impl AlignedMasks<'_> {
         })
     }
 
-    pub(crate) fn visit(
+    pub(crate) fn visit<const N: usize>(
         &self,
         batch: &crate::search::BatchDfa<'_>,
         texts: &[&str],
-        proofs: &mut [Proof],
+        proofs: &mut [Proof; N],
     ) {
         use crate::search::BatchAction;
+        if let Self::Local(masks) = self
+            && masks.twice == 0
+            && masks.edges.is_empty()
+            && masks.patterns.len() <= u64::BITS as usize
+        {
+            return batch.visit_heads::<N>(texts, |row, id| {
+                let _ = proofs[row].merge(masks.patterns[id], u64::MAX);
+            });
+        }
         let action = |result: ControlFlow<()>| {
             if result.is_break() {
                 BatchAction::Retire
@@ -519,7 +528,7 @@ impl RuleMasks {
         debug_assert!(self.edges.is_empty());
         let mut masks = self.initial;
         // A witness needs one final rule. To finish a full query early,
-        // every rule must be final, which is possible here without vetoes.
+        // every rule must be proved or every rule vetoed.
         let early = self.no_veto != 0 && (witness || self.no_veto == !masks[3]);
         let mut visit = |term: usize| {
             let hit = self.patterns[term];
@@ -544,8 +553,13 @@ impl RuleMasks {
             {
                 return result;
             }
-        } else if let ControlFlow::Break(proved) = index.presence(view, early, visit) {
-            return Some(proved);
+        } else {
+            // An all-veto result can also settle early. Keep dense candidate
+            // sampling for filtered DFAs, which cannot deliver from four lanes.
+            let veto = self.no_veto == 0 && index.unfiltered_dfa().is_some();
+            if let ControlFlow::Break(proved) = index.presence(view, early || veto, visit) {
+                return Some(proved);
+            }
         }
         Some(masks[0] & masks[1] & masks[2] & !masks[3])
     }

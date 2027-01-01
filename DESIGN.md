@@ -708,9 +708,11 @@ An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src
 as soon as a lane accepts. Presence queries and unguarded presence
 masks keep this path below 384 bytes. Counted proofs and anchors can
 still buffer a shorter block to keep updates out of the transition loop.
-Each end belongs to one lane, including hits spanning a split. When the
-caller needs ordered ranges, it drains hits in
-source order instead. Earliest-start queries use the same ordered scan.
+A local mask on an unfiltered DFA can use direct delivery on longer
+rows too when every rule has a veto. The final veto then stops the
+scan immediately. Each end belongs to one lane, including hits spanning
+a split. When the caller needs ordered ranges, it drains hits in source
+order instead. Earliest-start queries use the same ordered scan.
 At the first accepting end, the lane still holds every live prefix needed
 to refine the result. This keeps independent state chains in flight until
 a hit, even when the query only needs one range.
@@ -1052,14 +1054,22 @@ visit delivers the chain and subsequent visits can skip it. Shared
 spellings still check spelling membership before walking subscribers.
 
 Batches with at least eight nonempty short documents can also interleave
-a self-contained expression DFA. When offsets and boundaries match the
-source, complete ID queries with a local or scope-aware rule mask
-can update four rule masks per document as each pattern arrives. A lane may
-refill before the tile finishes, so the proof belongs to the row. A later
-spelling can still validate a raw suffix after a folded-only hit. Visit
-all suffixes until every rule has been vetoed or a veto-free local
-mask has proved every rule. Rows needing projection return to the
-single-query evaluator and keep their output slots.
+a self-contained expression DFA. The proof belongs to the row because
+a lane may refill before the tile finishes. For a local unguarded
+presence mask with up to 64 spellings, [batch IDs](scripts/perf/ascii-links.md)
+record only the longest output at each accepting state in one word per
+row. After scanning the tile, expand each recorded spelling and its
+fixed suffix chain. A previously visited spelling ends the walk because
+its entire suffix chain has already contributed. Stop a row as soon
+as all spelling bits are set. A shared veto can settle several rules
+before this happens. The scanner may read the rest of that short row
+but updates each spelling's mask at most once.
+
+Larger local masks and scope-aware proofs update four rule masks as
+each pattern arrives. A later spelling can still validate a raw suffix
+after a folded-only hit. Visit all suffixes until every rule has been
+vetoed or a veto-free local mask has proved every rule. Rows needing
+projection return to the single-query evaluator and keep their output slots.
 
 For positions or general evidence, each lane buffers accepting states
 and end offsets in document order. The scanner holds up to 24 ends per

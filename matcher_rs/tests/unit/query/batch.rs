@@ -812,6 +812,49 @@ fn batch_mask_ids_recheck_suffixes_and_keep_fallback_slots() {
 }
 
 #[test]
+fn local_masks_expand_inherited_heads_at_the_word_limit() {
+    let busy = "xbank ".repeat(40) + "xbankz zzz";
+    let full = (0..29).fold("bank ank nk stop xbankz zzz".to_owned(), |row, i| {
+        format!("{row} m{i:02} q{i:02}")
+    });
+    let cases: [&str; 10] = [
+        &full,
+        "",
+        "xbank",
+        "BANK",
+        "bank stop",
+        "xbankz",
+        &busy,
+        "ＢＡＮＫ",
+        "m28",
+        "m28 q28",
+    ];
+    let rows: Vec<_> = cases.into_iter().cycle().take(131).collect();
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        for n in [64, 65] {
+            let first = if n == 64 {
+                "bank~stop"
+            } else {
+                "bank|abc~stop"
+            };
+            let mut builder = Matcher::builder()
+                .add_expression(0, transform, first)
+                .add_expression(1, transform, "ank~stop")
+                .add_expression(2, transform, "nk~stop")
+                .add_expression(3, transform, "xbankz~zzz");
+            for i in 0..29 {
+                builder = builder.add_expression(i + 4, transform, format!("m{i:02}~q{i:02}"));
+            }
+            let m = builder.build().unwrap();
+            let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+            assert!(group.local_masks().is_some());
+            assert_eq!(group.literal_count(), n);
+            check_batch_proofs(&m, &rows);
+        }
+    }
+}
+
+#[test]
 fn batch_mask_ids_preserve_all_local_rules_and_late_vetoes() {
     for transform in [Transform::NONE, Transform::NORMALIZE] {
         let mut builder = Matcher::builder();

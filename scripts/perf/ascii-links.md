@@ -110,3 +110,148 @@ English paragraph links saved 22.25/22.19% and links-128 saved
 11.13/11.16%. Batch IDs saved 15.56/15.36% at 128 rules. The small
 mask control rose 4.07/2.29%. The text section was 3,372,982 bytes,
 352 bytes above the baseline in this build.
+
+## Fixed baseline check at 9f83dc85
+
+The [600-selector panels](query-rollup.md) checked signatures in both
+orders. The batch panel includes links-128. Measure the small local
+links mask separately with the core panel above.
+
+| Panel | CPU / wall vs e01748e5 | Holdout CPU / wall |
+| --- | ---: | ---: |
+| Literal single | −0.64 / −0.61% | −0.82 / −0.84% |
+| Expression single | −2.54 / −2.63% | −2.21 / −2.38% |
+| Batch | −2.10 / −2.29% | −2.58 / −2.88% |
+| Long single | −0.37 / −0.34% | −0.32 / −0.26% |
+
+The 120 count controls stayed within 0.5% per corpus. Relative to
+e01748e5, raw-only-bounded banking is_match was +0.46/+0.40% and
+IDs +0.70/+0.68%. English paragraphs were −2.64/−2.83% and
++3.16/+2.53% respectively. The old direct find timing regression
+did not recur. The instruction counts and unrelated code placement
+make small changes on the unchanged controls weak evidence.
+
+Against master the core single queries were +0.03/+0.06% for banking
+short, −1.04/−1.40% for banking paragraphs, −3.71/−3.69% for
+English paragraphs and −45.12/−45.18% for Chinese paragraphs.
+English paragraph batch IDs at 128 rules were +0.65/+0.59% with
+split orders. At 26 rules they were +35.26/+35.41% while banking
+short saved 24.62/24.72%. Master falls back to individual queries
+for this shape. The batch loop instead visits each matching end
+through a callback and updates the proof stored for that row.
+
+### Countercheck on spelling sets
+
+Reusing the literal short set would let the first 64 ordinals share a
+word and keep the existing sparse set above that. This increased English
+paragraph links-128 Boolean and ID CPU by 34.68% and 29.51% relative
+to 9f83dc85. For a separate control, keep the initial 26 spellings,
+append synthetic numbered words and repeatedly select eight ordinals
+from 69 through 89. Also replace every third word with a low ordinal.
+All 48 single-document cases regressed in both orders. The high-only
+control used 9–10% more CPU and the mixture used 5–6% more. Keep the
+same spelling set for the entire dictionary.
+
+## Small local batch masks
+
+The single-query result need not predict the best batch strategy.
+The batch DFA already interleaves four documents. For a local mask
+that needs only presence, keep one word per row in the 64-row tile.
+Set a bit for the longest matching spelling at each accepting state.
+Expand the suffix chain of each distinct head after the scan. This
+includes inherited heads on nonterminal prefixes. A seen suffix ends
+the walk because all its own suffixes have been delivered. Reuse the
+ordinary suffix iterator. The extra stack storage is 512 bytes per tile.
+No extra transition table or public buffer is required.
+
+Compare batch_match_ids across normalized-links with 8, 16, 26, 32
+and 64 rules on both partitions of the four core corpora. Also check
+joined links, one-count, misses and repeated hits. Three alternatives
+isolated the cost of local mask delivery.
+
+* Separating local and folded callbacks at tile entry saved 5.64% CPU
+  on banking short, 4.43% on banking paragraphs and 15.69% on English
+  paragraphs against 9f83dc85. It retained the per-accept callback
+  and grew native text by 4,400 bytes.
+* Giving rows back to the individual scanner when they support four
+  independent lanes saved 23.01% on English paragraphs but raised
+  banking short CPU 8.21% and raised miss CPU 11–15%.
+* Recording heads in isolation against e01748e5 saved 12.68/12.69%
+  on banking short, 12.90/12.73% on banking paragraphs and
+  35.90/35.96% on English paragraphs. For 26 rules, holdout
+  instructions fell 15.57%, 13.70% and 36.17% respectively.
+  No-hit banking and prose paragraphs saved about 3% CPU.
+  Dense controls saved 46.62% and 57.93%. The separate callback
+  change was unnecessary.
+
+This loses early retirement when the first part of a row already
+settles every rule. Put all 26 terms first in a 352-byte row and pad
+with x. Reverse the term order in the second partition. With a 180-byte
+banking prefix, links saved 2.88/3.07%. With a 99-byte prose prefix
+it cost 6.02/5.76% more. Ordinary requires rows saved 13.71%, 15.32%
+and 35.55% CPU across the three English corpora.
+
+Combine head collection with 9f83dc85 and initialize the row words
+inside the scanner. English batch links across five widths saved
+39.57/39.60% against 9f83dc85. For 26 rules, English batch IDs saved
+22.41/22.69% against master. On Chinese paragraphs the natural build
+cost about 11% more against 9f83dc85 with only +0.011% instructions.
+Repeat the [layout controls](query-rollup.md) with matching
+Rows next_report entries at offsets 48, 0, 16 and 32 modulo 64 and
+identical loop bytes. Against e01748e5 the four-layout geometric
+means for 26-rule batch IDs were +0.29/+0.37% on Chinese paragraphs,
+−42.75/−42.82% on English paragraphs and −18.05/−18.19% on banking
+short. No source padding is part of the change.
+
+A shorter vocabulary made the retirement tradeoff clear. With the
+first eight words in the first 50 banking bytes or 28 prose bytes,
+then x up to 352 bytes, batch IDs cost 96% and 117% more CPU than
+9f83dc85. Repeating the first word instead raised the cost by 170%
+and 233%. This motivated a check for a complete set of heads and
+a second test delivering new spellings immediately.
+
+## Other single-document controls
+
+For mixed-edges the Boolean path can still stop at a direct rule.
+Bypassing the ordinary counter for a threshold of one saved less
+than 1% of Boolean instructions across the four corpora. More hits
+reached notification. The 120-case screen moved −0.12%, −0.13%,
++0.97% and −0.15% CPU by corpus. Drop the extra check.
+
+For long rows compare direct four-lane delivery on unfiltered full
+scans with the six-lane buffers of 250ab9db. Keep progressive anchors
+and filtered sampling unchanged. English long links is_match and
+match_ids_into saved 56.76/56.78% and 57.49/57.51%. The 128-rule
+timings were much closer and less stable. Placing all 26 terms at
+the start allowed an early veto of every rule and saved over 90% CPU.
+Repeating only eight terms, omitting one term or delaying it until the
+end still saved 52–54% Boolean CPU. Dense outputs also benefit from
+avoiding storage and replay. Equal-length misses, four sparse hits
+and replacing the prose vocabulary with banking terms saved 7.32%,
+8.37% and 5.23% respectively. Keep counters separate as in 9f83dc85.
+
+## Retirement and scope of the final changes
+
+Compare two fixes to delayed batch delivery. Checking for a complete
+word of heads after setting each bit lets a lane refill even when the
+rest of its row is dense. Against 9f83dc85 the eight-term repeated-tail
+control went from 1,592 to 1,181 instructions per banking row and from
+1,430 to 995 per prose row. In the five-width panel, CPU and wall fell
+11.68/11.70%, 13.66/13.64% and 33.98/34.24% respectively for banking
+short, banking paragraphs and English paragraphs. This is the selected
+retirement check.
+
+The other fix merged a spelling on its first visit and checked the
+whole proof immediately. This preserves early retirement on a shared veto
+or an alternative. It saved only 3.85%, 0.16% and 11.87% instructions
+at 26 rules against 9f83dc85. It also cost 15.20%, 18.02% and 42.03%
+more CPU across widths than delaying the merge without retirement.
+A shared veto can still force more reading in the chosen implementation.
+This applies only to the eligible short local batch ID path. Counts,
+boundaries, positions and joint raw and folded proofs stay separate.
+
+For long single documents only change the local mask schedule when
+every rule has a veto and the DFA is unfiltered. Filtered DFAs cannot
+split into four lanes and need the existing dense candidate sampler.
+The larger presence-only plan has no equivalent all-veto mask and keeps
+its previous long scan.
