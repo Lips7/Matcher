@@ -26,7 +26,7 @@ use backend::Backend;
 pub(crate) use batch::{BatchAction, BatchDfa, RowEvidence};
 pub(crate) use dense::Dfa;
 use double_array::{Bytewise, Charwise};
-pub(crate) use filter::Filter;
+pub(crate) use filter::{Filter, FoldedStarts};
 pub(crate) use first::Hit;
 pub(crate) use impact::Impact;
 pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES};

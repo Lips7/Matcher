@@ -3,6 +3,46 @@ use std::ops::ControlFlow;
 
 use super::{Hit, Index, Patterns, simd};
 
+// Reject impossible starts in an ASCII-folded dictionary. The DFA
+// still verifies the entire spelling from the first possible start.
+pub(crate) struct FoldedStarts {
+    backend: simd::Backend,
+    tables: simd::Nibbles,
+}
+
+impl FoldedStarts {
+    pub(crate) fn build(words: &[&str]) -> Option<Box<Self>> {
+        if words.len() > 16 || words.iter().any(|w| w.len() < 3 || !w.is_ascii()) {
+            return None;
+        }
+        let backend = simd::Backend::detect()?;
+        let mut tables = [[[0; 16]; 2]; 3];
+        for (i, word) in words.iter().enumerate() {
+            let bit = 1 << (i % 8);
+            for (row, &b) in tables.iter_mut().zip(word.as_bytes()) {
+                row[0][usize::from(b & 15)] |= bit;
+                row[1][usize::from(b.to_ascii_uppercase() >> 4)] |= bit;
+                row[1][usize::from(b.to_ascii_lowercase() >> 4)] |= bit;
+            }
+        }
+        Some(Box::new(Self { backend, tables }))
+    }
+
+    pub(crate) fn suffix<'a>(&self, text: &'a str) -> Option<&'a str> {
+        // Even a collision has an ASCII high nibble at the first byte.
+        // A completed scan leaves at most two bytes. Short inputs on
+        // backends without partial loads still need the entire DFA scan.
+        match self
+            .backend
+            .scan(&self.tables, text.as_bytes(), |i, _| ControlFlow::Break(i))
+        {
+            ControlFlow::Break(i) => Some(&text[i..]),
+            ControlFlow::Continue(0) => Some(text),
+            ControlFlow::Continue(_) => None,
+        }
+    }
+}
+
 pub(crate) struct Filter {
     pub(crate) index: Box<Index>,
     backend: simd::Backend,

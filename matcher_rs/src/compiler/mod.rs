@@ -120,6 +120,7 @@ pub(crate) struct Dictionary {
     pub(crate) quads: Option<Box<crate::search::Quads>>,
     pub targets: Vec<Items<Evidence>>,
     pub raw_words: Box<[Option<Box<str>>]>,
+    pub(crate) folded_starts: Option<Box<crate::search::FoldedStarts>>,
     pub starts: Option<Box<crate::search::Impact>>,
     pub normalized: Option<Box<crate::search::Normalized>>,
     pub distinct_conditions: usize,

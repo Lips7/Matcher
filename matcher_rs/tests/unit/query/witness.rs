@@ -264,6 +264,59 @@ fn aligned_witness_retains_the_last_possible_start_before_an_edit() {
 }
 
 #[test]
+fn folded_witness_covers_every_start_and_shared_spelling() {
+    let p = Transform::NORMALIZE;
+    for width in [5, 96] {
+        let long = "q".repeat(width);
+        let matcher = crate::Matcher::builder()
+            .add_expression(7, p, "card|payment")
+            .add_expression(9, p, "card|office")
+            .add_literal(11, p, "money")
+            .add_literal(13, p, long)
+            .build()
+            .unwrap();
+        assert!(matcher.compiled.aligned_literal_plan());
+        let group = &matcher.compiled.groups[0];
+        assert!(group.ascii_folded);
+        assert!(group.index.unfiltered_dfa().is_some());
+        assert_eq!(group.stream_index().is_some(), width > 63);
+
+        // Check every vector start, then force a false candidate at zero
+        // so the real hit crosses the serial probe and lane boundaries.
+        for prefix in ["", "CarX"] {
+            for pos in 0..=508 {
+                let text = format!("{prefix}{}CaRd{}", ".".repeat(pos), ".".repeat(508 - pos));
+                assert!(matcher.is_match(&text));
+                assert!(matches!(matcher.find_any(&text), Some(7 | 9)));
+            }
+        }
+        // A false candidate cannot discard an earlier normalization edit.
+        for n in 0..=68 {
+            let pad = ".".repeat(n);
+            assert_eq!(matcher.find_any(&format!("猫{pad}CarX")), None);
+            assert!(matches!(
+                matcher.find_any(&format!("猫{pad}CarXCaRd")),
+                Some(7 | 9)
+            ));
+            assert_eq!(matcher.find_any(&format!("ｏffice{pad}CarX")), Some(9));
+        }
+        let short = "Q".repeat(width - 1);
+        assert_eq!(matcher.find_any(&short), None);
+        assert_eq!(matcher.find_any(&format!("{short}Q")), Some(13));
+        for (word, expected) in [
+            ("oﬃce", Some(9)),
+            ("PAＹMENT", Some(7)),
+            ("mOnEy", Some(11)),
+            ("pa🙂yment", None),
+        ] {
+            let text = format!("猫{}{word}犬", ".".repeat(127));
+            assert_eq!(matcher.find_any(&text), expected);
+            assert_eq!(matcher.is_match(&text), expected.is_some());
+        }
+    }
+}
+
+#[test]
 fn aligned_witness_preserves_folded_prefix_crossings() {
     let longest = "quickbrownfoxjumpsoverthelazydogandkeepsrunningdowntheroad";
     let p = Transform::NORMALIZE;

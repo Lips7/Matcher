@@ -438,6 +438,12 @@ impl Group {
                     None
                 },
                 raw_words,
+                folded_starts: if ascii_folded && literal_exists && index.unfiltered_dfa().is_some()
+                {
+                    crate::search::FoldedStarts::build(&literals)
+                } else {
+                    None
+                },
                 starts: if normalized.is_some()
                     && matches!(source.plan, EvaluationPlan::Literals)
                     && !joint

@@ -621,7 +621,7 @@ fn scan_lanes<const N: usize, const GENERAL: bool, B>(
 impl<const GENERAL: bool> Table<GENERAL> {
     // Bound warm-up to one pattern width per lane.
     #[inline]
-    pub(super) fn can_split(&self, len: usize) -> bool {
+    pub(crate) fn can_split(&self, len: usize) -> bool {
         !GENERAL && len >= 64 && self.max_pattern_len() <= len / SHORT_LANES && !self.filtered()
     }
 

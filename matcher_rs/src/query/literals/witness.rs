@@ -50,13 +50,26 @@ impl Compiled {
             return Some(group.document_witness(text)?.map(|id| proof(group, id)));
         }
         if group.ascii_folded
-            && let Some(dfa) = group.stream_index()
+            && (group.folded_starts.is_some() || group.stream_index().is_some())
+            && let Some(dfa) = group.index.dfa()
         {
-            // Stream dictionaries contain only ASCII spellings. A folded
-            // source hit survives normalization even on a mixed row.
-            let hit = group
-                .index
-                .any_pattern(text)
+            // Both plans require ASCII spellings. A folded source hit
+            // survives normalization even on a mixed row. An edit can
+            // still create a hit before the first source candidate.
+            let input = match &group.folded_starts {
+                Some(probe) => probe.suffix(text),
+                None => Some(text),
+            };
+            let hit = input
+                .and_then(|input| {
+                    // A late candidate may leave too little input for
+                    // independent lanes to amortize their overlap.
+                    if dfa.can_split(input.len()) {
+                        group.index.plain_any(input)
+                    } else {
+                        group.index.first_pattern(input)
+                    }
+                })
                 .or_else(|| group.folded_miss(dfa, text));
             return Some(hit.map(|id| proof(group, id)));
         }

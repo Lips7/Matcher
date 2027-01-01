@@ -229,6 +229,18 @@ its transitions and pattern IDs. Otherwise the compiler tries to build
 a scalar trie alongside the ordinary index. Unsupported keys retain
 the ordinary search.
 
+For aligned literal witnesses below 4096 bytes with only ASCII
+spellings and an ASCII-folded DFA, a source hit already proves a
+rule. With up to 16 spellings of at least three bytes and an
+unfiltered DFA, a
+[96-byte nibble table](matcher_rs/src/search/filter.rs) can skip to
+the first possible source hit. Each letter admits both cases. Even
+a shared bucket requires an ASCII first byte, so the suffix begins
+on a UTF-8 boundary. The DFA verifies from that point, using
+independent lanes only if the remaining input can accommodate the
+overlap. A miss still needs the original input because normalization
+can create an earlier hit. See [query cost attribution](scripts/perf/query-attribution.md).
+
 For complete ID and position results in one normalized literal view,
 the compiler distinguishes rules with one spelling from rules with
 alternatives. Below the lane threshold each spelling supplies its
