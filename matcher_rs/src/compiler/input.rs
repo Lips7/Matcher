@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Compiled, Group, GroupPlan};
+use super::{GeneralRules, Group, GroupPlan};
 use crate::{
     syntax::{Parsed, Segment, UNCONDITIONAL},
     views::{Required, Transform},
@@ -506,7 +506,7 @@ impl InputPlan {
 // The necessary-substring filter has no length limit.
 const MAX_IDENTITY_BYTES: usize = 64;
 
-impl Compiled {
+impl GeneralRules {
     pub(crate) fn direct_majority(&self) -> Option<&Group> {
         let [group] = self.groups.as_slice() else {
             return None;
@@ -623,7 +623,7 @@ impl InputViews {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     pub(crate) fn folded_literals(&self, text: &str) -> Option<&FoldedLiterals> {
         let InputPlan::Identity(views) = &self.input else {
             return None;

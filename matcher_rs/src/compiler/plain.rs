@@ -1,4 +1,4 @@
-use super::{Compiled, EvaluationPlan, ExistencePlan, RuleSpec, RuleStore};
+use super::{GeneralRules, RuleSpec};
 use crate::search::{Patterns, PrefixIndex, SplitIndex, alphabet_boundary};
 use crate::{MatcherError, RuleId, RuleKind, search::Index, views::Transform};
 
@@ -59,7 +59,7 @@ pub(crate) struct PackedRules {
     pub(crate) heads: Vec<u32>,
     pub(crate) scan: PlainIndex,
     // The remainder always uses the general compiler, so nesting stops here.
-    pub(super) remainder: Option<Box<Compiled>>,
+    pub(super) remainder: Option<Box<GeneralRules>>,
     pub(super) covered: bool,
     text: String,
     ids: Vec<RuleId>,
@@ -78,7 +78,7 @@ impl PackedRules {
     fn new(
         specs: &mut [RuleSpec<'_>],
         bytes: u32,
-        remainder: Option<Box<Compiled>>,
+        remainder: Option<Box<GeneralRules>>,
         covered: bool,
         mut derived: Vec<Derived>,
     ) -> Result<Self, MatcherError> {
@@ -126,7 +126,7 @@ impl PackedRules {
         }
         let mut text = String::with_capacity(bytes as usize);
         let mut ids =
-            Vec::with_capacity(specs.len() + remainder.as_ref().map_or(0, |m| m.rule_count()));
+            Vec::with_capacity(specs.len() + remainder.as_ref().map_or(0, |m| m.rules.len()));
         let mut literals = vec![0u64; specs.len().div_ceil(64)];
         let mut ends = Vec::with_capacity(specs.len());
         for spec in specs {
@@ -141,7 +141,7 @@ impl PackedRules {
         // Only the first ends.len() IDs have a packed pattern. The suffix
         // addresses the general rules in their original ID order.
         if let Some(extra) = &remainder {
-            ids.extend(extra.general_rules().iter().map(super::CompiledRule::id));
+            ids.extend(extra.rules.iter().map(super::CompiledRule::id));
         }
         Ok(Self {
             scan,
@@ -159,20 +159,14 @@ impl PackedRules {
     }
 
     // A lower-ID main literal always wins over a covered proof.
-    pub(crate) fn competing(&self) -> Option<&Compiled> {
-        if self.covered {
-            None
-        } else {
-            self.remainder.as_deref()
-        }
+    pub(crate) fn competing(&self) -> Option<&GeneralRules> {
+        self.remaining_after(false)
     }
 
-    pub(crate) fn remaining_after(&self, main_hit: bool) -> Option<&Compiled> {
-        if main_hit {
-            self.remainder.as_deref()
-        } else {
-            self.competing()
-        }
+    pub(crate) fn remaining_after(&self, main_hit: bool) -> Option<&GeneralRules> {
+        self.remainder
+            .as_deref()
+            .filter(|_| main_hit || !self.covered)
     }
 
     #[inline(always)]
@@ -415,7 +409,9 @@ fn unique_patterns(specs: &mut [RuleSpec<'_>]) -> usize {
     unique
 }
 
-pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled>, MatcherError> {
+pub(super) fn try_build(
+    specs: &mut Vec<RuleSpec<'_>>,
+) -> Result<Option<PackedRules>, MatcherError> {
     if specs.len() < 2 || specs.len() > u32::MAX as usize {
         return Ok(None);
     }
@@ -487,23 +483,13 @@ pub(super) fn try_build(specs: &mut Vec<RuleSpec<'_>>) -> Result<Option<Compiled
     } else {
         let mut rules = specs.split_off(packed_len);
         rules.sort_unstable_by_key(|s| s.id);
-        match Compiled::build_general(rules) {
+        match GeneralRules::build(rules) {
             Ok(c) => Some(Box::new(c)),
             Err(MatcherError::InvalidRule { .. } | MatcherError::InvalidTransform { .. }) => None,
             Err(e) => return Err(e),
         }
     };
-    let packed = PackedRules::new(specs, bytes, remainder, covered, derived)?;
-    Ok(Some(Compiled {
-        rules: RuleStore::Plain(packed),
-        starts: None,
-        input: super::InputPlan::Separate,
-        facts: Default::default(),
-        groups: Vec::new(),
-        existence_plan: ExistencePlan::OriginalLiteral,
-        evaluation_plan: EvaluationPlan::Literals,
-        shared_prefixes: Default::default(),
-    }))
+    PackedRules::new(specs, bytes, remainder, covered, derived).map(Some)
 }
 
 #[cfg(test)]

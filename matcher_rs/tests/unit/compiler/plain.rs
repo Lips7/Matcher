@@ -1,7 +1,7 @@
 use std::{borrow::Cow, sync::Arc};
 
 use super::*;
-use crate::Matcher;
+use crate::{Matcher, compiler::Compiled};
 
 #[test]
 fn mixed_alphabet_auxiliary_index_matches_first_byte_offsets() {
@@ -400,7 +400,7 @@ fn derived_and_normalized_rules_share_a_packed_dictionary() {
     let packed = matcher.compiled.plain_rules().unwrap();
     assert_eq!(packed.derived.len(), 2);
     assert!(!packed.covered);
-    assert_eq!(packed.remainder.as_ref().unwrap().rule_count(), 1);
+    assert_eq!(packed.remainder.as_ref().unwrap().rules.len(), 1);
     assert_eq!(matcher.rule(301).unwrap().text, "word000&word001~word002");
     assert_eq!(matcher.rule(1).unwrap().transform, Transform::NORMALIZE);
     let docs = [

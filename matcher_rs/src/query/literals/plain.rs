@@ -2,7 +2,7 @@ use std::ops::ControlFlow;
 
 use super::{LiteralBits, Seen};
 use crate::{
-    RuleId,
+    Match, RuleId,
     compiler::{PackedRules, PlainIndex, WindowGoal},
     query::Bitmap,
 };
@@ -202,11 +202,28 @@ fn derive_results<T: Copy>(
 }
 
 impl PackedRules {
-    #[inline(always)]
-    pub(super) fn window_first(&self, text: &str) -> Result<Option<crate::search::Hit>, usize> {
-        self.windows(text, WindowGoal::First)
-            .ok_or(0usize)?
-            .first(self.patterns(), text, false)
+    pub(in crate::query) fn first_literal(&self, text: &str) -> Option<Match> {
+        let hit = self
+            .windows(text, WindowGoal::First)
+            .ok_or(0usize)
+            .and_then(|windows| windows.first(self.patterns(), text, false))
+            .unwrap_or_else(|base| {
+                let text = &text[base..];
+                let mut h = match &self.scan {
+                    PlainIndex::Split(s) => s.first(self.patterns(), text),
+                    PlainIndex::Prefix(prefix) => prefix.first(self.patterns(), text),
+                    PlainIndex::Small(filter) => filter.first(self.patterns(), text),
+                    PlainIndex::Search { index, .. } => index.plain_first(text),
+                }?;
+                h.start += base;
+                h.end += base;
+                Some(h)
+            });
+        hit.map(|hit| Match {
+            id: self.id(hit.pattern),
+            start: hit.start,
+            end: hit.end,
+        })
     }
 
     // Existence and witness queries need the same proof. Only the
@@ -229,14 +246,6 @@ impl PackedRules {
             PlainIndex::Small(filter) => filter.any(self.patterns(), text),
             PlainIndex::Search { index, .. } => index.plain_any(text),
         }
-    }
-
-    pub(crate) fn is_match(&self, text: &str) -> bool {
-        self.any_pattern(text).is_some()
-    }
-
-    pub(super) fn any_id(&self, text: &str) -> Option<RuleId> {
-        self.any_pattern(text).map(|id| self.id(id))
     }
 
     pub(crate) fn plain_positions(
@@ -268,7 +277,12 @@ impl PackedRules {
         });
     }
 
-    pub(super) fn all_ids(&self, text: &str, bits: &mut LiteralBits, output: &mut Vec<RuleId>) {
+    pub(in crate::query) fn all_ids(
+        &self,
+        text: &str,
+        bits: &mut LiteralBits,
+        output: &mut Vec<RuleId>,
+    ) {
         if !self.derived.is_empty() {
             return derive_results(self, text, bits, output, |id, _| id, |id| (id, 0..0));
         }

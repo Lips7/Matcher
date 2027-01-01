@@ -1,10 +1,10 @@
 use crate::{
     Match, RuleKind, Transform,
-    compiler::{Compiled, RuleSpec},
+    compiler::{GeneralRules, RuleSpec},
     query::Scratch,
 };
 
-fn compile(words: &[(Transform, &str)]) -> Compiled {
+fn compile(words: &[(Transform, &str)]) -> GeneralRules {
     let specs = words
         .iter()
         .enumerate()
@@ -15,10 +15,10 @@ fn compile(words: &[(Transform, &str)]) -> Compiled {
             text: word.into(),
         })
         .collect();
-    Compiled::build(specs).unwrap()
+    GeneralRules::fixture(specs)
 }
 
-fn check(compiled: &Compiled, text: &str, expected_probe: bool) -> Option<Match> {
+fn check(compiled: &GeneralRules, text: &str, expected_probe: bool) -> Option<Match> {
     assert!(compiled.starts.is_some());
     let mut all = Vec::new();
     compiled.append_find_all(text, &mut all);

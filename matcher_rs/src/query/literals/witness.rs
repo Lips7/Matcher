@@ -5,21 +5,18 @@ use std::ops::ControlFlow;
 use crate::search::Dfa;
 use crate::{
     RuleId,
-    compiler::{Compiled, ExistencePlan, Group},
+    compiler::{ExistencePlan, GeneralRules, Group},
     views::Transform,
 };
 
-impl Compiled {
+impl GeneralRules {
     pub(crate) fn any_literal(&self, text: &str) -> Option<RuleId> {
-        if let Some(rules) = self.plain_rules() {
-            return rules.any_id(text);
-        }
         if let Some(answer) =
             self.aligned_witness(text, |group, pattern| group.postings(pattern)[0].id)
         {
             return answer;
         }
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
             && group.single_literal_proof()
@@ -126,10 +123,7 @@ impl Compiled {
     pub(crate) fn literal_exists(&self, text: &str) -> Option<bool> {
         match self.existence_plan {
             ExistencePlan::General => None,
-            ExistencePlan::OriginalLiteral => Some(
-                self.plain_rules()
-                    .map_or_else(|| self.groups[0].index.is_match(text), |r| r.is_match(text)),
-            ),
+            ExistencePlan::OriginalLiteral => Some(self.groups[0].index.is_match(text)),
             ExistencePlan::SharedViews | ExistencePlan::StreamPair => {
                 Some(self.any_view_rule(text).is_some())
             }

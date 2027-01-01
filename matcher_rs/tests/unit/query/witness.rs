@@ -1,11 +1,11 @@
-use super::{Compiled, ExistencePlan, Transform};
+use super::{ExistencePlan, GeneralRules, Transform};
 use crate::compiler::RuleSpec;
 
 #[test]
 fn shared_literal_plan_requires_one_common_first_stage() {
     use Transform as P;
     let build = |pipelines: &[P]| {
-        Compiled::build(
+        GeneralRules::fixture(
             pipelines
                 .iter()
                 .enumerate()
@@ -21,7 +21,6 @@ fn shared_literal_plan_requires_one_common_first_stage() {
                 })
                 .collect(),
         )
-        .unwrap()
     };
     let shared = build(&[
         P::NORMALIZE | P::VARIANT,
@@ -49,7 +48,7 @@ fn shared_literal_plan_requires_one_common_first_stage() {
             assert_eq!(shared.literal_exists(&text), Some(expected.is_some()));
             assert_eq!(
                 shared.any_literal(&text),
-                expected.map(|id| shared.general_rules()[id].id())
+                expected.map(|id| shared.rules[id].id())
             );
         }
     }
@@ -67,7 +66,7 @@ fn shared_literal_plan_requires_one_common_first_stage() {
 
 #[test]
 fn literal_prefix_miss_keeps_crossing_matches() {
-    let compiled = Compiled::build(
+    let compiled = GeneralRules::fixture(
         ["alpha", "beta"]
             .into_iter()
             .enumerate()
@@ -78,8 +77,7 @@ fn literal_prefix_miss_keeps_crossing_matches() {
                 text: word.into(),
             })
             .collect(),
-    )
-    .unwrap();
+    );
     for (offset, early) in [(0, true), (62, false), (128, false)] {
         let text = format!("{}ALPHA{}", "x".repeat(offset), "x".repeat(4096));
         assert_eq!(
@@ -94,7 +92,7 @@ fn literal_prefix_miss_keeps_crossing_matches() {
 #[test]
 fn normalized_witness_keeps_the_requested_pipeline() {
     let build = |transform, words: &[&str]| {
-        Compiled::build(
+        GeneralRules::fixture(
             words
                 .iter()
                 .enumerate()
@@ -106,9 +104,8 @@ fn normalized_witness_keeps_the_requested_pipeline() {
                 })
                 .collect(),
         )
-        .unwrap()
     };
-    let check = |compiled: &Compiled, text: &str, expected: Option<u32>| {
+    let check = |compiled: &GeneralRules, text: &str, expected: Option<u32>| {
         assert_eq!(
             compiled.literal_exists(text),
             Some(expected.is_some()),
@@ -144,7 +141,7 @@ fn normalized_witness_shares_scalar_transitions_without_changing_raw_labels() {
     let words = ["σ猫".to_owned(), "会社".to_owned()]
         .into_iter()
         .chain((0..256).map(|i| char::from_u32(0x5000 + i).unwrap().to_string()));
-    let compiled = Compiled::build(
+    let compiled = GeneralRules::fixture(
         words
             .enumerate()
             .map(|(id, word)| RuleSpec {
@@ -154,8 +151,7 @@ fn normalized_witness_shares_scalar_transitions_without_changing_raw_labels() {
                 text: word.into(),
             })
             .collect(),
-    )
-    .unwrap();
+    );
     let group = &compiled.groups[0];
     assert!(matches!(
         group.normalized.as_deref(),
@@ -180,7 +176,7 @@ fn short_answers_resolve_source_ties_and_shared_subscribers() {
         builder = builder.add_expression(id, p, format!("word{id}|term{id}"));
     }
     let matcher = builder.build().unwrap();
-    assert!(matcher.compiled.aligned_literal_plan());
+    assert!(matcher.general().aligned_literal_plan());
     for prefix in [64, 383, 512, 2048, 4096] {
         let text = format!("{}ﬃ", ".".repeat(prefix));
         let hit = matcher.find(&text).unwrap();
@@ -218,8 +214,8 @@ fn aligned_witness_keeps_words_crossing_a_late_projection() {
         .add_expression(9, p, "会社長|花見")
         .build()
         .unwrap();
-    assert!(matcher.compiled.aligned_literal_plan());
-    let group = &matcher.compiled.groups[0];
+    assert!(matcher.general().aligned_literal_plan());
+    let group = &matcher.general().groups[0];
     for n in [0, 1, 22, 128, 1365, 1366, 10_000] {
         let pad = "山".repeat(n);
         for (middle, expected) in [
@@ -246,7 +242,7 @@ fn aligned_witness_retains_the_last_possible_start_before_an_edit() {
         .add_expression(9, p, "牛|马")
         .build()
         .unwrap();
-    let group = &matcher.compiled.groups[0];
+    let group = &matcher.general().groups[0];
     assert_eq!(group.index.max_pattern_len(), 4);
     for pad in ["山".to_owned(), "山".repeat(8192)] {
         let text = format!("{pad}abcﬃ");
@@ -275,8 +271,8 @@ fn folded_witness_covers_every_start_and_shared_spelling() {
             .add_literal(13, p, long)
             .build()
             .unwrap();
-        assert!(matcher.compiled.aligned_literal_plan());
-        let group = &matcher.compiled.groups[0];
+        assert!(matcher.general().aligned_literal_plan());
+        let group = &matcher.general().groups[0];
         assert!(group.ascii_folded);
         assert!(group.index.unfiltered_dfa().is_some());
         assert_eq!(group.stream_index().is_some(), width > 63);
@@ -326,8 +322,8 @@ fn aligned_witness_preserves_folded_prefix_crossings() {
         .add_literal(11, p, longest)
         .build()
         .unwrap();
-    assert!(matcher.compiled.aligned_literal_plan());
-    let group = &matcher.compiled.groups[0];
+    assert!(matcher.general().aligned_literal_plan());
+    let group = &matcher.general().groups[0];
     assert!(group.ascii_folded);
     assert!(group.stream_index().is_some());
     for n in [0, 61, 128, 2048] {
@@ -391,7 +387,7 @@ fn aligned_witness_preserves_required_non_ascii_filter() {
         builder = builder.add_literal(id as u32, Transform::NORMALIZE, word);
     }
     let matcher = builder.build().unwrap();
-    let plan = &matcher.compiled;
+    let plan = matcher.general();
     assert!(plan.aligned_literal_plan());
     assert!(plan.groups[0].ascii_folded);
     assert!(plan.ascii_literal_view().is_none());
@@ -415,7 +411,7 @@ fn paired_witness_resolves_the_reporting_dictionary_across_the_probe() {
                 text: format!("marker{i:02}").into(),
             })
         });
-    let compiled = Compiled::build(rules.collect()).unwrap();
+    let compiled = GeneralRules::fixture(rules.collect());
     assert!(matches!(compiled.existence_plan, ExistencePlan::StreamPair));
     for (middle, expected) in [
         ("m-arker01".to_owned(), Some(1)),

@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Compiled, CompiledRule, EvaluationPlan, ExistencePlan, Group, InputPlan, RuleInput, RuleSpec,
-    RuleStore, SkippedRules, Starts, facts, input, plan,
+    CompiledRule, EvaluationPlan, ExistencePlan, GeneralRules, Group, InputPlan, RuleInput,
+    RuleSpec, SkippedRules, Starts, facts, input, plan,
 };
 use crate::{MatcherError, syntax, views::Transform};
 
@@ -166,8 +166,8 @@ fn build_groups(
     Ok(groups)
 }
 
-impl Compiled {
-    pub(super) fn build_general(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
+impl GeneralRules {
+    pub(super) fn build(specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         let ParsedRules {
             rules,
             terms,
@@ -245,7 +245,8 @@ impl Compiled {
             text.push_str(&specs[slot].text);
         }
         Ok(Self {
-            rules: RuleStore::General { rules, text },
+            rules,
+            text,
             input,
             starts,
             facts,

@@ -12,7 +12,7 @@ const WORDS: [&str; 18] = [
 
 #[test]
 fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
-    let compile = |pipeline, words: &[&str]| {
+    let build = |pipeline, words: &[&str]| {
         Compiled::build(
             words
                 .iter()
@@ -26,6 +26,12 @@ fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
                 .collect(),
         )
         .unwrap()
+    };
+    let compile = |pipeline, words: &[&str]| {
+        let Compiled::General(g) = build(pipeline, words) else {
+            panic!("expected general dictionary")
+        };
+        g
     };
     let compiled = compile(Transform::NORMALIZE, &WORDS);
     let group = &compiled.groups[0];
@@ -62,7 +68,7 @@ fn folded_plan_is_narrow_and_preserves_pipeline_identity() {
     assert!(!compile(Transform::NORMALIZE, &WORDS[..3]).groups[0].ascii_folded);
     assert!(compile(Transform::NORMALIZE, &WORDS[..4]).groups[0].ascii_folded);
     assert!(!compile(Transform::NORMALIZE, &WORDS[..1]).groups[0].ascii_folded);
-    assert!(compile(Transform::NONE, &WORDS).plain_rules().is_some());
+    assert!(build(Transform::NONE, &WORDS).plain_rules().is_some());
     assert!(
         compile(Transform::NORMALIZE | Transform::DELETE, &WORDS)
             .groups
@@ -175,7 +181,7 @@ fn folded_medium_dictionaries_keep_unicode_ranges_and_guards() {
             .add_expression(1001, Transform::NORMALIZE, "alpha")
             .build()
             .unwrap();
-        assert!(matcher.compiled.groups[0].ascii_folded);
+        assert!(matcher.general().groups[0].ascii_folded);
         let text = "😀 ﬃ ALPHA";
         let first = matcher.find(text).unwrap();
         assert_eq!((first.id, first.start, first.end), (2, 5, 8));
@@ -205,7 +211,7 @@ fn folded_index_handles_mixed_words_and_unicode_edits() {
             .unwrap()
     };
     let both = make(&words);
-    let group = &both.compiled.groups[0];
+    let group = &both.general().groups[0];
     assert!(group.ascii_folded);
     assert_eq!(group.search_pipeline("DASS 💡"), Transform::NONE);
     assert_eq!(group.search_pipeline("daß"), Transform::NORMALIZE);

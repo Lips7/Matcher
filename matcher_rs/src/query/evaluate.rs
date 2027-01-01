@@ -2,7 +2,7 @@
 use super::{Goal, Scratch, Seen, joined::Coverage};
 use crate::{
     RuleId,
-    compiler::{Compiled, Group},
+    compiler::{GeneralRules, Group},
     syntax::boundary::BOTH_EDGES,
 };
 use std::ops::ControlFlow;
@@ -62,7 +62,7 @@ fn ready_rules(block: usize, mut ready: u64) -> impl Iterator<Item = usize> {
     })
 }
 
-impl Compiled {
+impl GeneralRules {
     // A single self-contained mask needs no shared views, fact lists
     // or reset of the general evaluator.
     #[inline]
@@ -92,8 +92,7 @@ impl Compiled {
     }
 
     pub(crate) fn any(&self, text: &str, scratch: &mut Scratch) -> Option<RuleId> {
-        self.any_rule(text, scratch)
-            .map(|i| self.general_rules()[i].id())
+        self.any_rule(text, scratch).map(|i| self.rules[i].id())
     }
 
     // Boolean callers need only the evidence of a satisfied rule.
@@ -136,7 +135,7 @@ impl Compiled {
             && !group.early_witness
         {
             let words = table.projected(group, text, &mut scratch.projection.text);
-            return first_ready(&words[..self.general_rules().len().div_ceil(16)]);
+            return first_ready(&words[..self.rules.len().div_ceil(16)]);
         }
         if let ControlFlow::Break(witness) = self.search(text, scratch, None) {
             return Some(witness);
@@ -145,7 +144,7 @@ impl Compiled {
     }
 
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if let Some(ids) = self.mask_indices(text, scratch, false) {
             output.extend(ids.map(|i| rules[i].id()));
             return;
@@ -249,7 +248,7 @@ impl Compiled {
             }
             return result;
         }
-        let rules = self.general_rules();
+        let rules = &self.rules;
         let mut shared = (!self.shared_prefixes.is_empty())
             .then(|| crate::views::SharedViews::new(text, self.shared_prefixes));
         let mask = shared.as_ref().map(crate::views::SharedViews::mask);

@@ -9,7 +9,10 @@ mod position;
 mod scratch;
 mod stream;
 
-use crate::{Match, RuleId, Transform, compiler::Compiled};
+use crate::{
+    Match, RuleId, Transform,
+    compiler::{Compiled, GeneralRules, PackedRules},
+};
 use scratch::{Bitmap, LiteralBits, Scratch, Seen};
 use std::{cell::RefCell, ops::ControlFlow};
 
@@ -41,7 +44,7 @@ fn contains_veto(text: &str, needle: &str) -> bool {
     })
 }
 
-impl Compiled {
+impl GeneralRules {
     // No projection, local anchor or alternative view competes with the
     // expression scan. The ID path has already checked local rule masks.
     fn raw_expression(&self) -> Option<&crate::compiler::Group> {
@@ -83,7 +86,7 @@ impl Compiled {
             count += 1;
             if count == segment.threshold {
                 ControlFlow::Break(Match {
-                    id: self.general_rules()[group.rules[0].0].id(),
+                    id: self.rules[group.rules[0].0].id(),
                     start,
                     end: span.end,
                 })
@@ -94,108 +97,138 @@ impl Compiled {
         ControlFlow::Break(hit.break_value())
     }
 
-    fn competing(&self) -> Option<&Self> {
-        self.plain_rules()?.competing()
+    fn is_match(&self, text: &str) -> bool {
+        !text.is_empty()
+            && self.literal_exists(text).unwrap_or_else(|| {
+                SCRATCH.with_borrow_mut(|scratch| self.any_rule(text, scratch).is_some())
+            })
     }
 
-    pub(crate) fn is_match(&self, text: &str) -> bool {
+    fn find_any(&self, text: &str) -> Option<RuleId> {
         if text.is_empty() {
-            return false;
+            None
+        } else if self.literal_queries() {
+            self.any_literal(text)
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| self.any(text, scratch))
         }
-        if let Some(found) = self.literal_exists(text) {
-            return found || self.competing().is_some_and(|m| m.is_match(text));
-        }
-        SCRATCH.with_borrow_mut(|scratch| self.any_rule(text, scratch).is_some())
     }
 
-    pub(crate) fn find_any(&self, text: &str) -> Option<RuleId> {
+    fn find(&self, text: &str) -> Option<Match> {
         if text.is_empty() {
-            return None;
+            None
+        } else if self.literal_queries() {
+            self.short_first(text)
+                .unwrap_or_else(|| self.first_literal(text))
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
         }
-        if self.literal_queries() {
-            return self
-                .any_literal(text)
-                .or_else(|| self.competing()?.find_any(text));
-        }
-        SCRATCH.with_borrow_mut(|scratch| self.any(text, scratch))
     }
 
-    pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
-        if text.is_empty() {
+    fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
+        if text.is_empty() || self.try_short_ids(text, output) {
             return;
         }
-        if self.try_short_ids(text, output) {
-            return;
-        }
         if self.literal_queries() {
-            let start = output.len();
             LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
-            if let Some(rules) = self.plain_rules()
-                && let Some(extra) = rules.remaining_after(output.len() > start)
-            {
-                extra.append_match_ids(text, output);
-            }
-            return;
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
         }
-        SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
     }
 
-    pub(crate) fn find(&self, text: &str) -> Option<Match> {
-        if text.is_empty() {
-            return None;
-        }
-        if self.literal_queries() {
-            // The aligned plan owns every rule. Only packed dictionaries
-            // can have a competing matcher to check after a literal hit.
-            if let Some(answer) = self.short_first(text) {
-                return answer;
-            }
-            let first = self.first_literal(text);
-            let Some(extra) = self.competing() else {
-                return first;
-            };
-            let text = if let Some(hit) = first
-                && let [group] = extra.groups.as_slice()
-                && group.literal_only()
-                && group.pipeline == crate::Transform::NORMALIZE
-            {
-                group.competing_prefix(text, hit.start, hit.end)
-            } else {
-                text
-            };
-            return first
-                .into_iter()
-                .chain(extra.find(text))
-                .min_by_key(|m| (m.start, m.end, m.id));
-        }
-        SCRATCH.with_borrow_mut(|scratch| self.first(text, scratch))
-    }
-
-    pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
-        if text.is_empty() {
+    fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
+        if text.is_empty() || self.try_short_positions(text, output) {
             return;
         }
-        if self.try_short_positions(text, output) {
-            return;
-        }
-        // A single rule has at most one proof to return. Dispatch before
-        // borrowing scratch so transformed literals can use their first-hit scan.
-        if self.rule_count() == 1 {
+        // Dispatch before borrowing scratch so transformed literals can
+        // use their first-hit scan.
+        if self.rules.len() == 1 {
             output.extend(self.find(text));
-        } else if let Some(rules) = self.plain_rules() {
-            let start = output.len();
-            LITERAL_BITS.with_borrow_mut(|bits| {
-                rules.plain_positions(text, bits, output);
-            });
-            if let Some(extra) = rules.remaining_after(output.len() > start) {
-                extra.append_find_all(text, output);
-            }
         } else if self.independent_literals() {
             self.independent_positions(text, output);
         } else if let Some(plan) = self.folded_literals(text) {
             plan.collect(text, &mut |hit| output.push(hit));
         } else {
             SCRATCH.with_borrow_mut(|scratch| self.all_positions(text, scratch, output));
+        }
+    }
+}
+
+impl Compiled {
+    pub(crate) fn is_match(&self, text: &str) -> bool {
+        match self {
+            Self::General(g) => g.is_match(text),
+            Self::Packed(p) => {
+                !text.is_empty()
+                    && (p.any_pattern(text).is_some()
+                        || p.competing().is_some_and(|g| g.is_match(text)))
+            }
+        }
+    }
+
+    pub(crate) fn find_any(&self, text: &str) -> Option<RuleId> {
+        match self {
+            Self::General(g) => g.find_any(text),
+            Self::Packed(_) if text.is_empty() => None,
+            Self::Packed(p) => p
+                .any_pattern(text)
+                .map(|i| p.id(i))
+                .or_else(|| p.competing()?.find_any(text)),
+        }
+    }
+
+    pub(crate) fn find(&self, text: &str) -> Option<Match> {
+        let packed = match self {
+            Self::General(g) => return g.find(text),
+            Self::Packed(_) if text.is_empty() => return None,
+            Self::Packed(p) => p,
+        };
+        let first = packed.first_literal(text);
+        let Some(extra) = packed.competing() else {
+            return first;
+        };
+        let text = if let Some(hit) = first
+            && let [group] = extra.groups.as_slice()
+            && group.literal_only()
+            && group.pipeline == Transform::NORMALIZE
+        {
+            group.competing_prefix(text, hit.start, hit.end)
+        } else {
+            text
+        };
+        first
+            .into_iter()
+            .chain(extra.find(text))
+            .min_by_key(|m| (m.start, m.end, m.id))
+    }
+
+    // Release the packed scratch borrow before evaluating the remainder.
+    // Covered rules can contribute to exhaustive results after a main hit.
+    fn collect_packed<T>(
+        &self,
+        text: &str,
+        output: &mut Vec<T>,
+        collect: impl FnOnce(&PackedRules, &str, &mut LiteralBits, &mut Vec<T>),
+    ) -> Option<&GeneralRules> {
+        let packed = match self {
+            Self::General(g) => return Some(g),
+            Self::Packed(_) if text.is_empty() => return None,
+            Self::Packed(p) => p,
+        };
+        let start = output.len();
+        LITERAL_BITS.with_borrow_mut(|bits| collect(packed, text, bits, output));
+        packed.remaining_after(output.len() > start)
+    }
+
+    pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
+        if let Some(g) = self.collect_packed(text, output, PackedRules::all_ids) {
+            g.append_match_ids(text, output);
+        }
+    }
+
+    pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
+        if let Some(g) = self.collect_packed(text, output, PackedRules::plain_positions) {
+            g.append_find_all(text, output);
         }
     }
 }

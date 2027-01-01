@@ -90,7 +90,7 @@ fn first_joined_proof_preserves_vetoes_expansions_and_ties() {
             ("ﬃ bc", 1, "ﬃ"),
         ] {
             let doc = format!("{}{}{}", "x".repeat(n), text, "x".repeat(n));
-            let hit = matcher.compiled.first(&doc, &mut scratch).unwrap();
+            let hit = matcher.general().first(&doc, &mut scratch).unwrap();
             assert_eq!((hit.id, &doc[hit.range()]), (id, word));
             if text.starts_with('雪') {
                 assert_eq!(scratch.ranges.iter().count(), 1);
@@ -135,9 +135,9 @@ fn joined_prefix_scans_keep_both_scopes_and_resolve_late_vetoes() {
             .build()
             .unwrap()
     });
-    assert!(matcher.compiled.joined_index("a-b").is_some());
-    assert!(matcher.compiled.witness_index("a-b").is_none());
-    assert!(matcher.compiled.witness_index("Ａ-b").is_some());
+    assert!(matcher.general().joined_index("a-b").is_some());
+    assert!(matcher.general().witness_index("a-b").is_none());
+    assert!(matcher.general().witness_index("Ａ-b").is_some());
     for n in [0, 64, 124, 125, 126, 127, 128, 129, 384, 4096] {
         for sample in [
             "a-b ab",
@@ -243,8 +243,8 @@ fn last_fact_can_finish_a_witness_but_never_bypass_a_veto() {
         .add_expression(3, T::NORMALIZE, "red&blue&green")
         .build()
         .unwrap();
-    let c = &m.compiled;
-    let facts = |id| c.facts.conditions(c.general_rules(), id);
+    let c = m.general();
+    let facts = |id| c.facts.conditions(&c.rules, id);
     let mut ids = super::Ids::default();
     let &[a, b] = facts(0) else { panic!() };
     for (first, last) in [(a, b), (b, a)] {
@@ -283,8 +283,8 @@ fn a_displaced_witness_survives_in_the_final_nominations() {
         })
         .build()
         .unwrap();
-    let c = &m.compiled;
-    let facts = |id| c.facts.conditions(c.general_rules(), id);
+    let c = m.general();
+    let facts = |id| c.facts.conditions(&c.rules, id);
     let (i, j) = (0..n)
         .find_map(|i| {
             (i + 1..=n)
@@ -309,7 +309,7 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
         .add_expression(9, T::NONE, "dog|canine&cat")
         .build()
         .unwrap();
-    assert!(matcher.compiled.raw_expression().is_some());
+    assert!(matcher.general().raw_expression().is_some());
     for _ in 0..2 {
         for (text, expected) in [
             ("cat dog dog", vec![(3, 4, 11), (7, 0, 7), (9, 0, 7)]),
@@ -348,7 +348,7 @@ fn raw_expression_queries_reuse_scratch_across_proofs_and_vetoes() {
         .unwrap();
     let clear = format!("cat dog {}", "x".repeat(4096));
     let blocked = format!("{clear}late");
-    assert_eq!(rule.compiled.deferred_veto(&clear), Some("late"));
+    assert_eq!(rule.general().deferred_veto(&clear), Some("late"));
     for text in [&blocked, &clear, &blocked] {
         let allowed = !text.ends_with("late");
         assert_eq!(rule.find_any(text), allowed.then_some(5));

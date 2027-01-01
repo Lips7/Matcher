@@ -1,9 +1,46 @@
-use super::{Compiled, EvaluationPlan, ExistencePlan, InputPlan, RuleSpec};
+use super::{
+    Compiled, EvaluationPlan, ExistencePlan, GeneralRules, InputPlan, PackedRules, RuleSpec,
+};
 use crate::views::Transform;
+
+// Inspect the actual plan chosen for a fixture, including packed fallbacks.
+impl Compiled {
+    pub(crate) fn plain_rules(&self) -> Option<&PackedRules> {
+        match self {
+            Self::Packed(p) => Some(p),
+            Self::General(_) => None,
+        }
+    }
+}
+
+impl crate::Matcher {
+    pub(crate) fn general(&self) -> &GeneralRules {
+        let Compiled::General(g) = &*self.compiled else {
+            panic!("expected a general dictionary");
+        };
+        g
+    }
+
+    pub(crate) fn general_mut(&mut self) -> &mut GeneralRules {
+        let Compiled::General(g) = std::sync::Arc::get_mut(&mut self.compiled).unwrap() else {
+            panic!("expected a general dictionary");
+        };
+        g
+    }
+}
+
+impl GeneralRules {
+    pub(crate) fn fixture(specs: Vec<RuleSpec<'_>>) -> Self {
+        let Compiled::General(g) = Compiled::build(specs).unwrap() else {
+            panic!("expected a general dictionary");
+        };
+        g
+    }
+}
 
 #[test]
 fn evaluation_plan_selection() {
-    let plan = |rules: &[(Transform, &str)]| {
+    let build = |rules: &[(Transform, &str)]| {
         Compiled::build(
             rules
                 .iter()
@@ -17,13 +54,18 @@ fn evaluation_plan_selection() {
                 .collect(),
         )
         .unwrap()
-        .evaluation_plan
     };
     let raw = Transform::NONE;
-    assert_eq!(
-        plan(&[(raw, "alpha"), (raw, "beta")]),
-        EvaluationPlan::Literals
-    );
+    assert!(matches!(
+        build(&[(raw, "alpha"), (raw, "beta")]),
+        Compiled::Packed(_)
+    ));
+    let plan = |rules: &[(Transform, &str)]| {
+        let Compiled::General(g) = build(rules) else {
+            panic!("expected general dictionary")
+        };
+        g.evaluation_plan
+    };
     assert_eq!(plan(&[(raw, r"\balpha\b")]), EvaluationPlan::Direct);
     assert_eq!(plan(&[(raw, "alpha&beta")]), EvaluationPlan::Direct);
     assert_eq!(
@@ -38,7 +80,7 @@ fn evaluation_plan_selection() {
             .add_expression(1, raw, rule)
             .build()
             .unwrap();
-        assert!(matcher.compiled.groups[0].local_masks().is_some());
+        assert!(matcher.general().groups[0].local_masks().is_some());
     }
     assert_eq!(
         plan(&[(raw, "alpha&beta"), (Transform::NORMALIZE, "gamma&delta")]),
@@ -47,13 +89,12 @@ fn evaluation_plan_selection() {
 }
 
 fn existence_plan(transform: Transform, expression: &str) -> ExistencePlan {
-    Compiled::build(vec![RuleSpec {
+    GeneralRules::fixture(vec![RuleSpec {
         kind: crate::RuleKind::Expression,
         transform,
         id: 1,
         text: expression.into(),
     }])
-    .unwrap()
     .existence_plan
 }
 
@@ -87,13 +128,12 @@ fn original_literal_existence_route_is_narrowly_eligible() {
 
 #[test]
 fn single_normalized_literal_uses_literal_queries() {
-    let compiled = Compiled::build(vec![RuleSpec {
+    let compiled = GeneralRules::fixture(vec![RuleSpec {
         kind: crate::RuleKind::Expression,
         transform: Transform::NORMALIZE,
         id: 1,
         text: "needle".into(),
-    }])
-    .unwrap();
+    }]);
     assert!(compiled.literal_queries());
     assert!(compiled.groups[0].single_literal_proof());
     assert!(compiled.groups[0].targets.is_empty());
@@ -101,8 +141,6 @@ fn single_normalized_literal_uses_literal_queries() {
 
 #[test]
 fn identity_group_preserves_original_view_proofs() {
-    use std::sync::Arc;
-
     use Transform as P;
 
     use crate::Matcher;
@@ -118,7 +156,7 @@ fn identity_group_preserves_original_view_proofs() {
         .add_expression(6, P::DELETE | P::NORMALIZE, "alpha")
         .build()
         .unwrap();
-    let compiled = &matcher.compiled;
+    let compiled = matcher.general();
     assert!(matches!(compiled.input, InputPlan::Identity(_)));
     assert_eq!(compiled.input_groups("中国", None, false).len(), 1);
     for input in ["a-lpha", "ＡＬＰＨＡ", &"x".repeat(65), &"中".repeat(22)] {
@@ -184,14 +222,12 @@ fn identity_group_preserves_original_view_proofs() {
         "ß",
     ];
     let expected = inputs.map(|t| snapshot(&matcher, t));
-    Arc::get_mut(&mut matcher.compiled).unwrap().input = super::InputPlan::Separate;
+    matcher.general_mut().input = super::InputPlan::Separate;
     assert_eq!(expected, inputs.map(|t| snapshot(&matcher, t)));
 }
 
 #[test]
 fn identity_group_preserves_thresholds_guards_and_vetoes() {
-    use std::sync::Arc;
-
     use Transform as P;
     let mut matcher = crate::Matcher::builder()
         .add_expression(1, P::NONE, r"\bfoo\b&bar~stop")
@@ -200,8 +236,11 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         .add_expression(3, P::DELETE, "中|字&文~错")
         .build()
         .unwrap();
-    assert!(matches!(matcher.compiled.input, InputPlan::Identity(_)));
-    assert_eq!(matcher.compiled.input_groups("ababa", None, false).len(), 1);
+    assert!(matches!(matcher.general().input, InputPlan::Identity(_)));
+    assert_eq!(
+        matcher.general().input_groups("ababa", None, false).len(),
+        1
+    );
     let snapshot = |m: &crate::Matcher, text: &str| {
         let mut words = m
             .match_ids(text)
@@ -226,7 +265,7 @@ fn identity_group_preserves_thresholds_guards_and_vetoes() {
         "ababa stop",
     ];
     let expected = inputs.map(|s| snapshot(&matcher, s));
-    Arc::get_mut(&mut matcher.compiled).unwrap().input = super::InputPlan::Separate;
+    matcher.general_mut().input = super::InputPlan::Separate;
     assert_eq!(expected, inputs.map(|s| snapshot(&matcher, s)));
 }
 
@@ -239,7 +278,7 @@ fn one_pipeline_does_not_build_an_identity_group() {
             .add_expression(2, transform, "beta")
             .build()
             .unwrap();
-        assert!(!matches!(matcher.compiled.input, InputPlan::Identity(_)));
+        assert!(!matches!(matcher.general().input, InputPlan::Identity(_)));
     }
 }
 

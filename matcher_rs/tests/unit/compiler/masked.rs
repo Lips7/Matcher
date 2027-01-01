@@ -2,11 +2,11 @@ use std::borrow::Cow;
 
 use crate::{
     Matcher, Transform,
-    compiler::{Compiled, RuleSpec},
+    compiler::{GeneralRules, RuleSpec},
 };
 
-fn compile(words: &[String]) -> Compiled {
-    Compiled::build(
+fn compile(words: &[String]) -> GeneralRules {
+    GeneralRules::fixture(
         words
             .iter()
             .enumerate()
@@ -18,7 +18,6 @@ fn compile(words: &[String]) -> Compiled {
             })
             .collect(),
     )
-    .unwrap()
 }
 
 fn words(n: usize) -> Vec<String> {
@@ -212,7 +211,7 @@ fn masked_saturation_preserves_other_rules_and_groups() {
         .unwrap();
     assert!(
         multi
-            .compiled
+            .general()
             .groups
             .iter()
             .any(|g| g.local_masks().is_some())
@@ -228,7 +227,7 @@ fn small_rule_masks_preserve_vetoes_and_transformed_groups() {
         .add_expression(0, Transform::NONE, "p&q~v~w")
         .build()
         .unwrap();
-    assert!(one.compiled.groups[0].local_masks().is_some());
+    assert!(one.general().groups[0].local_masks().is_some());
     assert_eq!(one.match_ids("p q").to_vec(), [0]);
     assert!(one.match_ids("p q v").is_empty() && one.match_ids("p q w").is_empty());
 
@@ -241,7 +240,7 @@ fn small_rule_masks_preserve_vetoes_and_transformed_groups() {
         .add_literal(10, Transform::NORMALIZE, "extra")
         .build()
         .unwrap();
-    let groups = &matcher.compiled.groups;
+    let groups = &matcher.general().groups;
     assert!(
         groups
             .iter()
@@ -267,7 +266,7 @@ fn tagged_ids_check_raw_positives_and_vetoes_after_remap() {
         .add_expression(19, Transform::NONE, "pin&pay~PIN")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.local_masks().is_none());
     assert!(group.ascii_folded && !group.raw_words.is_empty());
     for (text, expected) in [
@@ -302,7 +301,7 @@ fn tagged_ids_retry_on_relevant_scalar_changes() {
         .add_expression(8, Transform::NORMALIZE, "σ猫~雪")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert_eq!(group.tagged_ids("σ猫 雨"), Some(2));
     assert_eq!(group.tagged_ids("σ猫 雪"), Some(1));
     assert_eq!(group.tagged_ids("Σ猫"), None);
@@ -322,7 +321,7 @@ fn tagged_ids_accept_guards_but_exclude_higher_counts() {
             .add_expression(2, Transform::NORMALIZE, "card&pin~deny")
             .build()
             .unwrap();
-        let group = m.compiled.combined_index().unwrap();
+        let group = m.general().combined_index().unwrap();
         assert_eq!(group.tagged_ids("xPIN card"), want);
         assert_eq!(m.match_ids("xPIN card"), [2]);
     }
@@ -335,7 +334,7 @@ fn tagged_ids_allow_alternatives_in_a_shared_index() {
         .add_expression(2, Transform::NORMALIZE, "cat|dog~snow")
         .build()
         .unwrap();
-    let group = m.compiled.joint_fold().unwrap();
+    let group = m.general().joint_fold().unwrap();
     assert!(group.local_masks().is_none());
     for (text, want) in [
         ("CAT", 2),
@@ -370,9 +369,9 @@ fn tagged_ids_do_not_alias_spellings_outside_the_delivery_word() {
     }
     let m = builder.build().unwrap();
     let group = m
-        .compiled
+        .general()
         .combined_index()
-        .or_else(|| m.compiled.joint_fold())
+        .or_else(|| m.general().joint_fold())
         .unwrap();
     assert!(group.ascii_folded && group.literal_count() > 64);
     // x00 and z24 are 64 ordinals apart. Neither may retire the other.
@@ -398,7 +397,7 @@ fn stable_position_labels_keep_prefix_and_crossing_terms_on_projection() {
         .add_expression(8, Transform::NORMALIZE, "前&猫ss犬~stop")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.normalized.is_some() && !group.ascii_folded);
     // Keep the first requirement outside the overlap. The second one
     // crosses a width-changing edit and later occurs in exact form.
@@ -433,7 +432,7 @@ fn stable_labels_keep_scope_boundaries_and_counts_across_edits() {
         .add_expression(4, Transform::NORMALIZE, "会社|列車~雪")
         .build()
         .unwrap();
-    let group = m.compiled.joint_fold().unwrap();
+    let group = m.general().joint_fold().unwrap();
     assert!(group.normalized.is_some() && !group.ascii_folded);
     assert_eq!(group.tagged_ids("猫 犬犬"), Some(7));
     // ™ expands to word characters. Only the raw boundaries survive.
@@ -488,9 +487,9 @@ fn joined_masks_check_late_raw_hits_and_vetoes_across_lanes() {
     }
     let m = b.build().unwrap();
     let group = m
-        .compiled
+        .general()
         .combined_index()
-        .or_else(|| m.compiled.joint_fold())
+        .or_else(|| m.general().joint_fold())
         .unwrap();
     assert!(group.ascii_folded && group.index.dfa().is_some());
     // A busy prefix contains folded-only hits. A raw spelling
@@ -552,7 +551,7 @@ fn scalar_witness_keeps_counts_and_late_vetoes_across_window_sizes() {
         .add_expression(2, Transform::NORMALIZE, "猫{2,}&会社~雪")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.normalized.is_some() && group.raw_words.is_empty());
     assert_eq!(group.tagged_ids("猫"), Some(0));
     assert_eq!(group.tagged_ids("猫会社猫"), Some(2));
@@ -582,7 +581,7 @@ fn scalar_witness_can_finish_in_either_scope() {
         .add_expression(2, Transform::NORMALIZE, "猫&会社")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.early_witness && group.normalized.is_some() && group.raw_words.is_empty());
     for (head, expected) in [("猫㍿", Some(2)), ("猫犬", Some(1)), ("猫", None)] {
         let text = format!("{head}{}", " ".repeat(255 - head.len()));
@@ -598,7 +597,7 @@ fn tagged_source_proof_respects_normalized_vetoes_and_ascii_barriers() {
         .add_expression(2, Transform::NONE, "天~雨")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.normalization_check.is_some());
     for size in [4095, 4096, 4097] {
         for (tail, expected) in [
@@ -646,7 +645,7 @@ fn counted_masks_use_distinct_scoped_occurrences_in_each_row() {
         .add_expression(3, Transform::NONE, "PIN{2,}&aa~stop")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     let mut rows = Vec::new();
     let mut expected = Vec::new();
     for pad in [0, 127, 254, 381, 382, 383, 384, 4094, 4095, 4096] {
@@ -704,7 +703,7 @@ fn counted_alternatives_keep_suffixes_and_deduplicate_folded_keys() {
         .add_expression(2, Transform::NORMALIZE, "A|a{2,}~y")
         .build()
         .unwrap();
-    let group = m.compiled.joint_fold().unwrap();
+    let group = m.general().joint_fold().unwrap();
     for (text, bits) in [
         ("a", 0),
         ("ba", 1),
@@ -743,9 +742,9 @@ fn scalar_masks_count_each_end_once_even_at_window_cuts() {
         .build()
         .unwrap();
     let group = m
-        .compiled
+        .general()
         .joint_fold()
-        .or_else(|| m.compiled.combined_index())
+        .or_else(|| m.general().combined_index())
         .unwrap();
     for pad in [
         0, 122, 252, 378, 379, 380, 381, 382, 383, 384, 4090, 4095, 4096,
@@ -772,9 +771,9 @@ fn counted_masks_do_not_replay_a_dense_block_seam() {
         .build()
         .unwrap();
     let group = m
-        .compiled
+        .general()
         .joint_fold()
-        .or_else(|| m.compiled.combined_index())
+        .or_else(|| m.general().combined_index())
         .unwrap();
     assert!(!group.ascii_folded);
     for (middle, bits) in [("aa", 0), ("aaa", 1)] {
@@ -800,10 +799,10 @@ fn dense_blocks_keep_global_ids_and_exact_vetoes_at_word_boundaries() {
             );
         }
         let m = builder.build().unwrap();
-        let group = m.compiled.joint_fold().unwrap();
+        let group = m.general().joint_fold().unwrap();
         assert!(group.ascii_folded);
         assert_eq!(
-            m.compiled
+            m.general()
                 .facts
                 .masks
                 .as_ref()
@@ -846,7 +845,7 @@ fn dense_scalar_blocks_retry_edits_and_do_not_keep_partial_results() {
         builder = builder.add_expression(i, t, format!("{term}|{term}猫&会社~雪"));
     }
     let m = builder.build().unwrap();
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     for pad in [0, 383, 4096] {
         let text = format!("{}一丁", " ".repeat(pad));
         assert_eq!(m.match_ids(&format!("{text}㍿")), [1]);
@@ -868,7 +867,7 @@ fn guarded_masks_keep_later_edges_and_independent_raw_counts() {
         .add_expression(4, Transform::NORMALIZE, r"pin~\blost\b")
         .build()
         .unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.ascii_folded && group.index.batch_dfa().is_some());
     let cases = [
         ("cash xPIN pin", 12),
@@ -908,7 +907,7 @@ fn scalar_guarded_vetoes_and_counts_check_each_neighbor_in_its_scope() {
         .add_expression(4, Transform::NORMALIZE, r"\b猫\b{2,}~雨")
         .build()
         .unwrap();
-    let group = m.compiled.joint_fold().unwrap();
+    let group = m.general().joint_fold().unwrap();
     for (doc, bits) in [
         ("犬 ™猫™", 2),
         ("犬 ™猫™ 猫™", 6),
@@ -933,9 +932,9 @@ fn merged_boundary_alternatives_count_a_span_once() {
         .build()
         .unwrap();
     let group = m
-        .compiled
+        .general()
         .combined_index()
-        .or_else(|| m.compiled.joint_fold())
+        .or_else(|| m.general().joint_fold())
         .unwrap();
     for (text, want) in [(" PIN ", 0), (" PINx xpin ", 2), (" PINx xpin DENY", 0)] {
         assert_eq!(group.tagged_ids(text), Some(want), "{text}");
@@ -998,9 +997,9 @@ fn dense_batch_preserves_row_scopes_through_refills_and_fallback() {
         builder = builder.add_expression(i, t, format!("a{i:03}&b{i:03}~c{i:03}~d{i:03}"));
     }
     let m = builder.build().unwrap();
-    let group = m.compiled.combined_index().unwrap();
+    let group = m.general().combined_index().unwrap();
     assert!(group.ascii_folded && group.index.batch_dfa().is_some());
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     let long = format!("{}a126 b126", " ".repeat(4096));
     // Fill the accepting-state buffer before the first exact spelling.
     let resumed = format!("{}a126 b126", "A126 ".repeat(24));
@@ -1040,7 +1039,7 @@ fn dense_counts_preserve_raw_scope_and_late_vetoes() {
         .add_expression(3, Transform::NORMALIZE, "pin{3,}&card~void")
         .build()
         .unwrap();
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     let resumed = format!("{}PIN PIN PIN card", "pin ".repeat(24));
     let late = format!("{resumed} stop void");
     let cases = [
@@ -1084,7 +1083,7 @@ fn dense_counts_handle_overlap_and_scalar_edits() {
         .add_expression(2, Transform::NORMALIZE, "猫{3}&会社")
         .build()
         .unwrap();
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     for pad in [0, 383, 4096, 8192] {
         let doc = format!("{}黑猫猫", " ".repeat(pad));
         assert_eq!(m.match_ids(&doc), [1]);
@@ -1109,7 +1108,7 @@ fn dense_counts_bound_distinct_facts() {
         }
         let m = builder.build().unwrap();
         assert_eq!(
-            m.compiled
+            m.general()
                 .facts
                 .masks
                 .as_ref()
@@ -1130,7 +1129,7 @@ fn dense_counts_cross_both_limits_at_batch_refill() {
         .add_expression(2, Transform::NORMALIZE, "pin{24}&card~deny")
         .build()
         .unwrap();
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     let docs = (23..=25)
         .map(|n| format!("{}card", "PIN ".repeat(n)))
         .collect::<Vec<_>>();
@@ -1166,9 +1165,9 @@ fn shared_terms_can_join_without_dense_counts() {
             builder = builder.add_expression(i, t, format!("p{i:03}{{2,4}}&x~q{i:03}"));
         }
         let m = builder.build().unwrap();
-        assert!(m.compiled.combined_index().is_some());
+        assert!(m.general().combined_index().is_some());
         assert!(
-            !m.compiled
+            !m.general()
                 .facts
                 .masks
                 .as_ref()
@@ -1207,12 +1206,12 @@ fn dense_counts_keep_raw_subscribers_after_folded_saturation() {
         .build()
         .unwrap();
     let group = m
-        .compiled
+        .general()
         .combined_index()
-        .or_else(|| m.compiled.joint_fold())
+        .or_else(|| m.general().joint_fold())
         .unwrap();
     assert!(group.ascii_folded && group.index.batch_dfa().is_some());
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     let cases = [
         ("PIN PIN card", &[2][..]),
         ("PIN PIN PIN card", &[3]),
@@ -1245,7 +1244,7 @@ fn settled_counts_leave_longer_alternatives_live() {
         .add_expression(2, Transform::NORMALIZE, "x{3,}")
         .build()
         .unwrap();
-    assert!(!m.compiled.facts.pending.is_empty());
+    assert!(!m.general().facts.pending.is_empty());
     let first = crate::Match {
         id: 1,
         start: 0,
@@ -1277,7 +1276,7 @@ fn joined_ids_keep_counted_polarity_across_edited_views() {
         .add_expression(4, Transform::NORMALIZE, "aa|x&s{0,1}")
         .build()
         .unwrap();
-    assert!(m.compiled.combined_index().is_some());
+    assert!(m.general().combined_index().is_some());
     for n in [383, 384, 4095, 4096, 8192] {
         for (prefix, expected) in [
             ("ßx", &[2, 3][..]),
@@ -1310,10 +1309,10 @@ fn separator_edits_preserve_the_raw_case_and_late_vetoes() {
             builder = builder.add_expression(id, scope, format!("p{id:03}{{2,4}}&猫~q{id:03}"));
         }
         let m = builder.build().unwrap();
-        let group = m.compiled.combined_index().unwrap();
+        let group = m.general().combined_index().unwrap();
         assert!(group.separators_inert && !group.ascii_folded);
         assert!(
-            m.compiled
+            m.general()
                 .facts
                 .masks
                 .as_ref()
@@ -1353,7 +1352,7 @@ fn folded_masks_skip_only_disjoint_nonempty_replacements() {
             .add_expression(2, Transform::NORMALIZE, format!("cloud{count}~dew"))
             .build()
             .unwrap();
-        let group = m.compiled.combined_index().unwrap();
+        let group = m.general().combined_index().unwrap();
         assert!(group.separators_inert && group.ascii_folded);
         let body = "rain，CLOUD：".repeat(512);
         assert!(group.fold_preserves_spans(&body));
@@ -1362,7 +1361,7 @@ fn folded_masks_skip_only_disjoint_nonempty_replacements() {
             assert_eq!(group.tagged_ids(&body), Some(3));
         } else {
             let dense = m
-                .compiled
+                .general()
                 .facts
                 .masks
                 .as_ref()
@@ -1404,9 +1403,9 @@ fn separator_proof_rejects_guards_remapping_and_matching_punctuation() {
             .build()
             .unwrap();
         let group = m
-            .compiled
+            .general()
             .combined_index()
-            .or_else(|| m.compiled.joint_fold())
+            .or_else(|| m.general().joint_fold())
             .unwrap();
         assert!(!group.separators_inert);
         let text = format!("{}cloud d，ew", "，".repeat(1500));
@@ -1425,9 +1424,9 @@ fn separator_width_does_not_move_earlier_alternatives_or_repeat_prefix_counts() 
         }
         let m = builder.build().unwrap();
         let group = m
-            .compiled
+            .general()
             .combined_index()
-            .or_else(|| m.compiled.joint_fold())
+            .or_else(|| m.general().joint_fold())
             .unwrap();
         assert_eq!(group.ascii_folded, folded);
         assert!(group.separators_inert);
@@ -1488,7 +1487,7 @@ fn dense_witness_uses_global_slots_and_discards_partial_proofs() {
         builder = builder.add_expression(700 + i, transform, format!("a{i:03}&b{i:03}~c{i:03}"));
     }
     let m = builder.build().unwrap();
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     for i in [0, 16, 64, 127] {
         for pad in [0, 119, 120, 4096] {
             let hit = format!("{}a{i:03} b{i:03}", " ".repeat(pad));
@@ -1507,10 +1506,10 @@ fn counted_witness_after_independent_raw_veto() {
         .add_expression(99, Transform::NORMALIZE, "refund&valid~cancel")
         .build()
         .unwrap();
-    assert!(m.compiled.combined_index().is_some());
-    assert!(m.compiled.groups[0].local_masks().is_some());
-    assert!(m.compiled.groups[1].local_masks().is_none());
-    assert!(m.compiled.facts.masks.as_ref().unwrap().dense.is_some());
+    assert!(m.general().combined_index().is_some());
+    assert!(m.general().groups[0].local_masks().is_some());
+    assert!(m.general().groups[1].local_masks().is_none());
+    assert!(m.general().facts.masks.as_ref().unwrap().dense.is_some());
     for pad in [0, 128, 255, 512, 4096] {
         let prefix = format!("permit valid {}card CARD ", " ".repeat(pad));
         let folded = prefix.replace("valid", "VALID");
@@ -1542,7 +1541,7 @@ fn guarded_view_revisits_shared_spellings_in_their_own_context() {
             .add_expression(31, transform, "cat&go~stop")
             .build()
             .unwrap();
-        let group = &m.compiled.groups[0];
+        let group = &m.general().groups[0];
         assert!(group.local_masks().is_none());
         assert!(group.view_masks().is_some());
         let normalized = transform == Transform::NORMALIZE;
@@ -1614,7 +1613,7 @@ fn guarded_labels_agree_with_prepared_neighbor_classes() {
         .add_expression(3, Transform::NORMALIZE, r"\bσ猫|σ猫\b~雪")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     let masks = group.view_masks().unwrap();
     // Σ folds to σ at the same width. ™ yields two word characters,
     // neither in this alphabet, but still changes an adjacent edge.
@@ -1644,7 +1643,7 @@ fn guarded_labels_retry_crossing_hits_and_late_vetoes() {
         .add_expression(3, Transform::NORMALIZE, r"\b犬\b&猫")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     let masks = group.view_masks().unwrap();
     // ㍿ supplies an entire veto or the end of a crossing positive.
     // Only the third rule can settle a witness before the edit.
@@ -1673,7 +1672,7 @@ fn guarded_witness_cannot_return_a_provisional_lower_id() {
             .add_expression(11, transform, r"\bcat\b&go~stop")
             .build()
             .unwrap();
-        assert!(m.compiled.groups[0].view_masks().is_some());
+        assert!(m.general().groups[0].view_masks().is_some());
         for pad in [0, 64, 4096] {
             let text = format!("cat go {}deny stop", " ".repeat(pad));
             assert_eq!(m.find_any(&text), Some(9));
@@ -1690,7 +1689,7 @@ fn normalized_masks_preserve_late_hits_crossing_edits_and_vetoes() {
         .add_expression(3, Transform::NORMALIZE, "会社&雪~犬")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(group.local_masks().is_some() && group.normalized.is_some());
     // ㍿ supplies the end of 猫株 and contains 会社 inside its expansion.
     for n in [0, 41, 42, 43, 85, 256] {
@@ -1719,7 +1718,7 @@ fn normalized_masks_keep_left_context_for_guarded_hits() {
         .add_expression(2, Transform::NORMALIZE, "猫株~雪")
         .build()
         .unwrap();
-    let group = &m.compiled.groups[0];
+    let group = &m.general().groups[0];
     assert!(group.view_masks().is_some());
     let pad = "雨".repeat(256);
     assert!(!m.is_match(&format!("{pad}猫犬")));

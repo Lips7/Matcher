@@ -5,7 +5,7 @@ use std::{iter::Peekable, ops::ControlFlow};
 use super::Goal;
 use crate::search::Dfa;
 
-use crate::compiler::{Compiled, ExistencePlan, Group};
+use crate::compiler::{ExistencePlan, GeneralRules, Group};
 use crate::{search::MIN_BLOCK_BYTES, views::Transform};
 
 const SAMPLE: usize = 128;
@@ -209,7 +209,7 @@ impl Group {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     #[inline]
     pub(super) fn stream_pair(&self, text: &str) -> Option<(&Group, &Group, &Dfa, &Dfa)> {
         if text.len() < MIN_BLOCK_BYTES || !matches!(self.existence_plan, ExistencePlan::StreamPair)

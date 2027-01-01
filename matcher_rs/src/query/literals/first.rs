@@ -4,7 +4,7 @@ use super::PREFIX_BYTES;
 use crate::query::Goal;
 use crate::{
     Match,
-    compiler::{Compiled, Group, PlainIndex},
+    compiler::{GeneralRules, Group},
     search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
     views::{Projected, Transform},
 };
@@ -230,11 +230,11 @@ impl Group {
     }
 }
 
-impl Compiled {
+impl GeneralRules {
     // Each rule belongs to exactly one group, and all subscribers of that
     // group share one proof. No cross-view merge or exhaustive scan is needed.
     pub(crate) fn independent_positions(&self, text: &str, output: &mut Vec<Match>) {
-        let rules = self.general_rules();
+        let rules = &self.rules;
         for group in &self.groups {
             if let Some(range) = positional_literal_range(group, text) {
                 output.extend(group.rules.iter().map(|id| Match {
@@ -276,7 +276,7 @@ impl Compiled {
             let mut best = None;
             visit_first_literal(group, view, &mut best);
             best.map(|(range, id)| Match {
-                id: self.general_rules()[id].id(),
+                id: self.rules[id].id(),
                 start: range.start,
                 end: range.end,
             })
@@ -284,26 +284,7 @@ impl Compiled {
     }
 
     pub(crate) fn first_literal(&self, text: &str) -> Option<Match> {
-        if let Some(rules) = self.plain_rules() {
-            let hit = rules.window_first(text).unwrap_or_else(|base| {
-                let text = &text[base..];
-                let mut h = match &rules.scan {
-                    PlainIndex::Split(s) => s.first(rules.patterns(), text),
-                    PlainIndex::Prefix(prefix) => prefix.first(rules.patterns(), text),
-                    PlainIndex::Small(filter) => filter.first(rules.patterns(), text),
-                    PlainIndex::Search { index, .. } => index.plain_first(text),
-                }?;
-                h.start += base;
-                h.end += base;
-                Some(h)
-            });
-            return hit.map(|hit| Match {
-                id: rules.id(hit.pattern),
-                start: hit.start,
-                end: hit.end,
-            });
-        }
-        let rules = self.general_rules();
+        let rules = &self.rules;
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
             && group.single_literal_proof()

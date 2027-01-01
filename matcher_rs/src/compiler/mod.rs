@@ -35,8 +35,14 @@ pub(crate) struct RuleSpec<'a> {
     pub text: Cow<'a, str>,
 }
 
-pub(crate) struct Compiled {
-    rules: RuleStore,
+pub(crate) enum Compiled {
+    Packed(PackedRules),
+    General(GeneralRules),
+}
+
+pub(crate) struct GeneralRules {
+    pub(crate) rules: Vec<CompiledRule>,
+    text: String,
     input: InputPlan,
     pub(crate) starts: Option<Box<Starts>>,
     pub(crate) facts: facts::Facts,
@@ -44,14 +50,6 @@ pub(crate) struct Compiled {
     pub(crate) existence_plan: ExistencePlan,
     evaluation_plan: EvaluationPlan,
     pub shared_prefixes: crate::views::SharedPrefixes,
-}
-
-enum RuleStore {
-    General {
-        rules: Vec<CompiledRule>,
-        text: String,
-    },
-    Plain(plain::PackedRules),
 }
 
 pub(crate) struct CompiledRule {
@@ -282,85 +280,62 @@ impl SkippedRules {
 }
 
 impl Compiled {
-    pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
-        let index = match &self.rules {
-            RuleStore::Plain(p) => p.index_of(id)?,
-            RuleStore::General { rules, .. } => {
-                rules.binary_search_by_key(&id, CompiledRule::id).ok()?
-            }
-        };
-        Some(self.rule_at(index))
-    }
-
-    #[cfg(any(feature = "serde", test))]
-    pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
-        (0..self.rule_count()).map(|i| {
-            let index = match &self.rules {
-                RuleStore::Plain(p) => p.ordered_index(i),
-                RuleStore::General { .. } => i,
-            };
-            self.rule_at(index)
-        })
-    }
-
-    // A literal proof identifies the only possible answer. Keep general
-    // expressions on their own count and boundary evaluation paths.
-    pub(crate) fn sole_literal_id(&self) -> Option<RuleId> {
-        (self.rule_count() == 1 && self.literal_queries()).then(|| self.rule_at(0).id)
-    }
-
-    fn rule_at(&self, index: usize) -> crate::Rule<'_> {
-        match &self.rules {
-            RuleStore::Plain(p) => p.rule(index),
-            RuleStore::General { rules, text } => {
-                let rule = &rules[index];
-                let start = if index == 0 {
-                    0
-                } else {
-                    rules[index - 1].text_end
-                };
-                crate::Rule {
-                    id: rule.id,
-                    transform: rule.transform,
-                    kind: rule.kind,
-                    text: &text[start..rule.text_end],
-                }
-            }
-        }
-    }
-
     pub(crate) fn build(mut specs: Vec<RuleSpec<'_>>) -> Result<Self, MatcherError> {
         // Preserve input order for equal IDs. Only a valid rule claims its ID.
         specs.sort_by_key(|s| s.id);
         if !specs.windows(2).any(|pair| pair[0].id == pair[1].id)
-            && let Some(compiled) = plain::try_build(&mut specs)?
+            && let Some(packed) = plain::try_build(&mut specs)?
         {
-            return Ok(compiled);
+            return Ok(Self::Packed(packed));
         }
-        Self::build_general(specs)
+        GeneralRules::build(specs).map(Self::General)
     }
 
-    #[inline]
+    pub(crate) fn rule(&self, id: RuleId) -> Option<crate::Rule<'_>> {
+        match self {
+            Self::Packed(p) => Some(p.rule(p.index_of(id)?)),
+            Self::General(g) => {
+                let index = g.rules.binary_search_by_key(&id, CompiledRule::id).ok()?;
+                Some(g.rule_at(index))
+            }
+        }
+    }
+
+    #[cfg(any(feature = "serde", test))]
+    pub(crate) fn rules(&self) -> impl ExactSizeIterator<Item = crate::Rule<'_>> + Clone {
+        (0..self.rule_count()).map(|i| match self {
+            Self::Packed(p) => p.rule(p.ordered_index(i)),
+            Self::General(g) => g.rule_at(i),
+        })
+    }
+
+    // Packing requires at least two distinct main patterns.
+    pub(crate) fn sole_literal_id(&self) -> Option<RuleId> {
+        let Self::General(g) = self else { return None };
+        (g.rules.len() == 1 && g.literal_queries()).then(|| g.rules[0].id())
+    }
+
     pub(crate) fn rule_count(&self) -> usize {
-        match &self.rules {
-            RuleStore::General { rules, .. } => rules.len(),
-            RuleStore::Plain(rules) => rules.rule_count(),
+        match self {
+            Self::Packed(p) => p.rule_count(),
+            Self::General(g) => g.rules.len(),
         }
     }
+}
 
-    #[inline]
-    pub(crate) fn general_rules(&self) -> &[CompiledRule] {
-        match &self.rules {
-            RuleStore::General { rules, .. } => rules,
-            RuleStore::Plain(_) => unreachable!("general query requires general rules"),
-        }
-    }
-
-    #[inline]
-    pub(crate) fn plain_rules(&self) -> Option<&plain::PackedRules> {
-        match &self.rules {
-            RuleStore::Plain(rules) => Some(rules),
-            RuleStore::General { .. } => None,
+impl GeneralRules {
+    fn rule_at(&self, index: usize) -> crate::Rule<'_> {
+        let rule = &self.rules[index];
+        let start = if index == 0 {
+            0
+        } else {
+            self.rules[index - 1].text_end
+        };
+        crate::Rule {
+            id: rule.id,
+            transform: rule.transform,
+            kind: rule.kind,
+            text: &self.text[start..rule.text_end],
         }
     }
 }

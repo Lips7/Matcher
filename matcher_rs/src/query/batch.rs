@@ -1,6 +1,6 @@
 use crate::{
     Match, RuleId,
-    compiler::{Compiled, Group},
+    compiler::{Compiled, GeneralRules, Group},
     query::{LITERAL_BITS, Seen},
     search::{BatchAction, BatchDfa, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES, RowEvidence},
 };
@@ -19,7 +19,7 @@ struct ProofRows<'a> {
     retire_presence_ids: bool,
 }
 
-impl Compiled {
+impl GeneralRules {
     // General queries share one scratch borrow per batch.
     fn batch_witness<T: Default + PartialEq>(
         &self,
@@ -93,7 +93,9 @@ fn eligible<'a, const SHORT_ROWS: usize>(
     if texts.len() < MIN_BATCH {
         return None;
     }
-    let rules = compiled.plain_rules()?;
+    let Compiled::Packed(rules) = compiled else {
+        return None;
+    };
     // Only exhaustive queries pay for the longer selectivity probe.
     let batch = if SHORT_ROWS == 1 {
         rules.exhaustive_batch_dfa(texts)?
@@ -211,7 +213,7 @@ fn mask_rows<'t, T>(
     true
 }
 
-impl Compiled {
+impl GeneralRules {
     fn aligned_literals(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
         if texts.len() < MIN_BATCH || !self.literal_queries() {
             return None;
@@ -320,7 +322,7 @@ impl Compiled {
             // The shared scan already skips rows without evidence. Accumulate
             // one proof at a time outside the transition loop.
             let mut emit_proof = |proof| {
-                let rules = self.general_rules();
+                let rules = &self.rules;
                 super::evaluate::emit_dense(&proof, |id| emit(slot, rules[id].id(), 0, 0));
             };
             if let Some((_, table)) = single {
@@ -351,7 +353,7 @@ impl Compiled {
                     scratch.finish_positions();
                     self.emit_positions(scratch, |h| emit(slot, h.id, h.start, h.end));
                 } else {
-                    let rules = self.general_rules();
+                    let rules = &self.rules;
                     for j in scratch.ids.matching_indices(self) {
                         emit(slot, rules[j].id(), 0, 0);
                     }
@@ -388,6 +390,9 @@ impl Compiled {
 
 pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
     let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+        let Compiled::General(compiled) = compiled else {
+            return map(texts, output, |text| compiled.is_match(text));
+        };
         return compiled.batch_witness(
             texts,
             output,
@@ -409,11 +414,14 @@ pub(crate) fn exists(texts: &[&str], compiled: &Compiled, output: &mut [bool]) {
 
 pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option<RuleId>]) {
     let Some((rules, batch, vector)) = eligible::<0>(texts, compiled) else {
+        let Compiled::General(compiled) = compiled else {
+            return map(texts, output, |text| compiled.find_any(text));
+        };
         return compiled.batch_witness(
             texts,
             output,
             |text| compiled.find_any(text),
-            |id| id.map(|i| compiled.general_rules()[i].id()),
+            |id| id.map(|i| compiled.rules[i].id()),
             |group, batch, rows, slots| {
                 batch.first(
                     rows,
@@ -434,11 +442,15 @@ pub(crate) fn find_any(texts: &[&str], compiled: &Compiled, output: &mut [Option
 
 pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
     let Some((rules, batch, _)) = eligible::<4>(texts, compiled) else {
+        let fallback = || texts.iter().map(|text| compiled.find(text)).collect();
+        let Compiled::General(compiled) = compiled else {
+            return fallback();
+        };
         if let Some(output) = compiled.aligned_literal_first(texts) {
             return output;
         }
         let Some(plan) = compiled.proof_rows(texts) else {
-            return texts.iter().map(|text| compiled.find(text)).collect();
+            return fallback();
         };
         let mut output = vec![None; texts.len()];
         compiled.batch_proofs::<true, _>(
@@ -488,11 +500,12 @@ pub(crate) fn collect<'t, T, const POS: bool>(
     let Some((rules, batch, _)) = eligible::<1>(texts, compiled) else {
         // IDs settle at any hit. Positions require a single spelling
         // or proof that a later end cannot improve the first interval.
-        if let Some((group, batch)) = compiled.aligned_literals(texts)
+        if let Compiled::General(compiled) = compiled
+            && let Some((group, batch)) = compiled.aligned_literals(texts)
             && (group.single_posting_literals()
                 || (group.literal_only() && (!POS || compiled.first_alternative_positions())))
         {
-            let rules = compiled.general_rules();
+            let rules = &compiled.rules;
             for row in &mut *output {
                 row.clear();
             }
@@ -587,7 +600,8 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             );
         }
         // Counted or guarded IDs still need the ordinary route checks.
-        if let Some(plan) = compiled.proof_rows(texts)
+        if let Compiled::General(compiled) = compiled
+            && let Some(plan) = compiled.proof_rows(texts)
             && (POS || plan.group.limits.is_empty() || plan.group.presence_only())
         {
             for row in &mut *output {
@@ -601,7 +615,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                     output,
                     &fallback,
                     |slot, mask| {
-                        let rules = compiled.general_rules();
+                        let rules = &compiled.rules;
                         for id in super::evaluate::mask_rules(plan.group, mask) {
                             slot.push(result(rules[id].id(), 0, 0));
                         }
