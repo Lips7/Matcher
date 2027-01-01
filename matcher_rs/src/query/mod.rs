@@ -202,33 +202,39 @@ impl Compiled {
             .min_by_key(|m| (m.start, m.end, m.id))
     }
 
-    // Release the packed scratch borrow before evaluating the remainder.
-    // Covered rules can contribute to exhaustive results after a main hit.
-    fn collect_packed<T>(
-        &self,
-        text: &str,
-        output: &mut Vec<T>,
-        collect: impl FnOnce(&PackedRules, &str, &mut LiteralBits, &mut Vec<T>),
-    ) -> Option<&GeneralRules> {
-        let packed = match self {
-            Self::General(g) => return Some(g),
-            Self::Packed(_) if text.is_empty() => return None,
-            Self::Packed(p) => p,
-        };
-        let start = output.len();
-        LITERAL_BITS.with_borrow_mut(|bits| collect(packed, text, bits, output));
-        packed.remaining_after(output.len() > start)
-    }
-
     pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
-        if let Some(g) = self.collect_packed(text, output, PackedRules::all_ids) {
-            g.append_match_ids(text, output);
+        match self {
+            Self::General(g) => g.append_match_ids(text, output),
+            Self::Packed(p) => p.append(text, output, PackedRules::all_ids, GeneralRules::append_match_ids),
         }
     }
 
     pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
-        if let Some(g) = self.collect_packed(text, output, PackedRules::plain_positions) {
-            g.append_find_all(text, output);
+        match self {
+            Self::General(g) => g.append_find_all(text, output),
+            Self::Packed(p) => p.append(text, output, PackedRules::plain_positions, GeneralRules::append_find_all),
+        }
+    }
+}
+
+impl PackedRules {
+    // Keep scratch and the scanner stack frame local to the packed path.
+    #[inline(never)]
+    fn append<T>(
+        &self,
+        text: &str,
+        output: &mut Vec<T>,
+        collect: impl FnOnce(&Self, &str, &mut LiteralBits, &mut Vec<T>),
+        remainder: impl FnOnce(&GeneralRules, &str, &mut Vec<T>),
+    ) {
+        if text.is_empty() {
+            return;
+        }
+        let start = output.len();
+        LITERAL_BITS.with_borrow_mut(|bits| collect(self, text, bits, output));
+        // Release the packed borrow before collecting covered or competing rules.
+        if let Some(extra) = self.remaining_after(output.len() > start) {
+            remainder(extra, text, output);
         }
     }
 }
