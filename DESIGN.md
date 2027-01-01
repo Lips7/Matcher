@@ -755,13 +755,14 @@ accept any third byte in their bucket. The scanner checks exact spellings
 and leaves the last possible two-byte start to the DFA. Other dictionaries
 with two-byte words keep their parallel DFA lanes.
 
-Each of the three bytes selects a mask of eight buckets. A backend
-with 64 table entries (VBMI or NEON) indexes by the low six bits
-of each byte. Narrower backends intersect two 16-entry masks per
-byte, one for each nibble. Both layouts use 192 bytes per filter and
-intersect all three masks. Bytes differing by 64 can alias on a wide
-table, just as words sharing a bucket can mix nibbles on a narrow
-one. Only a full spelling comparison establishes a hit.
+Each byte selects a mask of eight buckets. The first byte uses two
+16-entry tables, one per nibble, so a digit such as `4` cannot stand
+in for `t` in a dedicated bucket. For the next two bytes a 64-entry
+backend (VBMI or NEON) indexes by the low six bits. Smaller backends
+keep both nibbles throughout. Both layouts use 192 bytes per filter
+and intersect all three masks. Bytes differing by 64 can still alias
+in the later positions, and shared buckets can mix nibbles. Only a
+full spelling comparison establishes a hit.
 
 The filter skips an ASCII prefix when every word starts with a non-ASCII
 byte. It preserves absolute byte offsets and starts vector scanning without

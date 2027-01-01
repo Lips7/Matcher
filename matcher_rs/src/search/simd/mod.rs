@@ -155,15 +155,14 @@ impl Probe for Triples {
         // tables keep both nibbles to avoid excessive aliasing.
         // Keep all vector operations in the backend's target-feature scope.
         let [a, b, c] = [load(0), load(1), load(2)];
+        let [x, y, z] = self;
+        let first = a.nibbles(x.as_chunks::<16>().0.first_chunk().unwrap());
         if V::ROWS == 64 {
             // A zero second operand leaves the first index unchanged.
             let zero = V::load(&[0; 64]);
-            a.pair(zero, &self[0])
-                .and(b.pair(zero, &self[1]))
-                .and(c.pair(zero, &self[2]))
+            first.and(b.pair(zero, y)).and(c.pair(zero, z))
         } else {
-            let [x, y, z] = self;
-            a.nibbles(x.as_chunks::<16>().0.first_chunk().unwrap())
+            first
                 .and(b.nibbles(y.as_chunks::<16>().0.first_chunk().unwrap()))
                 .and(c.nibbles(z.as_chunks::<16>().0.first_chunk().unwrap()))
         }

@@ -41,9 +41,9 @@ impl Filter {
                     *mask |= 1 << (id % 8);
                 }
             }
-            for (table, &b) in tables.iter_mut().zip(word.as_bytes()) {
+            for (i, (table, &b)) in tables.iter_mut().zip(word.as_bytes()).enumerate() {
                 let bit = 1 << (id % 8);
-                if backend.rows() == 64 {
+                if i != 0 && backend.rows() == 64 {
                     table[usize::from(b & 63)] |= bit;
                 } else {
                     table[usize::from(b & 15)] |= bit;
