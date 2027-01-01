@@ -307,9 +307,9 @@ impl Group {
 }
 
 impl Compiled {
-    #[inline]
+    #[cfg(test)]
     pub(crate) fn joint_fold(&self) -> Option<&Group> {
-        matches!(self.evaluation_plan, EvaluationPlan::JointFold(_)).then(|| &self.groups[0])
+        self.folded_proof().filter(|p| !p.has_separate).map(|p| p.group)
     }
 
     #[inline]

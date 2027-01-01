@@ -220,7 +220,8 @@ impl Compiled {
         scratch: &mut Scratch,
         goal: Goal,
     ) -> ControlFlow<usize, bool> {
-        if let Some(group) = self.joint_fold().or_else(|| self.combined_index()) {
+        if let Some(proof) = self.folded_proof() {
+            let group = proof.group;
             // Neither scope can satisfy a mandatory non-ASCII segment.
             if group.requires_non_ascii && text.is_ascii() {
                 return ControlFlow::Continue(true);
@@ -229,7 +230,7 @@ impl Compiled {
                 // A separate raw index can settle a witness in one pass.
                 // Preserve it for short stable byte scans, where checking
                 // every folded spelling can cost more than a second pass.
-                let separate = group.raw_words.is_empty() && self.combined_index().is_some();
+                let separate = proof.has_separate && group.raw_words.is_empty();
                 // On full blocks a joined scan can retire every rule
                 // on vetoes. Avoid a speculative normalization walk if
                 // the raw index could settle the query on its own.

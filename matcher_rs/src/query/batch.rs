@@ -11,6 +11,14 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
     }
 }
 
+struct ProofRows<'a> {
+    group: &'a Group,
+    batch: BatchDfa<'a>,
+    // Only a standalone presence proof can retire the spelling itself.
+    // A folded hit may still leave an exact subscriber pending.
+    presence: bool,
+}
+
 impl Compiled {
     // General queries share one scratch borrow per batch.
     fn batch_witness<T: Default + PartialEq>(
@@ -251,20 +259,26 @@ impl Compiled {
 
     // Only one self-contained expression dictionary can settle every rule.
     // Preserve the early exit when a direct hit can settle the first proof.
-    fn proof_rows(&self, texts: &[&str]) -> Option<(&Group, BatchDfa<'_>)> {
+    fn proof_rows(&self, texts: &[&str]) -> Option<ProofRows<'_>> {
         if self.literal_queries() || self.direct_majority().is_some() {
             return None;
         }
-        let group = self
-            .joint_fold()
-            .or_else(|| self.combined_index())
-            .or_else(|| {
-                let [group] = self.groups.as_slice() else {
-                    return None;
-                };
-                (!group.literal_only() && group.local_anchors().is_none()).then_some(group)
-            })?;
-        Some((group, proof_batch(group, texts)?))
+        let (group, presence) = if let Some(proof) = self.folded_proof() {
+            (proof.group, false)
+        } else {
+            let [group] = self.groups.as_slice() else {
+                return None;
+            };
+            if group.literal_only() || group.local_anchors().is_some() {
+                return None;
+            }
+            (group, group.presence_only())
+        };
+        Some(ProofRows {
+            group,
+            batch: proof_batch(group, texts)?,
+            presence,
+        })
     }
 
     // Interleave independent rows only when DFA end offsets are source
@@ -274,12 +288,12 @@ impl Compiled {
     fn batch_proofs<'a, const POS: bool, T>(
         &self,
         texts: &[&'a str],
-        plan: (&Group, BatchDfa<'_>),
+        plan: ProofRows<'_>,
         output: &mut [T],
         fallback: impl Fn(&'a str, &mut T),
         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
     ) {
-        let (group, batch) = plan;
+        let ProofRows { group, batch, presence } = plan;
         let dense = self
             .facts
             .masks
@@ -287,12 +301,6 @@ impl Compiled {
             .and_then(|m| m.dense.as_deref())
             .filter(|_| !POS);
         let single = self.counted_index().filter(|_| !POS);
-        // A standalone presence proof needs each spelling once. A folded
-        // hit in a joined view can still leave an exact subscriber pending.
-        let presence = !POS
-            && group.presence_only()
-            && self.joint_fold().is_none()
-            && self.combined_index().is_none();
         let limit = group.index.proof_row_limit();
         let eligible = |text: &str| {
             text.len() < limit
@@ -323,7 +331,7 @@ impl Compiled {
                 } else {
                     scratch.ids.clear();
                 }
-                if presence || !group.limits.is_empty() {
+                if (!POS && presence) || !group.limits.is_empty() {
                     self.shared_proofs::<POS>(group, text, row, scratch);
                 } else {
                     let goal = if POS {
@@ -576,15 +584,15 @@ pub(crate) fn collect<'t, T, const POS: bool>(
         }
         // Counted or guarded IDs still need the ordinary route checks.
         if let Some(plan) = compiled.proof_rows(texts)
-            && (POS || plan.0.limits.is_empty() || plan.0.presence_only())
+            && (POS || plan.group.limits.is_empty() || plan.group.presence_only())
         {
             for row in &mut *output {
                 row.clear();
             }
             if !POS
-                && mask_rows(plan.0, &plan.1, texts, output, &fallback, |slot, mask| {
+                && mask_rows(plan.group, &plan.batch, texts, output, &fallback, |slot, mask| {
                     let rules = compiled.general_rules();
-                    for id in super::evaluate::mask_rules(plan.0, mask) {
+                    for id in super::evaluate::mask_rules(plan.group, mask) {
                         slot.push(result(rules[id].id(), 0, 0));
                     }
                 })

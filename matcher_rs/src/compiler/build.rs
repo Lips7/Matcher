@@ -208,13 +208,8 @@ impl Compiled {
         };
         let starts = Starts::compile(&source, &layout, &groups, &input);
         let mut facts = layout.finish(&rules);
-        if matches!(input, InputPlan::Combined(_))
-            || matches!(evaluation_plan, EvaluationPlan::JointFold(_))
-        {
-            let group = match &input {
-                InputPlan::Combined(group) => group.as_ref(),
-                _ => &groups[0],
-            };
+        if let Some(proof) = input.folded_proof(&groups, &evaluation_plan) {
+            let group = proof.group;
             // A joined scan may need raw and transformed neighbors for
             // the same occurrence. Keep its guarded facts on sparse lists.
             facts.masks = facts

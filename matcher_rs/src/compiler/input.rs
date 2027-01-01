@@ -327,7 +327,34 @@ fn reduced_groups(
 // contain an arbitrary number of alternative spellings.
 pub(super) const MAX_TABLE_POSTINGS: usize = 512 * 1024;
 
+// A joint dictionary replaces both source groups. A combined one is
+// optional and keeps independent scans available for early witnesses.
+#[derive(Clone, Copy)]
+pub(crate) struct FoldedProof<'a> {
+    pub group: &'a Group,
+    pub has_separate: bool,
+}
+
 impl InputPlan {
+    #[inline]
+    pub(super) fn folded_proof<'a>(
+        &'a self,
+        groups: &'a [Group],
+        plan: &super::EvaluationPlan,
+    ) -> Option<FoldedProof<'a>> {
+        match self {
+            Self::Combined(group) => Some(FoldedProof {
+                group,
+                has_separate: true,
+            }),
+            _ if matches!(plan, super::EvaluationPlan::JointFold(_)) => Some(FoldedProof {
+                group: &groups[0],
+                has_separate: false,
+            }),
+            _ => None,
+        }
+    }
+
     pub(super) fn build(
         groups: &[Group],
         source: &super::RuleInput<'_>,
@@ -617,6 +644,11 @@ impl Compiled {
             InputPlan::Counted(table) => Some((&self.groups[0], table)),
             _ => None,
         }
+    }
+
+    #[inline]
+    pub(crate) fn folded_proof(&self) -> Option<FoldedProof<'_>> {
+        self.input.folded_proof(&self.groups, &self.evaluation_plan)
     }
 
     pub(crate) fn combined_index(&self) -> Option<&Group> {
