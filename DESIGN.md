@@ -1,7 +1,7 @@
 # Matcher architecture
 
-A matcher shares immutable indexes across threads. Each query borrows thread-local
-scratch space and collects only the evidence its result requires.
+A matcher shares immutable indexes across threads. Queries borrow thread-local
+scratch space on demand and collect only the evidence their results require.
 
 ## Search engine dependencies
 
@@ -83,6 +83,23 @@ flowchart TD
     D -->|Counts, vetoes or shared evidence| G[Check veto, mask and anchor plans]
     G -->|No shortcut applies| H[General evaluation]
 ```
+
+[Compiled](matcher_rs/src/compiler/mod.rs) owns either a packed dictionary
+or a general program. A packed dictionary can own one general remainder.
+The remainder cannot contain another packed dictionary. A main hit settles
+a witness. For the earliest match, a competing remainder can improve the
+original range or break a tie by ID. Exhaustive queries also need covered
+rules after a main hit. They release the packed scratch borrow before
+querying the remainder.
+
+[General compilation](matcher_rs/src/compiler/build.rs) admits rules in
+stable ID order, builds the indexes and then specializes literal plans.
+A rejected joint index discards its fact numbering before independent
+groups are built. A joint index that replaces those groups and an
+auxiliary combined index can both cover folded input. Only the latter
+keeps the separate indexes for early witnesses. Compilation, single
+queries and batch planning share this distinction through
+[`folded_proof`](matcher_rs/src/compiler/input.rs).
 
 The parser appends accepted segments to one buffer and reuses its condition
 and veto lists across expressions. A single alternative fits in the segment.

@@ -91,3 +91,17 @@ event per occurrence. Keep scanner loops statically dispatched.
    drift, a persistent unexplained common regression, or additional
    machinery with no measurable or structural payoff. Publish results
    and verify the remote branch. Keep master at the reviewed baseline.
+
+## Implementation checkpoints
+
+| Boundary | Change | Independent check |
+| --- | --- | --- |
+| Scanning | 8db7ff09 moves the shared scan into `query/joined.rs` and centralizes original spelling checks. | Projected offsets retain their own checks. |
+| Compilation | e026c183 separates admission, group building and literal specialization. | Invalid and duplicate IDs leave gaps around valid UTF-8 rules. |
+| Coverage | 98971034 shares folded coverage across compiler, query and batch. | An auxiliary folded scan still allows a separate raw witness. |
+| Completion | 91306381 gives coverage a named outcome and shares counted ID delivery. | Retirement of a spelling is tested separately from completion of a query. |
+| Representation | 850fa20e restricts packed remainders to general programs and dispatches at query entry. | 9ff4e85b includes a packed dictionary with three folded competitors, reused outputs and a serialization round trip. |
+
+[Design](DESIGN.md) describes the resulting data flow. The
+[validation report](scripts/perf/query-architecture.md) records the
+comparison with master and the alternatives considered.
