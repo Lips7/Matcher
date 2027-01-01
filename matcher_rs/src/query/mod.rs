@@ -205,14 +205,24 @@ impl Compiled {
     pub(crate) fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
         match self {
             Self::General(g) => g.append_match_ids(text, output),
-            Self::Packed(p) => p.append(text, output, PackedRules::all_ids, GeneralRules::append_match_ids),
+            Self::Packed(p) => p.append(
+                text,
+                output,
+                PackedRules::all_ids,
+                GeneralRules::append_match_ids,
+            ),
         }
     }
 
     pub(crate) fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
         match self {
             Self::General(g) => g.append_find_all(text, output),
-            Self::Packed(p) => p.append(text, output, PackedRules::plain_positions, GeneralRules::append_find_all),
+            Self::Packed(p) => p.append(
+                text,
+                output,
+                PackedRules::plain_positions,
+                GeneralRules::append_find_all,
+            ),
         }
     }
 }
