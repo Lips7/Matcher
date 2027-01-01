@@ -494,7 +494,11 @@ fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
 
 #[test]
 fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
-    let dense = format!("{}cash fee term127", "xbank xBANK ".repeat(24));
+    let high = "term063 term064 term067 term068 term070 term071 term073 term074";
+    let dense = format!(
+        "{high} {}cash fee term127 {high}",
+        "xbank xBANK ".repeat(16)
+    );
     let veto = format!("{dense} stop");
     let cases: [&str; 9] = [
         "",
@@ -529,6 +533,7 @@ fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
         let ids = m.batch_match_ids(&rows);
         assert!(ids[1].contains(&0));
         assert!(!ids[2].contains(&0));
+        assert!(ids[1].contains(&63) && ids[2].contains(&63));
         check_batch_proofs(&m, &rows);
     }
 }

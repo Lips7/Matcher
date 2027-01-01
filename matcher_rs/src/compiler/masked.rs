@@ -544,7 +544,7 @@ impl RuleMasks {
             {
                 return result;
             }
-        } else if let ControlFlow::Break(proved) = index.group_ids(view, early, visit) {
+        } else if let ControlFlow::Break(proved) = index.presence(view, early, visit) {
             return Some(proved);
         }
         Some(masks[0] & masks[1] & masks[2] & !masks[3])

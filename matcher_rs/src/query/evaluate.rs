@@ -359,7 +359,7 @@ impl Compiled {
     ) -> ControlFlow<usize> {
         group
             .index
-            .group_ids(view, witness, self.presence_hits(group, scratch, witness))
+            .presence(view, witness, self.presence_hits(group, scratch, witness))
     }
 
     pub(super) fn presence_hits<'a>(

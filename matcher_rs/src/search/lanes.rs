@@ -189,6 +189,17 @@ impl Index {
         })
     }
 
+    // Small presence proofs can consume hits as the lanes accept.
+    // Counted proofs benefit from keeping counter updates out of the loop.
+    pub(crate) fn presence<B>(
+        &self,
+        text: &str,
+        early: bool,
+        hit: impl FnMut(usize) -> ControlFlow<B>,
+    ) -> ControlFlow<B> {
+        self.group_ids(text, early || text.len() < MIN_EVIDENCE_BYTES, hit)
+    }
+
     // Group IDs need each occurrence once, in any order.
     // Deliver accepting lanes immediately, including for counted anchors.
     pub(crate) fn group_ids<B>(
@@ -211,7 +222,6 @@ impl Index {
         mut hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if delivery != IdScan::Immediate
-            && text.len() >= MIN_EVIDENCE_BYTES
             && let Some(blocks) = self.blocks(text, true)
         {
             return blocks.visit_ids(delivery == IdScan::Progressive, hit);

@@ -705,10 +705,11 @@ away. Sampling only chooses a scanner. Both paths check the full range
 needed by the result contract.
 
 An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
-as soon as a lane accepts. Unordered group IDs keep this path below
-384 bytes to avoid buffering and replaying a partial block. Each end
-belongs to one lane, including hits
-spanning a split. When the caller needs ordered ranges, it drains hits in
+as soon as a lane accepts. Presence queries and unguarded presence
+masks keep this path below 384 bytes. Counted proofs and anchors can
+still buffer a shorter block to keep updates out of the transition loop.
+Each end belongs to one lane, including hits spanning a split. When the
+caller needs ordered ranges, it drains hits in
 source order instead. Earliest-start queries use the same ordered scan.
 At the first accepting end, the lane still holds every live prefix needed
 to refine the result. This keeps independent state chains in flight until
