@@ -309,7 +309,9 @@ impl Group {
 impl Compiled {
     #[cfg(test)]
     pub(crate) fn joint_fold(&self) -> Option<&Group> {
-        self.folded_proof().filter(|p| !p.has_separate).map(|p| p.group)
+        self.folded_proof()
+            .filter(|p| !p.has_separate)
+            .map(|p| p.group)
     }
 
     #[inline]

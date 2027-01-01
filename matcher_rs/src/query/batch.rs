@@ -293,7 +293,11 @@ impl Compiled {
         fallback: impl Fn(&'a str, &mut T),
         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
     ) {
-        let ProofRows { group, batch, presence } = plan;
+        let ProofRows {
+            group,
+            batch,
+            presence,
+        } = plan;
         let dense = self
             .facts
             .masks
@@ -590,12 +594,19 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                 row.clear();
             }
             if !POS
-                && mask_rows(plan.group, &plan.batch, texts, output, &fallback, |slot, mask| {
-                    let rules = compiled.general_rules();
-                    for id in super::evaluate::mask_rules(plan.group, mask) {
-                        slot.push(result(rules[id].id(), 0, 0));
-                    }
-                })
+                && mask_rows(
+                    plan.group,
+                    &plan.batch,
+                    texts,
+                    output,
+                    &fallback,
+                    |slot, mask| {
+                        let rules = compiled.general_rules();
+                        for id in super::evaluate::mask_rules(plan.group, mask) {
+                            slot.push(result(rules[id].id(), 0, 0));
+                        }
+                    },
+                )
             {
                 return;
             }
