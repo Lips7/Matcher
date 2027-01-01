@@ -137,14 +137,6 @@ impl super::Group {
         };
     }
 
-    #[inline]
-    fn exact_spelling(&self, text: &str, pattern: usize, span: std::ops::Range<usize>) -> bool {
-        match self.raw_words.get(pattern) {
-            Some(Some(word)) => &text[span] == word.as_ref(),
-            _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
-        }
-    }
-
     #[inline(never)]
     fn guarded_proof(&self, plan: &TaggedMasks, text: &str) -> Option<u64> {
         let masks = &plan.masks;

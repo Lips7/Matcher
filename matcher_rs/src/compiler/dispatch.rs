@@ -94,6 +94,16 @@ impl Group {
         self.postings(pattern)[0].rule()
     }
 
+    // For a folded hit with source offsets, compare the original spelling
+    // when remapped. A stable key only needs the ASCII case check.
+    #[inline]
+    pub(crate) fn exact_spelling(&self, text: &str, pattern: usize, span: Range<usize>) -> bool {
+        match self.raw_words.get(pattern) {
+            Some(Some(word)) => &text[span] == word.as_ref(),
+            _ => !text.as_bytes()[span].iter().any(u8::is_ascii_uppercase),
+        }
+    }
+
     #[inline]
     pub(crate) fn dispatch<B>(
         &self,

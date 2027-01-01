@@ -3,6 +3,7 @@ mod anchors;
 pub(crate) mod batch;
 mod evaluate;
 mod frontier;
+mod joined;
 mod literals;
 mod position;
 mod scratch;

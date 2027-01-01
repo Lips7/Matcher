@@ -1029,7 +1029,7 @@ soon as a distinct spelling appears if each rule has one posting and no
 companion view. This includes multiple rules sharing a spelling. Rules
 with alternatives or companions still use shared facts to deduplicate IDs.
 
-A [shared scan](matcher_rs/src/query/position.rs) can serve normalized and
+A [shared scan](matcher_rs/src/query/joined.rs) can serve normalized and
 deletion-tolerant rules together. A hit across a deletion proves only the
 latter. For presence queries, a view with no relevant cuts needs only pattern
 IDs. An ordinary scan still runs when a deleted scalar can contribute evidence,
