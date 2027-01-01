@@ -868,3 +868,29 @@ fn a_single_veto_can_end_at_or_after_the_last_unchecked_hit() {
         }
     }
 }
+
+#[test]
+fn general_rule_text_survives_gaps_in_sorted_input() {
+    for skip_first in [false, true] {
+        let mut builder = Matcher::builder().add_expression(12, T::NONE, "猫&dog");
+        if skip_first {
+            builder = builder.add_expression(1, T::NONE, "bad~bad");
+        }
+        let matcher = builder
+            .add_literal(3, T::NONE, "α")
+            .add_expression(5, T::NONE, "x~x")
+            .add_literal(5, T::NONE, "x~x")
+            .add_literal(5, T::NONE, "ignored")
+            .add_expression(9, T::NONE, "z~z")
+            .add_expression(15, T::NONE, "a~a")
+            .build()
+            .unwrap();
+        for (id, text) in [(3, "α"), (5, "x~x"), (12, "猫&dog")] {
+            assert_eq!(matcher.rule(id).unwrap().text, text);
+        }
+        for id in [1, 9, 15] {
+            assert!(matcher.rule(id).is_none());
+        }
+        assert_eq!(matcher.match_ids("dog 猫"), [12]);
+    }
+}

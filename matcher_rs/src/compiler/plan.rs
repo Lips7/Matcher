@@ -1,4 +1,4 @@
-use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, RuleMasks};
+use super::{AnchorPlan, Compiled, CompiledRule, Group, GroupPlan, InputPlan, RuleMasks};
 use crate::search::Dfa;
 use crate::{
     syntax::{Parsed, UNCONDITIONAL},
@@ -161,6 +161,48 @@ impl EvaluationPlan {
             EvaluationPlan::SingleVeto(term.literal.as_ref().into())
         } else {
             Self::General
+        }
+    }
+
+    // These shortcuts require the final group membership and ASCII view.
+    pub(super) fn specialize_literals(
+        self,
+        groups: &[Group],
+        input: &InputPlan,
+        parsed: &[Parsed<'_>],
+    ) -> Self {
+        if !matches!(self, Self::Literals) {
+            return self;
+        }
+        if groups.iter().all(Group::single_literal_proof)
+            && groups.iter().map(|g| g.rules.len()).sum::<usize>() == parsed.len()
+        {
+            return Self::IndependentLiterals;
+        }
+        let [group] = groups else {
+            return self;
+        };
+        if group.has_companion || !group.literal_only() || parsed.len() <= 1 {
+            return self;
+        }
+        let single = group.single_posting_literals();
+        let aligned = match group.pipeline {
+            Transform::NONE => !single,
+            Transform::NORMALIZE => {
+                group.normalized.is_some()
+                    || group.ascii_folded
+                    || matches!(input, InputPlan::AsciiLiterals(_))
+            }
+            _ => false,
+        };
+        if !aligned {
+            self
+        } else if single {
+            Self::AlignedLiterals
+        } else {
+            Self::AlignedAlternatives {
+                first_positions: first_positions(group, parsed),
+            }
         }
     }
 }
@@ -329,7 +371,7 @@ impl Compiled {
 // deliver shorter ties first. A later interval can improve a previous
 // one only if a spelling lies strictly inside another of the same rule.
 // Projection preserves the order of both endpoints independently.
-pub(super) fn first_positions(group: &Group, parsed: &[Parsed<'_>]) -> bool {
+fn first_positions(group: &Group, parsed: &[Parsed<'_>]) -> bool {
     use std::ops::ControlFlow;
     // Bound the work of visiting unrelated suffixes and shared postings.
     let mut budget = group.posting_count;
