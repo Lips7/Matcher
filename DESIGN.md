@@ -1106,7 +1106,10 @@ Counts and guards still inspect individual occurrences.
 For dictionaries with vectorized window filters, the planner samples one
 row in each half of a batch. If both can use the vector scanner and their
 first 32 candidate starts (or fewer on short rows) are clear, each row
-uses its regular single-query path. Every row still starts at byte zero.
+uses its regular single-query path. Small vector dictionaries use the same
+two sample positions for boolean and arbitrary-ID queries. If both rows
+are long enough for a vector suffix and neither has a hit in the DFA
+prefix, skip the batch prefix pass. Every row still starts at byte zero.
 
 Boolean and arbitrary ID queries can stop anywhere. With a vector filter
 on the interleaved path, the four cursors scan short rows completely and probe the first 16 bytes

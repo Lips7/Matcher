@@ -147,6 +147,11 @@ impl BatchDfa<'_> {
         self.dfa.has_suffix(pattern)
     }
 
+    // A long row without a prefix hit would need both scanners.
+    pub(crate) fn prefer_row(&self, text: &str) -> bool {
+        text.len() >= MIN_VECTOR_ROW && self.dfa.probe(&text.as_bytes()[..PREFIX]).is_none()
+    }
+
     // A capped scan gives up the all-ASCII rejection in the full DFA.
     // Keep that rejection when no row can profit from a vector suffix.
     pub(crate) fn vector_rows(&self, texts: &[&str]) -> bool {

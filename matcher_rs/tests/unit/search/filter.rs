@@ -139,3 +139,34 @@ fn check_small(words: &[&str]) {
         }
     }
 }
+
+#[test]
+fn sampled_batch_prefixes_do_not_hide_crossing_matches() {
+    let words = ["中国", "서울", "東京", "εδώ", "город", "בית", "فندق"];
+    let m = words
+        .iter()
+        .enumerate()
+        .fold(Matcher::builder(), |b, (i, w)| {
+            b.add_literal(i as u32, Transform::NONE, *w)
+        })
+        .build()
+        .unwrap();
+    let padding = ".".repeat(128);
+    let early = format!("서울{padding}");
+    let crossing = format!("{}中国{padding}", ".".repeat(15));
+    let mut docs = [
+        early.as_str(),
+        "",
+        &crossing,
+        "東京",
+        &padding,
+        &crossing,
+        "בית",
+        &early,
+    ];
+    for _ in 0..docs.len() {
+        assert_eq!(m.batch_is_match(&docs), docs.map(|s| m.is_match(s)));
+        assert_eq!(m.batch_find_any(&docs), docs.map(|s| m.find_any(s)));
+        docs.rotate_left(1);
+    }
+}

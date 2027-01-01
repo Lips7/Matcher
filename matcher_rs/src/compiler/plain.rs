@@ -232,13 +232,19 @@ impl PackedRules {
         Some(batch)
     }
 
-    pub(crate) fn prefer_rows(&self, texts: &[&str]) -> bool {
-        // Sample one row from each half, away from the batch edges.
-        // This only selects a scanner. Every row still starts at byte zero.
-        self.windows.as_ref().is_some_and(|w| {
-            let quarter = texts.len() / 4;
-            w.prefer_row(texts[quarter]) && w.prefer_row(texts[texts.len() - 1 - quarter])
-        })
+    // Sample away from the edges. Each scanner still starts at byte zero,
+    // even when the sample misses a crossing literal.
+    pub(crate) fn prefer_rows(
+        &self,
+        texts: &[&str],
+        witness: Option<&crate::search::BatchDfa<'_>>,
+    ) -> bool {
+        let prefer = |text| match &self.scan {
+            PlainIndex::Small(_) => witness.is_some_and(|batch| batch.prefer_row(text)),
+            _ => self.windows.as_ref().is_some_and(|w| w.prefer_row(text)),
+        };
+        let quarter = texts.len() / 4;
+        prefer(texts[quarter]) && prefer(texts[texts.len() - 1 - quarter])
     }
 
     pub(crate) fn vectorized(&self) -> bool {

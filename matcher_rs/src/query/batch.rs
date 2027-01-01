@@ -104,7 +104,7 @@ fn eligible<'a, const SHORT_ROWS: usize>(
         return None;
     }
     let vector = rules.vectorized() && batch.vector_rows(texts);
-    if vector && rules.prefer_rows(texts) {
+    if vector && rules.prefer_rows(texts, (SHORT_ROWS == 0).then_some(&batch)) {
         return None;
     }
     Some((rules, batch, vector))
