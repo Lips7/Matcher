@@ -287,6 +287,12 @@ impl Compiled {
             .and_then(|m| m.dense.as_deref())
             .filter(|_| !POS);
         let single = self.counted_index().filter(|_| !POS);
+        // A standalone presence proof needs each spelling once. A folded
+        // hit in a joined view can still leave an exact subscriber pending.
+        let presence = !POS
+            && group.presence_only()
+            && self.joint_fold().is_none()
+            && self.combined_index().is_none();
         let limit = group.index.proof_row_limit();
         let eligible = |text: &str| {
             text.len() < limit
@@ -317,7 +323,7 @@ impl Compiled {
                 } else {
                     scratch.ids.clear();
                 }
-                if !group.limits.is_empty() {
+                if presence || !group.limits.is_empty() {
                     self.shared_proofs::<POS>(group, text, row, scratch);
                 } else {
                     let goal = if POS {
@@ -342,8 +348,7 @@ impl Compiled {
         });
     }
 
-    // A raw dictionary with shared spellings can reuse the exact
-    // single-view consumers, including the positional proof horizon.
+    // Reuse single-view consumers, including the raw positional horizon.
     #[inline(never)]
     fn shared_proofs<const POS: bool>(
         &self,
@@ -352,8 +357,8 @@ impl Compiled {
         row: RowEvidence<'_>,
         scratch: &mut super::Scratch,
     ) {
-        debug_assert!(!group.ascii_folded);
         if POS {
+            debug_assert!(!group.ascii_folded);
             let _ = row.visit(scratch.position_hits(
                 group,
                 text,

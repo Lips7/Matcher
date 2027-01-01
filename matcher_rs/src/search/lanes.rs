@@ -211,6 +211,7 @@ impl Index {
         mut hit: impl FnMut(usize) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         if delivery != IdScan::Immediate
+            && text.len() >= MIN_EVIDENCE_BYTES
             && let Some(blocks) = self.blocks(text, true)
         {
             return blocks.visit_ids(delivery == IdScan::Progressive, hit);

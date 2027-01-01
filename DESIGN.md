@@ -441,7 +441,7 @@ disable the end-based stopping rule while using the prefix filter. Dense
 candidate runs return to the regular index at the first unchecked start,
 rounded forward to a UTF-8 boundary. On full blocks only sparse tables
 with at most two spellings per table row retain this plan. Denser tables
-switch to buffered lanes. A partial block can also use all six lanes
+switch to buffered lanes. Ordered evidence can also use all six lanes
 when it has at least 128 bytes and two pattern widths per lane.
 
 On long, full scans, projection preserves the order of each spelling's
@@ -705,7 +705,9 @@ away. Sampling only chooses a scanner. Both paths check the full range
 needed by the result contract.
 
 An unfiltered dense DFA can deliver ID evidence from [four lanes](matcher_rs/src/search/lanes.rs)
-as soon as a lane accepts. Each end belongs to one lane, including hits
+as soon as a lane accepts. Unordered group IDs keep this path below
+384 bytes to avoid buffering and replaying a partial block. Each end
+belongs to one lane, including hits
 spanning a split. When the caller needs ordered ranges, it drains hits in
 source order instead. Earliest-start queries use the same ordered scan.
 At the first accepting end, the lane still holds every live prefix needed
@@ -1068,9 +1070,11 @@ scanning the prefix again. Documents needing projection or at least
 384 bytes keep the individual plans. Independent prefix probes, local
 anchors, direct-majority rules and witness-only calls retain their own
 schedules. Shared raw spellings use the single-document position tracker
-and its early stop bound. Presence-only ID queries can retire these
-spellings on first delivery. Folded shared spellings and shared IDs that
-need counts or guards retain their usual plans.
+and its early stop bound. For presence-only IDs in a single view,
+the same spelling needs one notification per row, even across the
+transition from saved ends to the remaining input. Joined scopes retain
+spelling checks because a folded match can precede an exact match.
+Counts and guards still inspect individual occurrences.
 
 For dictionaries with vectorized window filters, the planner samples one
 row in each half of a batch. If both can use the vector scanner and their

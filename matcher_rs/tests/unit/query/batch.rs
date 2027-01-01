@@ -493,6 +493,47 @@ fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
 }
 
 #[test]
+fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
+    let dense = format!("{}cash fee term127", "xbank xBANK ".repeat(24));
+    let veto = format!("{dense} stop");
+    let cases: [&str; 9] = [
+        "",
+        &dense,
+        &veto,
+        "ank",
+        "xbankz",
+        "ＢＡＮＫ",
+        "BANK",
+        "nk",
+        "bank",
+    ];
+    let rows: Vec<_> = cases.into_iter().cycle().take(131).collect();
+    let mut words = ["bank", "ank", "stop", "nk", "xbankz", "cash", "fee"]
+        .map(str::to_owned)
+        .to_vec();
+    words.extend((words.len()..128).map(|i| format!("term{i:03}")));
+    for transform in [Transform::NONE, Transform::NORMALIZE] {
+        let m = (0..words.len())
+            .fold(Matcher::builder(), |builder, i| {
+                let a = &words[i];
+                let b = &words[(i + 1) % words.len()];
+                let c = &words[(i + 2) % words.len()];
+                builder.add_expression(i as u32, transform, format!("{a}&{b}~{c}"))
+            })
+            .build()
+            .unwrap();
+        let (group, _) = m.compiled.proof_rows(&rows).unwrap();
+        assert!(group.limits.is_empty() && group.presence_only());
+        assert!(group.aligned_masks().is_none());
+        assert!(veto.len() < group.index.proof_row_limit());
+        let ids = m.batch_match_ids(&rows);
+        assert!(ids[1].contains(&0));
+        assert!(!ids[2].contains(&0));
+        check_batch_proofs(&m, &rows);
+    }
+}
+
+#[test]
 fn batch_shared_counts_use_the_largest_threshold() {
     let dense = format!("{}a b007 c007", "A a ".repeat(30));
     let other = format!("{}a b007 c007", "A ".repeat(70));
