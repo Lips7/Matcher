@@ -32,6 +32,16 @@ impl Literal {
         Some(start..start + finder.needle().len())
     }
 
+    pub(crate) fn occurrences(&self, text: &str) -> impl Iterator<Item = Range<usize>> {
+        let mut from = 0;
+        std::iter::from_fn(move || {
+            let start = from + self.finder.find(&text.as_bytes()[from..])?;
+            // Advance one byte after the start to include overlapping hits.
+            from = start + 1;
+            Some(start..start + self.finder.needle().len())
+        })
+    }
+
     #[inline]
     pub(crate) fn start<'a>(&self, text: &'a str) -> Option<(usize, &'a str, &[u8])> {
         let needle = self.finder.needle();

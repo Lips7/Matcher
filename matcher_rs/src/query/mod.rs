@@ -69,24 +69,25 @@ impl GeneralRules {
         let [segment] = &**row else {
             return ControlFlow::Continue(());
         };
-        if group.rules.len() != 1 {
+        let [rule] = group.rules.as_slice() else {
             return ControlFlow::Continue(());
-        }
-        if group.pipeline != Transform::NONE
-            || !matches!(group.index, crate::search::Index::Literal(_))
-        {
+        };
+        let crate::search::Index::Literal(literal) = &group.index else {
+            return ControlFlow::Continue(());
+        };
+        if group.pipeline != Transform::NONE {
             return ControlFlow::Continue(());
         }
         let mut count = 0;
         let mut start = 0;
-        let hit = group.visit(text, |_, span| {
+        let hit = group.visit_literal(literal, text, |_, span| {
             if count == 0 {
                 start = span.start;
             }
             count += 1;
             if count == segment.threshold {
                 ControlFlow::Break(Match {
-                    id: self.rules[group.rules[0].0].id(),
+                    id: self.rules[rule.0].id(),
                     start,
                     end: span.end,
                 })

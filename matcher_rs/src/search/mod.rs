@@ -336,27 +336,19 @@ impl Index {
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match self {
-            Self::Literal(Literal { finder, .. }) => {
-                let mut from = 0;
-                while let Some(offset) = finder.find(&text.as_bytes()[from..]) {
-                    let start = from + offset;
-                    on_hit(0, start..start + finder.needle().len())?;
-                    // The literal is nonempty, and advance by one byte to
-                    // include overlapping occurrences.
-                    from = start + 1;
-                }
-            }
+            Self::Literal(literal) => literal
+                .occurrences(text)
+                .try_for_each(|span| on_hit(0, span)),
             Self::Automaton { index, start, .. } => {
                 let Some(start) = start.offset(text) else {
                     return ControlFlow::Continue(());
                 };
-                return index.occurrences(text.as_bytes(), start, |_| true, on_hit);
+                index.occurrences(text.as_bytes(), start, |_| true, on_hit)
             }
-            Self::Prefix(p) => return p.visit(text, &mut on_hit),
-            Self::Charwise(index) => return index.occurrences(text, on_hit),
-            Self::Bytewise(index) => return index.occurrences(text, on_hit),
+            Self::Prefix(p) => p.visit(text, &mut on_hit),
+            Self::Charwise(index) => index.occurrences(text, on_hit),
+            Self::Bytewise(index) => index.occurrences(text, on_hit),
         }
-        ControlFlow::Continue(())
     }
 }
 

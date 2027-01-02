@@ -3,7 +3,7 @@ use super::{Goal, Scratch, Seen, joined::Coverage};
 use crate::{
     RuleId,
     compiler::{GeneralRules, Group},
-    syntax::boundary::BOTH_EDGES,
+    syntax::boundary::{self, BOTH_EDGES},
 };
 use std::ops::ControlFlow;
 
@@ -182,13 +182,16 @@ impl GeneralRules {
             return;
         }
         if let [group] = self.groups.as_slice()
-            && let Some(guards) = group.guarded_single_literal()
+            && let Some((literal, guards)) = group.guarded_single_literal()
         {
             let view = group.pipeline.apply(text);
-            let classes = group.observed_guard_classes(&view);
-            if classes & BOTH_EDGES != 0 {
-                output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
-                return;
+            let mut classes = 0;
+            for span in literal.occurrences(&view) {
+                classes |= boundary::class(&view, &span);
+                if classes & BOTH_EDGES != 0 {
+                    output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
+                    return;
+                }
             }
             if classes == 0 {
                 return;

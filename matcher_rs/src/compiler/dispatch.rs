@@ -2,7 +2,10 @@
 use std::ops::{ControlFlow, Range};
 
 use super::{Group, LiteralSubscriber, RuleIndex};
-use crate::syntax::{Guard, UNCONDITIONAL, boundary};
+use crate::{
+    search::{Index, Literal},
+    syntax::{Guard, UNCONDITIONAL, boundary},
+};
 
 impl Group {
     pub(crate) fn presence_only(&self) -> bool {
@@ -73,21 +76,12 @@ impl Group {
         self.targets[pattern][0].direct_hit(facts)
     }
 
-    pub(crate) fn guarded_single_literal(&self) -> Option<&[Guard]> {
-        self.guarded_rules.as_deref()
-    }
-
-    pub(crate) fn observed_guard_classes(&self, text: &str) -> Guard {
-        let mut classes = 0;
-        let _ = self.index.occurrences(text, |_, span| {
-            classes |= boundary::class(text, &span);
-            if classes & boundary::BOTH_EDGES != 0 {
-                ControlFlow::Break(())
-            } else {
-                ControlFlow::Continue(())
-            }
-        });
-        classes
+    pub(crate) fn guarded_single_literal(&self) -> Option<(&Literal, &[Guard])> {
+        let guards = self.guarded_rules.as_deref()?;
+        let Index::Literal(literal) = &self.index else {
+            return None;
+        };
+        Some((literal, guards))
     }
 
     pub(crate) fn first_subscriber(&self, pattern: usize) -> RuleIndex {
@@ -123,14 +117,15 @@ impl Group {
         ControlFlow::Continue(())
     }
 
-    pub(crate) fn visit<B>(
+    pub(crate) fn visit_literal<B>(
         &self,
+        literal: &Literal,
         text: &str,
         mut record: impl FnMut(&super::Evidence, &Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
-        self.index.occurrences(text, |pattern, span| {
-            self.dispatch(text, pattern, &span, |target| record(target, &span))
-        })
+        literal
+            .occurrences(text)
+            .try_for_each(|span| self.dispatch(text, 0, &span, |target| record(target, &span)))
     }
 }
 

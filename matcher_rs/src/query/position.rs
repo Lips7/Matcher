@@ -104,10 +104,10 @@ impl GeneralRules {
         let rules = &self.rules;
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
-            && group.guarded_single_literal().is_some()
+            && let Some((literal, _)) = group.guarded_single_literal()
         {
             return group
-                .visit(text, |segment, span| {
+                .visit_literal(literal, text, |segment, span| {
                     // Every rule here has this sole positive fact. Nominees
                     // are linked in rule ID order, including duplicate uses.
                     let id = self.facts.nominees(segment.fact).next().unwrap();

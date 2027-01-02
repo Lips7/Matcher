@@ -53,9 +53,24 @@ fn all_guarded_fanout_does_not_prove_existence_without_a_boundary_hit() {
 }
 
 #[test]
+fn expanded_spelling_keeps_left_and_right_guards_on_separate_hits() {
+    let mut builder = Matcher::builder();
+    for id in 0..9 {
+        let expression = [r"\bss", r"ss\b", r"\bss\b"][(id % 3) as usize];
+        builder = builder.add_expression(id, Transform::NORMALIZE, expression);
+    }
+    let matcher = builder.build().unwrap();
+    let mut ids = matcher.match_ids("xß ßx");
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 1, 3, 4, 6, 7]);
+    assert_eq!(matcher.match_ids("xß ß").len(), 9);
+}
+
+#[test]
 fn raw_thresholds_and_guards() {
     for (expression, text, expected) in [
         ("aba{2,}", "ababa", Some(0..5)),
+        ("猫猫{2,}", "猫猫猫", Some(0..9)),
         (r"\baba\b{2,}", "xaba aba aba", Some(5..12)),
         (r"\baba\b{2,}", "xaba aba", None),
         ("aba{2,}", "aba", None),
