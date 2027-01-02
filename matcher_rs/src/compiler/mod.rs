@@ -9,7 +9,7 @@ mod masked;
 mod plain;
 mod plan;
 
-use std::{borrow::Cow, num::NonZeroUsize, ops::Deref, sync::Arc};
+use std::{borrow::Cow, ops::Deref, sync::Arc};
 
 pub(crate) use anchors::AnchorPlan;
 pub(crate) use facts::{PositionCheck, SUFFICIENT, spelling_bit};
@@ -132,8 +132,7 @@ pub(crate) struct Dictionary {
     posting_offsets: Box<[usize]>,
     literal_masks: Box<[u64]>,
     subscribers: Vec<LiteralSubscriber>,
-    pub route_slots: Vec<Option<NonZeroUsize>>,
-    pub limits: Vec<u32>,
+    pub route_limits: dispatch::RouteLimits,
     guarded_rules: Option<Vec<Guard>>,
 }
 

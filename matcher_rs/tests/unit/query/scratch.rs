@@ -375,3 +375,41 @@ fn each_scope_retires_once_per_pattern_and_generation() {
         assert_eq!(bits.mark_scopes(14, true), 0);
     }
 }
+
+#[test]
+fn shared_routes_count_subscriptions_before_merging_and_expire_with_terms() {
+    use crate::{Matcher, Transform};
+
+    let build = |n, last| {
+        let mut builder = Matcher::builder();
+        for id in 1..n {
+            builder = builder.add_expression(id, Transform::NONE, "a{2,}");
+        }
+        builder
+            .add_expression(n, Transform::NONE, last)
+            .build()
+            .unwrap()
+    };
+    for m in [build(7, "a{2,}"), build(8, r"\ba\b{2,}")] {
+        assert!(m.general().groups[0].route_limits.is_empty());
+    }
+    let mixed = build(9, "a{9,}");
+    assert_eq!(mixed.general().groups[0].route_limits.get(0), Some((0, 9)));
+    let m = build(8, "a{2,}");
+    let group = &m.general().groups[0];
+    assert_eq!(group.targets[0].len(), 1);
+    assert_eq!(group.route_limits.get(0), Some((0, 2)));
+
+    let mut scratch = Scratch::new();
+    for len in [64, 65] {
+        assert!(scratch.begin_group(group, len));
+        assert!(!scratch.saturated(group, 0));
+        assert!(!scratch.saturated(group, 0));
+        assert!(scratch.saturated(group, 0));
+        assert!(!scratch.saturated(group, 1));
+        scratch.view_epoch = u32::MAX;
+    }
+    assert!(!scratch.begin_group(group, 63));
+    assert_eq!(scratch.view_epoch, 1);
+    assert!(scratch.routes.is_empty());
+}

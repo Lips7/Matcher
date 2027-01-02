@@ -568,7 +568,7 @@ fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
         assert!(plan.use_shared);
         assert!(!m.general().proof_rows::<true>(&rows).unwrap().use_shared);
         let group = plan.group;
-        assert!(group.limits.is_empty() && group.presence_only());
+        assert!(group.route_limits.is_empty() && group.presence_only());
         assert!(group.aligned_masks().is_none());
         assert!(veto.len() < group.index.proof_row_limit());
         let ids = m.batch_match_ids(&rows);
@@ -609,7 +609,14 @@ fn batch_shared_counts_use_the_largest_threshold() {
         }
         let m = builder.build().unwrap();
         let group = &m.general().groups[0];
-        assert!(group.limits.contains(&2));
+        // The first spelling, "a", must satisfy both subscriber thresholds.
+        assert_eq!(group.route_limits.get(0), Some((0, 2)));
+        assert_eq!(group.route_limits.get(1), None); // b001 is private.
+        assert_eq!(
+            group.route_limits.get(group.targets.len() - 1),
+            Some((1, 1))
+        ); // stop
+        assert_eq!(group.route_limits.len(), 2);
         assert!(m.general().proof_rows::<false>(&rows).is_none());
         assert_eq!(
             m.general().proof_rows::<true>(&rows).map(|p| p.use_shared),
@@ -660,7 +667,7 @@ fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
         ];
         let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
         let group = m.general().proof_rows::<false>(&rows).unwrap().group;
-        assert!(!group.limits.is_empty() && group.presence_only());
+        assert!(!group.route_limits.is_empty() && group.presence_only());
         assert_eq!(m.general().direct_proofs(), !veto);
         let hits = m.batch_find_all(&rows);
         assert_eq!(hits[0].len(), if veto { 1 } else { 129 });
@@ -1055,7 +1062,7 @@ fn counted_rows_keep_exact_case_and_reset_after_refills() {
         let m = builder.build().unwrap();
         assert!(m.general().counted_index().is_some());
         let group = m.general().proof_rows::<false>(&rows).unwrap().group;
-        assert!(group.limits.is_empty());
+        assert!(group.route_limits.is_empty());
         check_batch_proofs(&m, &rows);
     }
 }
@@ -1829,7 +1836,7 @@ fn normalized_ids_preserve_distinct_thresholds_across_an_expansion() {
     let matcher = builder.build().unwrap();
     let group = &matcher.general().groups[0];
     assert!(group.normalized_index("猫株 猫㍿").is_some());
-    assert!(!group.limits.is_empty() && group.local_anchors().is_none());
+    assert!(!group.route_limits.is_empty() && group.local_anchors().is_none());
     for (text, expected) in [
         ("猫株 ㍿", &[][..]),
         ("猫株 猫㍿", &[2][..]),

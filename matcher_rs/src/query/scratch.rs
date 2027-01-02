@@ -263,15 +263,16 @@ impl Scratch {
         self.view_epoch
     }
 
-    pub(super) fn begin_group(&mut self, group: &Group, len: usize) -> u32 {
-        let epoch = self.begin_terms();
-        if len < 64 || group.limits.is_empty() {
-            return 0;
+    pub(super) fn begin_group(&mut self, group: &Group, len: usize) -> bool {
+        self.begin_terms();
+        if len < 64 || group.route_limits.is_empty() {
+            return false;
         }
-        if self.routes.len() < group.limits.len() {
-            self.routes.resize_with(group.limits.len(), Count::default);
+        let slots = group.route_limits.len();
+        if self.routes.len() < slots {
+            self.routes.resize_with(slots, Count::default);
         }
-        epoch
+        true
     }
 
     #[inline]
@@ -291,11 +292,10 @@ impl Scratch {
     // pattern once the largest threshold in its posting list is reached.
     #[inline]
     pub(super) fn saturated(&mut self, group: &Group, pattern: usize) -> bool {
-        let Some(&Some(route)) = group.route_slots.get(pattern) else {
+        let Some((slot, limit)) = group.route_limits.get(pattern) else {
             return false;
         };
-        let i = route.get() - 1;
-        self.routes[i].increment_until(self.view_epoch, group.limits[i]) == Progress::Settled
+        self.routes[slot].increment_until(self.view_epoch, limit) == Progress::Settled
     }
 }
 

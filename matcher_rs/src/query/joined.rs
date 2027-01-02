@@ -348,7 +348,7 @@ impl GeneralRules {
             && group.local_anchors().is_none()
             && group.normalized_index(text).is_some()
         {
-            if group.presence_only() || !group.limits.is_empty() {
+            if group.presence_only() || !group.route_limits.is_empty() {
                 return self.scan_folded::<true, false>(group, text, scratch, goal);
             }
             return self.scan_folded::<false, false>(group, text, scratch, goal);

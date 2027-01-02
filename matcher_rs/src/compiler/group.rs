@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, sync::Arc};
+use std::sync::Arc;
 
 use super::{
     AnchorPlan, CompiledSegment, Dictionary, EvaluationPlan, Evidence, Group, GroupPlan, Items,
@@ -148,8 +148,7 @@ impl Group {
             posting_offsets.reserve_exact(distinct + 1);
             posting_offsets.push(0);
         }
-        let mut limits = Vec::new();
-        let mut route_slots = Vec::new();
+        let mut route_limits = super::dispatch::RouteLimits::default();
         let mut evidence = Vec::with_capacity(if build_targets { distinct } else { 0 });
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
             if build_targets {
@@ -183,14 +182,8 @@ impl Group {
                 } else {
                     Items::One(first)
                 };
-                let entries = &*targets;
-                if !remap
-                    && chunk.len() >= super::SHARED_FACT_FANOUT
-                    && entries.iter().all(|e| e.guard == UNCONDITIONAL)
-                {
-                    limits.push(entries.iter().map(|e| e.threshold).max().unwrap());
-                    route_slots.resize(literals.len(), None);
-                    route_slots.push(NonZeroUsize::new(limits.len()));
+                if !remap {
+                    route_limits.register(literals.len(), chunk.len(), &targets);
                 }
                 evidence.push(targets);
             }
@@ -423,8 +416,7 @@ impl Group {
                 posting_offsets: posting_offsets.into_boxed_slice(),
                 literal_masks: literal_masks.into_boxed_slice(),
                 subscribers,
-                route_slots,
-                limits,
+                route_limits,
                 guarded_rules,
             });
             (dictionary, ascii_folded)

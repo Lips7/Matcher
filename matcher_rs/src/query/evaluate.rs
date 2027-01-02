@@ -406,10 +406,10 @@ impl GeneralRules {
         if group.presence_only() && !defer_veto {
             return self.presence_ids(group, view, scratch, witness);
         }
-        let routes = scratch.begin_group(group, source.len());
+        let track_routes = scratch.begin_group(group, source.len());
         if group.unguarded && !defer_veto {
             return group.index.group_ids(view, witness, |pattern| {
-                if routes == 0 || !scratch.saturated(group, pattern) {
+                if !track_routes || !scratch.saturated(group, pattern) {
                     for target in &*group.targets[pattern] {
                         if scratch.count(target.fact, target.threshold) {
                             scratch.ids.notify(self, target.fact, witness)?;
@@ -421,7 +421,7 @@ impl GeneralRules {
         }
         let mut remaining = group.distinct_conditions - usize::from(defer_veto);
         group.independent_evidence(view, witness || defer_veto, |pattern, span| {
-            if routes != 0 && scratch.saturated(group, pattern) {
+            if track_routes && scratch.saturated(group, pattern) {
                 return ControlFlow::Continue(());
             }
             group.dispatch(view, pattern, &span, |target| {

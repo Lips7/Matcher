@@ -1,11 +1,56 @@
 //! Translate pattern hits into rule or segment subscribers.
-use std::ops::{ControlFlow, Range};
+use std::{
+    num::NonZeroUsize,
+    ops::{ControlFlow, Range},
+};
 
 use super::{Group, LiteralSubscriber, RuleIndex};
 use crate::{
     search::{Index, Literal},
     syntax::{Guard, UNCONDITIONAL, boundary},
 };
+
+// Only common, unguarded spellings get a counter. Pattern numbers
+// are sparse, but scratch needs just one slot per registered spelling.
+#[derive(Default)]
+pub(crate) struct RouteLimits {
+    slots: Vec<Option<NonZeroUsize>>,
+    thresholds: Vec<u32>,
+}
+
+impl RouteLimits {
+    // Register in pattern order. Fanout counts subscriptions before
+    // merging, while the limit must cover every distinct target.
+    pub(super) fn register(&mut self, pattern: usize, fanout: usize, targets: &[super::Evidence]) {
+        if fanout < super::SHARED_FACT_FANOUT || targets.iter().any(|e| e.guard != UNCONDITIONAL) {
+            return;
+        }
+        debug_assert!(pattern >= self.slots.len());
+        self.thresholds.push(
+            targets
+                .iter()
+                .map(|e| e.threshold)
+                .max()
+                .expect("nonempty posting list"),
+        );
+        self.slots.resize(pattern, None);
+        self.slots.push(NonZeroUsize::new(self.thresholds.len()));
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.thresholds.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.thresholds.is_empty()
+    }
+
+    #[inline]
+    pub(crate) fn get(&self, pattern: usize) -> Option<(usize, u32)> {
+        let slot = self.slots.get(pattern)?.as_ref()?.get() - 1;
+        Some((slot, self.thresholds[slot]))
+    }
+}
 
 impl Group {
     pub(crate) fn presence_only(&self) -> bool {

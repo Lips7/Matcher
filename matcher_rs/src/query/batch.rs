@@ -173,7 +173,7 @@ fn proof_batch<'a>(group: &'a Group, texts: &[&str]) -> Option<BatchDfa<'a>> {
         || group.quads.is_some()
         // A folded hit can fail a raw spelling check. It cannot
         // retire all subscribers of the folded key at once.
-        || (group.ascii_folded && !group.limits.is_empty())
+        || (group.ascii_folded && !group.route_limits.is_empty())
     {
         return None;
     }
@@ -275,7 +275,7 @@ impl GeneralRules {
             (group, true)
         };
         // The shared ID collector cannot verify counts or guards.
-        let limited = !group.limits.is_empty();
+        let limited = !group.route_limits.is_empty();
         if !POS && limited && !group.presence_only() {
             return None;
         }
