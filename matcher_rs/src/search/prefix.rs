@@ -29,7 +29,7 @@ pub(crate) struct PrefixIndex {
 
 // Group adjacent tags under one chain head. Only a positive tag
 // needs the head and the exact spelling checks.
-const HEAD_SHIFT: usize = 3;
+const HEAD_SHIFT: usize = 2;
 const SHORT_TAG: u8 = 0b01;
 const LONG_TAG: u8 = 0b10;
 
