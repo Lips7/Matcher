@@ -165,6 +165,26 @@ fn fragmented_runs_preserve_first_span_per_id_without_joint_table() {
         text: &packed,
         ends: &ends,
     };
+    // A short row stays on the run-by-run path. Stop in either alphabet
+    // before the final run and check that offsets refer to the whole row.
+    let short = format!(".{}alpha{}", words[19], words[30]);
+    let alpha = words.iter().position(|word| word == "alpha").unwrap();
+    let start = 1 + words[19].len();
+    let expected = [(19, 1..start), (alpha, start..start + 5)];
+    for stop in 1..=expected.len() {
+        let mut got = Vec::new();
+        let result = split.visit(patterns, &short, |id, span| {
+            got.push((id, span));
+            if got.len() == stop {
+                std::ops::ControlFlow::Break(())
+            } else {
+                std::ops::ControlFlow::Continue(())
+            }
+        });
+        assert!(result.is_break());
+        assert_eq!(got, expected[..stop]);
+    }
+
     for gap in [1, 256, 4096] {
         let text = format!(
             "{}alpha{}beta😀delta{}",

@@ -104,14 +104,15 @@ impl SplitIndex {
             self.ascii.exhaustive(text, &mut hit)?;
             return self.other.visit(patterns, text, hit);
         }
-        runs(text).try_for_each(|(offset, s)| {
+        for (offset, s) in runs(text) {
             let emit = |id, r: Range<usize>| hit(id, offset + r.start..offset + r.end);
             if s.as_bytes()[0].is_ascii() {
-                self.ascii.exhaustive(s, emit)
+                self.ascii.exhaustive(s, emit)?;
             } else {
-                self.other.visit(patterns, s, emit)
+                self.other.visit(patterns, s, emit)?;
             }
-        })
+        }
+        ControlFlow::Continue(())
     }
 }
 
