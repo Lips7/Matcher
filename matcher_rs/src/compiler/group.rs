@@ -1,8 +1,8 @@
 use std::{num::NonZeroUsize, sync::Arc};
 
 use super::{
-    AnchorPlan, CompiledRule, CompiledSegment, Dictionary, EvaluationPlan, Evidence, Group,
-    GroupPlan, Items, RuleInput, RuleMasks, Subscriber,
+    AnchorPlan, CompiledSegment, Dictionary, EvaluationPlan, Evidence, Group, GroupPlan, Items,
+    RuleInput, RuleMasks, Subscriber,
 };
 use crate::{
     MatcherError,
@@ -298,124 +298,73 @@ impl Group {
                         .iter()
                         .all(|s| s.threshold == 1 || s.alternatives.len() == 1)
                 });
-            let mut raw_words = Box::default();
-            let mut normalized = None;
-            let (index, ascii_folded) = if remap {
-                // Keep every posting row under its original fact. Two raw
-                // words with the same normalized key still need independent
-                // verification, counts and guards.
-                let mut rows = Vec::with_capacity(literals.len());
-                for (&word, targets) in literals.iter().zip(evidence.drain(..)) {
-                    let key = pipeline.apply(word);
-                    let raw = (key != word).then(|| Box::<str>::from(word));
-                    if raw.is_some() && targets.iter().any(|t| t.scope != super::Scope::Raw) {
-                        // Never fold the parser's output twice.
-                        return Err(MatcherError::AutomatonBuild {
-                            reason: "transformed keys are not stable".into(),
-                        });
-                    }
-                    rows.push((key, raw, targets, rows.len()));
-                }
-                rows.sort_by(|a, b| a.0.cmp(&b.0));
-                if let Some(masks) = &mut masks {
-                    masks.reorder(rows.iter().map(|row| row.3));
-                }
-                // Normalization can merge otherwise independent spellings.
-                // Bound the number of source checks per terminal as well.
-                if rows
-                    .chunk_by(|a, b| a.0 == b.0)
-                    .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
-                {
-                    return Err(MatcherError::AutomatonBuild {
-                        reason: "too many spellings for one normalized key".into(),
-                    });
-                }
-                let keys: Vec<_> = rows.iter().map(|x| x.0.as_ref()).collect();
-                let (index, folded) = if !keys[0].as_bytes()[0].is_ascii()
-                    && let Some(dfa) = Index::small_dense(&keys)
-                {
-                    (dfa, false)
-                } else {
-                    build_index(pipeline, &keys, &rules, rule_meta, literal_exists, joint)?
-                };
-                // Keys are sorted. Use the median initial so that adding
-                // a few ASCII spellings keeps the scalar plan available.
-                if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
-                    normalized = crate::search::Normalized::build(&keys);
-                }
-                raw_words = rows
-                    .into_iter()
-                    .map(|(key, raw, targets, _)| {
-                        // Direct input labels do not leave a normalized
-                        // substring to compare with a stable raw spelling.
-                        let raw = raw.or_else(|| {
-                            (normalized.is_some()
-                                && targets.iter().any(|t| t.scope == super::Scope::Raw))
-                            .then(|| Box::<str>::from(key.as_ref()))
-                        });
-                        evidence.push(targets);
-                        raw
-                    })
-                    .collect();
-                (index, folded)
-            } else if independent
-                && let Some(index) = Index::independent_prefix(
-                    &literals,
-                    if joint {
-                        PrefixPlan::Joint {
-                            stable: normalization_barriers && pipeline == Transform::NORMALIZE,
-                        }
-                    } else {
-                        PrefixPlan::Standalone {
-                            batch: pipeline == Transform::NONE
-                                && !direct_majority
-                                && rules.len() == source.rules.len(),
-                        }
-                    },
-                )
-            {
-                (index, false)
+            let IndexedPatterns {
+                index,
+                ascii_folded,
+                normalized,
+                raw_words,
+                targets: evidence,
+            } = if remap {
+                remap_keys(&literals, evidence, masks.as_mut())?
             } else {
-                build_index(
-                    pipeline,
-                    &literals,
-                    &rules,
-                    rule_meta,
-                    literal_exists,
-                    joint,
-                )?
-            };
-            // A stable raw key survives normalization unchanged. Only
-            // admit its exact source spelling during the direct scalar
-            // walk, projecting the tail at any relevant substitution.
-            if joint
-                && !remap
-                && pipeline == Transform::NORMALIZE
-                && crate::views::NORMALIZE_NONEMPTY
-            {
-                normalized = crate::search::Normalized::shared(&index, false);
-                if normalized.is_none()
+                let (index, ascii_folded) = if independent
+                    && let Some(index) = Index::independent_prefix(
+                        &literals,
+                        if joint {
+                            PrefixPlan::Joint {
+                                stable: normalization_barriers && pipeline == Transform::NORMALIZE,
+                            }
+                        } else {
+                            PrefixPlan::Standalone {
+                                batch: pipeline == Transform::NONE
+                                    && !direct_majority
+                                    && rules.len() == source.rules.len(),
+                            }
+                        },
+                    ) {
+                    (index, false)
+                } else {
+                    build_index(pipeline, &literals, &rules, source, literal_exists)?
+                };
+                // A stable raw key survives normalization unchanged. Only
+                // admit its exact source spelling during the direct scalar
+                // walk, projecting the tail at any relevant substitution.
+                let normalized = if scoped {
+                    let shared = crate::search::Normalized::shared(&index, false);
+                    if shared.is_none()
+                        && !ascii_folded
+                        && literals.iter().any(|word| !word.is_ascii())
+                    {
+                        crate::search::Normalized::build_stable(&literals)
+                    } else {
+                        shared
+                    }
+                } else if (matches!(source.plan, EvaluationPlan::Literals)
+                    || (!joint
+                        && (masks.is_some() || independent)
+                        && rules.len() == source.rules.len()))
+                    && literals.len() > 1
+                    && pipeline == Transform::NORMALIZE
                     && !ascii_folded
                     && literals.iter().any(|word| !word.is_ascii())
+                    && crate::views::NORMALIZE_NONEMPTY
                 {
-                    normalized = crate::search::Normalized::build_stable(&literals);
+                    // In a single normalized view equal-width aliases preserve
+                    // source spans. Counted rules also preserve occurrence order.
+                    // Guarded hits read the normalized edges of adjacent scalars.
+                    crate::search::Normalized::shared(&index, true)
+                        .or_else(|| crate::search::Normalized::build(&literals))
+                } else {
+                    None
+                };
+                IndexedPatterns {
+                    index,
+                    ascii_folded,
+                    normalized,
+                    raw_words: Box::default(),
+                    targets: evidence,
                 }
-            } else if (matches!(source.plan, EvaluationPlan::Literals)
-                || (!joint
-                    && (masks.is_some() || independent)
-                    && rules.len() == source.rules.len()))
-                && literals.len() > 1
-                && pipeline == Transform::NORMALIZE
-                && !ascii_folded
-                && literals.iter().any(|word| !word.is_ascii())
-                && crate::views::NORMALIZE_NONEMPTY
-            {
-                // In a single normalized view equal-width aliases preserve
-                // source spans. Counted rules also preserve occurrence order.
-                // Guarded hits read the normalized edges of adjacent scalars.
-                normalized = crate::search::Normalized::shared(&index, true)
-                    .or_else(|| crate::search::Normalized::build(&literals));
-            }
+            };
             if let Some(plan) = &mut masks {
                 // A fixed spelling gives every accepted occurrence of
                 // one fact the same width. A guard may delay its first
@@ -609,23 +558,109 @@ fn build_index(
     pipeline: Transform,
     literals: &[&str],
     rules: &[usize],
-    metadata: &[CompiledRule],
+    source: &RuleInput<'_>,
     literal_only: bool,
-    joint: bool,
 ) -> Result<(Index, bool), MatcherError> {
+    let probe = literal_only && literals.len() == 1 && pipeline != Transform::NONE;
     if pipeline == Transform::NORMALIZE
-        && NORMALIZE_ASCII_FOLD_SAFE
-        && (joint
+        && (matches!(source.plan, EvaluationPlan::JointFold(_))
             || rules
                 .iter()
-                .all(|&id| metadata[id].transform == Transform::NORMALIZE))
-        && let Some(index) = Index::build_ascii_folded(literals)?
+                .all(|&id| source.rules[id].transform == Transform::NORMALIZE))
     {
+        normalized_index(literals, probe)
+    } else {
+        Ok((Index::build(literals, probe)?, false))
+    }
+}
+
+fn normalized_index(literals: &[&str], probe: bool) -> Result<(Index, bool), MatcherError> {
+    if NORMALIZE_ASCII_FOLD_SAFE && let Some(index) = Index::build_ascii_folded(literals)? {
         return Ok((index, true));
     }
-    let probe = literal_only && literals.len() == 1 && pipeline != Transform::NONE;
-    let index = Index::build(literals, probe)?;
-    Ok((index, false))
+    Ok((Index::build(literals, probe)?, false))
+}
+
+struct IndexedPatterns {
+    index: Index,
+    ascii_folded: bool,
+    normalized: Option<Box<crate::search::Normalized>>,
+    raw_words: Box<[Option<Box<str>>]>,
+    targets: Vec<Items<Evidence>>,
+}
+
+// A remapped index assigns new pattern numbers. Keep the evidence, raw
+// spellings and optional masks in that same order, even for equal keys.
+fn remap_keys(
+    literals: &[&str],
+    mut evidence: Vec<Items<Evidence>>,
+    masks: Option<&mut RuleMasks>,
+) -> Result<IndexedPatterns, MatcherError> {
+    debug_assert_eq!(literals.len(), evidence.len());
+    // Keep every posting row under its original fact. Two raw
+    // words with the same normalized key still need independent
+    // verification, counts and guards.
+    let mut rows = Vec::with_capacity(literals.len());
+    for (&word, targets) in literals.iter().zip(evidence.drain(..)) {
+        let key = Transform::NORMALIZE.apply(word);
+        let raw = (key != word).then(|| Box::<str>::from(word));
+        if raw.is_some() && targets.iter().any(|t| t.scope != super::Scope::Raw) {
+            // Never fold the parser's output twice.
+            return Err(MatcherError::AutomatonBuild {
+                reason: "transformed keys are not stable".into(),
+            });
+        }
+        rows.push((key, raw, targets, rows.len()));
+    }
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    // Normalization can merge otherwise independent spellings.
+    // Bound the number of source checks per terminal as well.
+    if rows
+        .chunk_by(|a, b| a.0 == b.0)
+        .any(|bucket| bucket.len() >= super::SHARED_FACT_FANOUT)
+    {
+        return Err(MatcherError::AutomatonBuild {
+            reason: "too many spellings for one normalized key".into(),
+        });
+    }
+    let keys: Vec<_> = rows.iter().map(|x| x.0.as_ref()).collect();
+    let (index, folded) = if !keys[0].as_bytes()[0].is_ascii()
+        && let Some(dfa) = Index::small_dense(&keys)
+    {
+        (dfa, false)
+    } else {
+        normalized_index(&keys, false)?
+    };
+    // Keys are sorted. Use the median initial so that adding
+    // a few ASCII spellings keeps the scalar plan available.
+    let normalized = if !folded && !keys[keys.len() / 2].as_bytes()[0].is_ascii() {
+        crate::search::Normalized::build(&keys)
+    } else {
+        None
+    };
+    if let Some(masks) = masks {
+        masks.reorder(rows.iter().map(|row| row.3));
+    }
+    let raw_words = rows
+        .into_iter()
+        .map(|(key, raw, targets, _)| {
+            // Direct input labels do not leave a normalized
+            // substring to compare with a stable raw spelling.
+            let raw = raw.or_else(|| {
+                (normalized.is_some() && targets.iter().any(|t| t.scope == super::Scope::Raw))
+                    .then(|| Box::<str>::from(key.as_ref()))
+            });
+            evidence.push(targets);
+            raw
+        })
+        .collect();
+    Ok(IndexedPatterns {
+        index,
+        ascii_folded: folded,
+        normalized,
+        raw_words,
+        targets: evidence,
+    })
 }
 
 #[cfg(test)]
