@@ -253,22 +253,18 @@ impl Scratch {
         Self::default()
     }
 
-    pub(super) fn begin_terms(&mut self, count: usize) -> u32 {
+    pub(super) fn begin_terms(&mut self) -> u32 {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if self.view_epoch == 0 {
             self.segments.clear();
             self.routes.clear();
             self.view_epoch = 1;
         }
-        self.anchors.clear();
-        if self.segments.len() < count {
-            self.segments.resize_with(count, Count::default);
-        }
         self.view_epoch
     }
 
     pub(super) fn begin_group(&mut self, group: &Group, len: usize) -> u32 {
-        let epoch = self.begin_terms(0);
+        let epoch = self.begin_terms();
         if len < 64 || group.limits.is_empty() {
             return 0;
         }

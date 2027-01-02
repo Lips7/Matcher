@@ -377,7 +377,7 @@ impl GeneralRules {
         scratch: &mut Scratch,
     ) -> ControlFlow<usize> {
         use crate::syntax::{UNCONDITIONAL, boundary};
-        scratch.begin_terms(0);
+        scratch.begin_terms();
         group.independent_evidence(text, true, |pattern, span| {
             for target in &*group.targets[pattern] {
                 if target.scope == Scope::Raw {
@@ -603,7 +603,7 @@ impl GeneralRules {
         let mut tail = text;
         let mut consumed = 0;
         scratch.positions.clear();
-        scratch.begin_terms(0);
+        scratch.begin_terms();
         let mut source_base = 0;
         if RETIRE {
             // Stable labels and the projected tail share pattern ordinals.
@@ -821,7 +821,7 @@ impl GeneralRules {
             } else {
                 // Deletions may bridge an unbounded gap in the source.
                 scratch.ids.clear();
-                scratch.begin_terms(0);
+                scratch.begin_terms();
                 prefix = false;
             }
         }

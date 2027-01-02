@@ -3,13 +3,13 @@ use super::{Bitmap, Gaps, Scratch};
 #[test]
 fn shared_counts_expire_on_view_epoch_wrap() {
     let mut scratch = Scratch::new();
-    let epoch = scratch.begin_terms(1);
+    let epoch = scratch.begin_terms();
     assert!(!scratch.count(0, 2));
     assert!(scratch.count(0, 2));
     assert!(!scratch.count(0, 2));
     assert!(scratch.count(1024, 1));
     scratch.view_epoch = u32::MAX;
-    assert_eq!(scratch.begin_terms(0), epoch);
+    assert_eq!(scratch.begin_terms(), epoch);
     assert!(!scratch.count(0, 2));
     assert!(scratch.count(1024, 1));
 }

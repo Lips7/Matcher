@@ -18,7 +18,14 @@ impl GeneralRules {
         plan: &AnchorPlan,
         mut output: Option<&mut Vec<RuleId>>,
     ) -> ControlFlow<usize> {
-        let epoch = scratch.begin_terms(plan.thresholds.len());
+        let epoch = scratch.begin_terms();
+        // A witness can return before draining earlier nominations.
+        scratch.anchors.clear();
+        if scratch.segments.len() < plan.thresholds.len() {
+            scratch
+                .segments
+                .resize_with(plan.thresholds.len(), Default::default);
+        }
         let delivery = if output.is_none() {
             plan.witness
         } else {

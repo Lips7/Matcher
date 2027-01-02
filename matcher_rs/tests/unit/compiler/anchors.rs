@@ -192,6 +192,10 @@ fn a_proven_witness_can_finish_before_late_vetoes() {
         IdScan::Immediate
     );
     let text = format!("common tag001{}blocked", " common tag002".repeat(1000));
+    // A direct witness can leave an earlier tag nomination undrained.
+    // The next document has its partner but not the tag.
+    assert_eq!(direct.find_any("tag002 tag001"), Some(3));
+    assert!(direct.match_ids("common").is_empty());
     assert_eq!(direct.find_any(&text), Some(3));
     assert_eq!(direct.match_ids(&text), [3]);
     assert!(!gated.is_match(&text));

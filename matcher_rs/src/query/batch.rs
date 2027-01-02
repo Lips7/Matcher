@@ -349,7 +349,7 @@ impl GeneralRules {
                         scratch.positions.clear();
                         super::Goal::Positions
                     } else {
-                        scratch.begin_terms(0);
+                        scratch.begin_terms();
                         super::Goal::Ids
                     };
                     let _ = row.visit(self.aligned_hits::<POS>(group, text, scratch, goal));
