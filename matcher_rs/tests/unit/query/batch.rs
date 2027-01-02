@@ -615,6 +615,14 @@ fn batch_shared_counts_use_the_largest_threshold() {
             m.general().proof_rows::<true>(&rows).map(|p| p.use_shared),
             (transform == Transform::NONE).then_some(true)
         );
+        // Another spelling can settle one subscriber before the shared
+        // spelling reaches the count required by a different rule.
+        let first = format!("{}d000 e000 a c007", ".".repeat(64));
+        assert_eq!(m.match_ids(&first), [0]);
+        let mut both = m.match_ids(&format!("{first} a"));
+        both.sort_unstable();
+        assert_eq!(both, [0, 7]);
+        assert_eq!(m.match_ids(&format!("{first} a stop")), [0]);
         check_batch_proofs(&m, &rows);
     }
 }
@@ -671,6 +679,7 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
     }
     let m = b
         .add_expression(1000, Transform::NONE, r"\bcat\b")
+        .add_expression(1001, Transform::NONE, "cat&k")
         .build()
         .unwrap();
     // 'cat' first occurs inside a word. Only the second occurrence,
@@ -687,7 +696,8 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
     assert!(plan.use_shared && !plan.group.presence_only());
     let found = m.batch_find_all(&rows);
     for (i, hits) in found.iter().enumerate() {
-        assert_eq!(hits.len(), 128 + i % 2);
+        assert_eq!(hits.len(), 129 + i % 2);
+        assert!(hits.iter().any(|h| h.id == 1001));
         let span = hits.iter().find(|h| h.id == 1000).map(|h| h.start..h.end);
         assert_eq!(span, (i % 2 == 1).then_some(hit.len() - 3..hit.len()));
     }
