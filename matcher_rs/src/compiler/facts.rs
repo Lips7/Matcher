@@ -1,6 +1,6 @@
 //! Equal conditions in the same views share one proof. Each rule registers
 //! at one required fact and interprets its own positive and negative uses.
-use super::{CompiledRule, CompiledSegment, Subscriber};
+use super::{CompiledRule, CompiledSegment, Evidence, Items, RuleInput, Subscriber};
 use crate::{Transform, syntax::Parsed};
 use std::collections::BTreeMap;
 
@@ -87,9 +87,48 @@ impl Layout {
         self.terms[edge]
     }
 
+    // Resolve ownership before emitting the targets for this spelling.
+    // Later alternatives must use the same facts as their first one.
+    pub(super) fn targets(
+        &mut self,
+        chunk: &[(&str, Subscriber)],
+        segments: &mut [CompiledSegment],
+        members: &[usize],
+        source: &RuleInput<'_>,
+    ) -> Items<Evidence> {
+        self.merge(chunk, segments, members, source.rules, source.parsed);
+        let mut iter = chunk.iter().filter_map(|&(_, sub)| {
+            let segment = &segments[sub.target()];
+            (!segment.duplicate).then(|| Evidence {
+                fact: self.terms[segment.edge],
+                threshold: segment.threshold,
+                negative: segment.negative,
+                guard: sub.guard(),
+                direct_owner: sub.direct(),
+                scope: match source.rules[members[segment.local_rule.0]].transform {
+                    Transform::NONE => super::Scope::Raw,
+                    p if p.contains(Transform::DELETE) => super::Scope::Compact,
+                    _ => super::Scope::Transformed,
+                },
+            })
+        });
+        let first = iter.next().expect("every pattern has a fact owner");
+        if let Some(second) = iter.next() {
+            let mut targets: Box<[_]> = [first, second].into_iter().chain(iter).collect();
+            // Only the joined scanner can change delivery order.
+            // Standalone groups preserve rule order for positional ties.
+            if matches!(source.plan, super::EvaluationPlan::JointFold(_)) {
+                targets.sort_by_key(|target| !target.direct_owner);
+            }
+            Items::Many(targets)
+        } else {
+            Items::One(first)
+        }
+    }
+
     // Alternatives are sorted. Intern a complete condition on its first
     // literal only. A partial overlap still contributes to the fanout.
-    pub(super) fn merge(
+    fn merge(
         &mut self,
         chunk: &[(&str, Subscriber)],
         segments: &mut [CompiledSegment],

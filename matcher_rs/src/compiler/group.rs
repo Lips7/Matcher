@@ -152,36 +152,7 @@ impl Group {
         let mut evidence = Vec::with_capacity(if build_targets { distinct } else { 0 });
         for chunk in by_literal.chunk_by(|a, b| a.0 == b.0) {
             if build_targets {
-                layout.merge(chunk, &mut segments, &rules, rule_meta, parsed);
-                // A condition's first alternative sorts before its others.
-                // Its owner and fact are therefore known for every posting.
-                let mut iter = chunk.iter().filter_map(|&(_, sub)| {
-                    let segment = &segments[sub.target()];
-                    (!segment.duplicate).then(|| Evidence {
-                        fact: layout.terms[segment.edge],
-                        threshold: segment.threshold,
-                        negative: segment.negative,
-                        guard: sub.guard(),
-                        direct_owner: sub.direct(),
-                        scope: match rule_meta[rules[segment.local_rule.0]].transform {
-                            Transform::NONE => super::Scope::Raw,
-                            p if p.contains(Transform::DELETE) => super::Scope::Compact,
-                            _ => super::Scope::Transformed,
-                        },
-                    })
-                });
-                let first = iter.next().expect("every pattern has a fact owner");
-                let targets = if let Some(second) = iter.next() {
-                    let mut targets: Box<[_]> = [first, second].into_iter().chain(iter).collect();
-                    // Only the joined scanner can change delivery order.
-                    // Standalone groups preserve rule order for positional ties.
-                    if joint {
-                        targets.sort_by_key(|target| !target.direct_owner);
-                    }
-                    Items::Many(targets)
-                } else {
-                    Items::One(first)
-                };
+                let targets = layout.targets(chunk, &mut segments, &rules, source);
                 if !remap {
                     route_limits.register(literals.len(), chunk.len(), &targets);
                 }
