@@ -364,8 +364,13 @@ impl<'a> Projected<'a> {
         let first = self
             .spans
             .partition_point(|span| span.view_end <= range.start);
-        let last = self.spans.partition_point(|span| span.view_end < range.end);
-        self.spans[first].start(range.start)..self.spans[last].end(range.end)
+        let first = &self.spans[first];
+        let last = if range.start < range.end && range.end <= first.view_end {
+            first
+        } else {
+            &self.spans[self.spans.partition_point(|span| span.view_end < range.end)]
+        };
+        first.start(range.start)..last.end(range.end)
     }
 
     #[cfg(test)]

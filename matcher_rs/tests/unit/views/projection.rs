@@ -36,6 +36,18 @@ fn ascii_delete_preserves_source_ranges_across_blocks_and_tails() {
 }
 
 #[test]
+fn projected_intervals_keep_their_source_at_shared_edges() {
+    let view = Transform::NORMALIZE.projected("xßﬃy");
+    assert_eq!(view.text, "xssffiy");
+    assert_eq!(view.original(1..1), 1..1);
+    assert_eq!(view.original(1..3), 1..3);
+    assert_eq!(view.original(2..3), 1..3);
+    assert_eq!(view.original(2..4), 1..6);
+    assert_eq!(view.original(4..6), 3..6);
+    assert_eq!(view.original(6..7), 6..7);
+}
+
+#[test]
 fn composed_spans_track_copies_and_partial_syllables_across_deletions() {
     let pipeline = Transform::DELETE | Transform::ROMANIZE_COMPACT;
     let view = pipeline.projected("a!!中-b国c");
