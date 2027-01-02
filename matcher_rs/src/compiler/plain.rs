@@ -409,6 +409,53 @@ fn unique_patterns(specs: &mut [RuleSpec<'_>]) -> usize {
     unique
 }
 
+// Rearrange in place, keeping every input available for general compilation
+// until the packed prefix and its byte offsets have both been validated.
+fn packed_prefix(
+    specs: &mut [RuleSpec<'_>],
+    exceptions: Vec<usize>,
+    budget: usize,
+) -> Option<(usize, u32, Vec<Derived>)> {
+    let mut n = specs.len();
+    for i in exceptions.into_iter().rev() {
+        n -= 1;
+        specs.swap(i, n);
+    }
+    let unique = unique_patterns(&mut specs[..n]);
+    let scan_budget = specs.len() / 512;
+    let (main, extra) = specs.split_at_mut(unique);
+    if extra.len() > budget {
+        return None;
+    }
+    // Keep derived metadata in posting order immediately after the main
+    // patterns. Only the remaining suffix needs a separate scanner.
+    let mut derived = Vec::new();
+    for i in 0..extra.len() {
+        if extra[i].transform != Transform::NONE {
+            continue;
+        }
+        match classify(&extra[i], main) {
+            Exception::Derived(rule) => {
+                extra.swap(i, derived.len());
+                derived.push(rule);
+            }
+            Exception::Covered => {}
+            Exception::Uncovered => return None,
+        }
+    }
+    let rest = &extra[derived.len()..];
+    if rest.len() > scan_budget
+        && !rest
+            .iter()
+            .all(|s| s.transform == Transform::NORMALIZE && literal(s))
+    {
+        return None;
+    }
+    let packed_len = unique + derived.len();
+    let bytes = PackedRules::text_bytes(&specs[..packed_len])?;
+    Some((packed_len, bytes, derived))
+}
+
 pub(super) fn try_build(
     specs: &mut Vec<RuleSpec<'_>>,
 ) -> Result<Option<PackedRules>, MatcherError> {
@@ -432,52 +479,13 @@ pub(super) fn try_build(
             exceptions.push(i);
         }
     }
-    let mut n = specs.len();
-    for i in exceptions.into_iter().rev() {
-        n -= 1;
-        specs.swap(i, n);
-    }
-    let unique = unique_patterns(&mut specs[..n]);
-    let scan_budget = specs.len() / 512;
-    let (main, extra) = specs.split_at_mut(unique);
-    if extra.len() > budget {
-        specs.sort_unstable_by_key(|s| s.id);
-        return Ok(None);
-    }
-    // Keep derived metadata in posting order immediately after the main
-    // patterns. Only the remaining suffix needs a separate scanner.
-    let mut derived = Vec::new();
-    for i in 0..extra.len() {
-        if extra[i].transform != Transform::NONE {
-            continue;
-        }
-        match classify(&extra[i], main) {
-            Exception::Derived(rule) => {
-                extra.swap(i, derived.len());
-                derived.push(rule);
-            }
-            Exception::Covered => {}
-            Exception::Uncovered => {
-                specs.sort_unstable_by_key(|s| s.id);
-                return Ok(None);
-            }
-        }
-    }
-    let rest = &extra[derived.len()..];
-    if rest.len() > scan_budget
-        && !rest
-            .iter()
-            .all(|s| s.transform == Transform::NORMALIZE && literal(s))
-    {
-        specs.sort_unstable_by_key(|s| s.id);
-        return Ok(None);
-    }
-    let covered = !rest.is_empty() && rest.iter().all(|s| s.transform == Transform::NONE);
-    let packed_len = unique + derived.len();
-    let Some(bytes) = PackedRules::text_bytes(&specs[..packed_len]) else {
+    let Some((packed_len, bytes, derived)) = packed_prefix(specs, exceptions, budget) else {
+        // Compiled::build only tries packing for unique IDs.
         specs.sort_unstable_by_key(|s| s.id);
         return Ok(None);
     };
+    let rest = &specs[packed_len..];
+    let covered = !rest.is_empty() && rest.iter().all(|s| s.transform == Transform::NONE);
     let remainder = if packed_len == specs.len() {
         None
     } else {

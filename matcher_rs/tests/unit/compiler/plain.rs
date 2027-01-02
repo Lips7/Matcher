@@ -258,6 +258,46 @@ fn duplicates_keep_first_and_only_covered_syntax_can_be_packed() {
 }
 
 #[test]
+fn rejected_packing_restores_id_order_before_general_compilation() {
+    for (count, suffix) in [
+        (3, &["z", "a", "z"][..]), // Duplicate beyond the exception budget.
+        (128, &["a|b", "a&b", "a|missing"]), // Rejected after moving a derived rule.
+        (511, &["a|b"]),           // One covered remainder needs at least 512 rules.
+        (512, &["a|b"]),
+    ] {
+        let words: Vec<_> = (0..count - suffix.len())
+            .map(|i| match i {
+                0 => "b".to_owned(),
+                1 => "a".to_owned(),
+                _ => format!("key{i}"),
+            })
+            .chain(suffix.iter().map(|s| s.to_string()))
+            .collect();
+        let mut specs: Vec<_> = words
+            .iter()
+            .enumerate()
+            .map(|(i, word)| RuleSpec {
+                id: 3 * i as u32 + 7,
+                kind: RuleKind::Expression,
+                transform: Transform::NONE,
+                text: Cow::Borrowed(word),
+            })
+            .collect();
+        let packed = try_build(&mut specs).unwrap();
+        if count == 512 {
+            assert!(packed.unwrap().covered);
+            continue;
+        }
+        assert!(packed.is_none());
+        assert_eq!(specs.len(), count);
+        for (i, spec) in specs.iter().enumerate() {
+            assert_eq!(spec.id, 3 * i as u32 + 7);
+            assert_eq!(spec.text, words[i]);
+        }
+    }
+}
+
+#[test]
 fn packed_words_preserve_every_utf8_boundary() {
     let mut specs: Vec<_> = [
         (91, "🙂"),
