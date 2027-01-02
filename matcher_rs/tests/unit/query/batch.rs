@@ -374,7 +374,7 @@ fn batch_proofs_respect_document_local_counts_guards_and_vetoes() {
             .add_expression(17, folded, "dog{1,2}")
             .build()
             .unwrap();
-        assert!(matcher.general().proof_rows(&docs).is_some());
+        assert!(matcher.general().proof_rows::<true>(&docs).is_some());
         let mut hits = matcher.batch_find_all(&docs);
         let mut ids = matcher.batch_match_ids(&docs);
         for rows in [&docs[..], &docs[..8], &docs[..65], &docs[..7]] {
@@ -408,7 +408,7 @@ fn batch_proofs_preserve_early_direct_hits() {
         .unwrap();
     let docs = ["abc"; 16];
     assert!(m.general().direct_majority().is_some());
-    assert!(m.general().proof_rows(&docs).is_none());
+    assert!(m.general().proof_rows::<true>(&docs).is_none());
     assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
 }
 
@@ -436,7 +436,7 @@ fn saved_batch_state_preserves_crossing_terms_and_counts() {
         .cycle()
         .take(131)
         .collect();
-    assert!(m.general().proof_rows(&docs).is_some());
+    assert!(m.general().proof_rows::<true>(&docs).is_some());
     let all = m.batch_find_all(&docs);
     let ids = m.batch_match_ids(&docs);
     let first = m.batch_find(&docs);
@@ -463,10 +463,10 @@ fn joined_proofs_keep_ascii_negatives_local_to_the_document() {
     let docs = [
         "a", "b", "cc", "abc", "cd", "d犬F", "a猫e", "A猫e", "C犬f", "x",
     ];
-    let plan = m.general().proof_rows(&docs).unwrap();
+    let plan = m.general().proof_rows::<false>(&docs).unwrap();
     assert!(plan.group.requires_non_ascii);
     assert!(plan.group.presence_only());
-    assert!(!plan.retire_presence_ids);
+    assert!(!plan.use_shared);
     assert_eq!(m.batch_find(&docs), docs.map(|doc| m.find(doc)));
     assert_eq!(m.batch_find_all(&docs), docs.map(|doc| m.find_all(doc)));
     assert_eq!(m.batch_match_ids(&docs), docs.map(|doc| m.match_ids(doc)));
@@ -564,8 +564,9 @@ fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
             })
             .build()
             .unwrap();
-        let plan = m.general().proof_rows(&rows).unwrap();
-        assert!(plan.retire_presence_ids);
+        let plan = m.general().proof_rows::<false>(&rows).unwrap();
+        assert!(plan.use_shared);
+        assert!(!m.general().proof_rows::<true>(&rows).unwrap().use_shared);
         let group = plan.group;
         assert!(group.limits.is_empty() && group.presence_only());
         assert!(group.aligned_masks().is_none());
@@ -609,9 +610,10 @@ fn batch_shared_counts_use_the_largest_threshold() {
         let m = builder.build().unwrap();
         let group = &m.general().groups[0];
         assert!(group.limits.contains(&2));
+        assert!(m.general().proof_rows::<false>(&rows).is_none());
         assert_eq!(
-            m.general().proof_rows(&rows).is_some(),
-            transform == Transform::NONE
+            m.general().proof_rows::<true>(&rows).map(|p| p.use_shared),
+            (transform == Transform::NONE).then_some(true)
         );
         check_batch_proofs(&m, &rows);
     }
@@ -649,7 +651,7 @@ fn batch_shared_terms_preserve_crossing_alternatives_and_late_vetoes() {
             "",
         ];
         let rows: Vec<_> = cases.into_iter().cycle().take(69).collect();
-        let group = m.general().proof_rows(&rows).unwrap().group;
+        let group = m.general().proof_rows::<false>(&rows).unwrap().group;
         assert!(!group.limits.is_empty() && group.presence_only());
         assert_eq!(m.general().direct_proofs(), !veto);
         let hits = m.batch_find_all(&rows);
@@ -680,8 +682,9 @@ fn a_failed_guard_can_match_after_an_unrelated_shared_term_saturates() {
         .cycle()
         .take(68)
         .collect();
-    let group = m.general().proof_rows(&rows).unwrap().group;
-    assert!(!group.limits.is_empty() && !group.presence_only());
+    assert!(m.general().proof_rows::<false>(&rows).is_none());
+    let plan = m.general().proof_rows::<true>(&rows).unwrap();
+    assert!(plan.use_shared && !plan.group.presence_only());
     let found = m.batch_find_all(&rows);
     for (i, hits) in found.iter().enumerate() {
         assert_eq!(hits.len(), 128 + i % 2);
@@ -835,7 +838,7 @@ fn batch_mask_ids_recheck_suffixes_and_keep_fallback_slots() {
         &long,
     ];
     let docs: Vec<_> = examples.into_iter().cycle().take(131).collect();
-    let group = m.general().proof_rows(&docs).unwrap().group;
+    let group = m.general().proof_rows::<false>(&docs).unwrap().group;
     assert!(group.tagged_ids("card PIN").is_some());
     check_batch_proofs(&m, &docs);
     let mut output = vec![vec![123]; 140];
@@ -886,7 +889,7 @@ fn local_masks_expand_inherited_heads_at_the_word_limit() {
                 builder = builder.add_expression(i + 4, transform, format!("m{i:02}~q{i:02}"));
             }
             let m = builder.build().unwrap();
-            let group = m.general().proof_rows(&rows).unwrap().group;
+            let group = m.general().proof_rows::<false>(&rows).unwrap().group;
             assert!(group.local_masks().is_some());
             assert_eq!(group.literal_count(), n);
             check_batch_proofs(&m, &rows);
@@ -918,7 +921,7 @@ fn batch_mask_ids_preserve_all_local_rules_and_late_vetoes() {
             "",
         ];
         let docs: Vec<_> = texts.into_iter().cycle().take(135).collect();
-        let group = m.general().proof_rows(&docs).unwrap().group;
+        let group = m.general().proof_rows::<false>(&docs).unwrap().group;
         assert!(group.local_masks().is_some());
         let mut ids = m.batch_match_ids(&docs);
         for (row, text) in ids.iter_mut().zip(docs) {
@@ -955,7 +958,7 @@ fn aligned_position_delivery_keeps_unfinished_subscribers_live() {
         "ｃａｔ cat",
         "",
     ];
-    let group = m.general().proof_rows(&docs).unwrap().group;
+    let group = m.general().proof_rows::<true>(&docs).unwrap().group;
     assert!(group.ascii_folded && !group.uncounted);
     let mut spans: Vec<_> = m
         .find_all(text)
@@ -1006,7 +1009,7 @@ fn dense_rows_keep_suffix_counts_across_lane_refills_and_tiles() {
         &exact, "x",
     ];
     let docs: Vec<_> = samples.into_iter().cycle().take(131).collect();
-    assert!(m.general().proof_rows(&docs).is_some());
+    assert!(m.general().proof_rows::<true>(&docs).is_some());
     check_batch_proofs(&m, &docs);
 }
 
@@ -1041,7 +1044,7 @@ fn counted_rows_keep_exact_case_and_reset_after_refills() {
         }
         let m = builder.build().unwrap();
         assert!(m.general().counted_index().is_some());
-        let group = m.general().proof_rows(&rows).unwrap().group;
+        let group = m.general().proof_rows::<false>(&rows).unwrap().group;
         assert!(group.limits.is_empty());
         check_batch_proofs(&m, &rows);
     }
@@ -1068,7 +1071,7 @@ fn guarded_counts_recheck_neighbors_after_batch_refills() {
         let m = builder.build().unwrap();
         assert!(m.general().counted_index().is_some());
         if transform == Transform::NONE {
-            assert!(m.general().proof_rows(&rows).is_some());
+            assert!(m.general().proof_rows::<true>(&rows).is_some());
         }
         check_batch_proofs(&m, &rows);
     }
@@ -1364,10 +1367,18 @@ fn short_proofs_interleave_without_sharing_counts_with_long_rows() {
     .cycle()
     .take(137)
     .collect();
-    let group = m.general().proof_rows(&rows).unwrap().group;
+    let group = m.general().proof_rows::<true>(&rows).unwrap().group;
     if matches!(group.index, crate::search::Index::Prefix(_)) {
-        assert!(m.general().proof_rows(&[medium.as_str(); 32]).is_none());
-        assert!(m.general().proof_rows(&[short.as_str(); 32]).is_some());
+        assert!(
+            m.general()
+                .proof_rows::<true>(&[medium.as_str(); 32])
+                .is_none()
+        );
+        assert!(
+            m.general()
+                .proof_rows::<true>(&[short.as_str(); 32])
+                .is_some()
+        );
     }
     check_batch_proofs(&m, &rows);
 }

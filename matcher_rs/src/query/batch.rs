@@ -11,12 +11,10 @@ fn map<'a, T>(texts: &[&'a str], output: &mut [T], mut f: impl FnMut(&'a str) ->
     }
 }
 
-struct ProofRows<'a> {
+struct ProofRows<'a, const POS: bool> {
     group: &'a Group,
     batch: BatchDfa<'a>,
-    // Only a standalone presence proof can retire the spelling itself.
-    // A folded hit may still leave an exact subscriber pending.
-    retire_presence_ids: bool,
+    use_shared: bool,
 }
 
 impl GeneralRules {
@@ -261,11 +259,11 @@ impl GeneralRules {
 
     // Only one self-contained expression dictionary can settle every rule.
     // Preserve the early exit when a direct hit can settle the first proof.
-    fn proof_rows(&self, texts: &[&str]) -> Option<ProofRows<'_>> {
+    fn proof_rows<const POS: bool>(&self, texts: &[&str]) -> Option<ProofRows<'_, POS>> {
         if self.literal_queries() || self.direct_majority().is_some() {
             return None;
         }
-        let (group, retire_presence_ids) = if let Some(proof) = self.folded_proof() {
+        let (group, standalone) = if let Some(proof) = self.folded_proof() {
             (proof.group, false)
         } else {
             let [group] = self.groups.as_slice() else {
@@ -274,12 +272,19 @@ impl GeneralRules {
             if group.literal_only() || group.local_anchors().is_some() {
                 return None;
             }
-            (group, group.presence_only())
+            (group, true)
         };
+        // The shared ID collector cannot verify counts or guards.
+        let limited = !group.limits.is_empty();
+        if !POS && limited && !group.presence_only() {
+            return None;
+        }
         Some(ProofRows {
             group,
             batch: proof_batch(group, texts)?,
-            retire_presence_ids,
+            // Only a standalone presence proof can retire a spelling
+            // without a limit. Folded hits may leave raw subscribers pending.
+            use_shared: limited || (!POS && standalone && group.presence_only()),
         })
     }
 
@@ -290,7 +295,7 @@ impl GeneralRules {
     fn batch_proofs<'a, const POS: bool, T>(
         &self,
         texts: &[&'a str],
-        plan: ProofRows<'_>,
+        plan: ProofRows<'_, POS>,
         output: &mut [T],
         fallback: impl Fn(&'a str, &mut T),
         mut emit: impl FnMut(&mut T, RuleId, usize, usize),
@@ -298,7 +303,7 @@ impl GeneralRules {
         let ProofRows {
             group,
             batch,
-            retire_presence_ids,
+            use_shared,
         } = plan;
         let dense = self
             .facts
@@ -337,7 +342,7 @@ impl GeneralRules {
                 } else {
                     scratch.ids.clear();
                 }
-                if (!POS && retire_presence_ids) || !group.limits.is_empty() {
+                if use_shared {
                     self.shared_proofs::<POS>(group, text, row, scratch);
                 } else {
                     let goal = if POS {
@@ -449,11 +454,11 @@ pub(crate) fn find(texts: &[&str], compiled: &Compiled) -> Vec<Option<Match>> {
         if let Some(output) = compiled.aligned_literal_first(texts) {
             return output;
         }
-        let Some(plan) = compiled.proof_rows(texts) else {
+        let Some(plan) = compiled.proof_rows::<true>(texts) else {
             return fallback();
         };
         let mut output = vec![None; texts.len()];
-        compiled.batch_proofs::<true, _>(
+        compiled.batch_proofs(
             texts,
             plan,
             &mut output,
@@ -599,10 +604,8 @@ pub(crate) fn collect<'t, T, const POS: bool>(
                 },
             );
         }
-        // Counted or guarded IDs still need the ordinary route checks.
         if let Compiled::General(compiled) = compiled
-            && let Some(plan) = compiled.proof_rows(texts)
-            && (POS || plan.group.limits.is_empty() || plan.group.presence_only())
+            && let Some(plan) = compiled.proof_rows::<POS>(texts)
         {
             for row in &mut *output {
                 row.clear();
@@ -624,13 +627,9 @@ pub(crate) fn collect<'t, T, const POS: bool>(
             {
                 return;
             }
-            return compiled.batch_proofs::<POS, _>(
-                texts,
-                plan,
-                output,
-                fallback,
-                |row, id, start, end| row.push(result(id, start, end)),
-            );
+            return compiled.batch_proofs(texts, plan, output, fallback, |row, id, start, end| {
+                row.push(result(id, start, end))
+            });
         }
         for (slot, &doc) in output.iter_mut().zip(texts) {
             fallback(doc, slot);
