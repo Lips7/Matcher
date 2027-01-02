@@ -8,8 +8,9 @@ flowchart TD
     C --> P[Pack distinct raw literals]
     C --> G[Group remaining rules by transform]
     P --> I[Search indexes]
-    G --> I
-    G --> E[Term subscribers and rule constraints]
+    G --> S1[Order subscriptions by spelling]
+    S1 --> I
+    S1 --> E[Shared conditions and rule constraints]
     I --> M[Immutable Matcher]
     E --> M
     M --> Q[Query]
@@ -20,9 +21,18 @@ flowchart TD
 - **Compact dictionaries.** Packed literals share a text buffer with end offsets
   and rule IDs. If an expression can reuse those hits, the compiler records
   the terms it needs. Other rules keep a separate evaluation plan.
-- **Shared terms.** Within a transform group, one spelling can feed several
-  rules. For high fan-out conjunctions, a less common required term can nominate
-  candidates. A frequent term then avoids updating every rule that mentions it.
+- **Pattern order.** Masks, anchors and evidence use the same stable ordering
+  of spellings. If normalization maps several spellings to one key, the index
+  keeps their evidence and raw checks separate. For example, a normalized
+  `ab` hit alone cannot prove a raw `AB` rule.
+- **Shared terms.** Equal conditions in the same views can share a counter.
+  A common unguarded spelling can stop delivering hits after the largest
+  threshold among its subscribers. For conjunctions, a less common required
+  term can nominate candidates for a final check.
+- **Combined scans.** A single index can replace two expression groups when
+  the raw spellings are stable. The compiler can also keep independent indexes
+  for early witnesses and add a normalized index for whole-document queries.
+  That index can verify changed spellings against the original input.
 - **Reusable state.** Threads share read-only indexes. Each thread reuses
   counters, bitmaps and projection buffers. Epochs let a query reset counters
   as it touches them, avoiding a pass over the whole dictionary.

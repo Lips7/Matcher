@@ -217,15 +217,18 @@ impl Group {
             }
         }
         let distinct_conditions = segments.iter().filter(|s| !s.duplicate).count();
+        // A literal-only group already proved every alternative unconditional.
+        let unguarded = literal_only
+            || by_literal
+                .iter()
+                .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
         const GUARDED_FANOUT: usize = 8;
         let guarded_rules = (!joint
             && build_targets
             && literals.len() == 1
             && segments.len() == rules.len()
             && posting_count >= GUARDED_FANOUT
-            && by_literal
-                .iter()
-                .any(|(_, subscriber)| subscriber.guard() != UNCONDITIONAL)
+            && !unguarded
             && segments
                 .iter()
                 .all(|segment| segment.threshold == 1 && !segment.negative))
@@ -236,9 +239,6 @@ impl Group {
             }
             guards
         });
-        let unguarded = by_literal
-            .iter()
-            .all(|(_, sub)| sub.guard() == UNCONDITIONAL);
         let uncounted = !literal_only && segments.iter().all(|s| s.threshold == 1);
         // A stable, entirely non-ASCII spelling cannot consume an ASCII
         // replacement. A guard can still observe its first or last scalar.
@@ -449,42 +449,11 @@ impl Group {
             debug_assert!(
                 !ascii_folded || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE)
             );
-            let plan = if literal_only && literals.len() == 1 {
-                let token = if pipeline == Transform::ROMANIZE {
-                    crate::views::RomanizedToken::build(literals[0])
-                } else {
-                    None
-                };
-                GroupPlan::SingleLiteral(token)
-            } else if literal_only
-                && let Some(plan) = crate::views::Shift::build(pipeline, &literals)
-            {
-                GroupPlan::Shift(plan)
-            } else if literal_only
-                && (pipeline == Transform::DELETE
-                    || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
-                && dictionary.index.dfa().is_some()
-                && literals.iter().all(|word| word.is_ascii())
-            {
-                GroupPlan::Stream
-            } else if literal_only
-                && !has_companion
-                && matches!(source.plan, EvaluationPlan::Literals)
-                && normalization_barriers
-                && pipeline == Transform::NORMALIZE
-                // A selective start filter can already skip to a small
-                // suffix and finish there without a document preflight.
-                && dictionary.starts.as_ref().is_none_or(|probe| probe.clustered)
-                && let Some(Index::Prefix(prefix)) =
-                    Index::independent_prefix(&literals, PrefixPlan::Literal)
-            {
-                GroupPlan::SourcePrefix(Arc::from(prefix))
-            } else if literal_only {
-                GroupPlan::Literals(if pipeline == Transform::ROMANIZE {
-                    crate::views::RomanizedTokens::build(&literals)
-                } else {
-                    None
-                })
+            let plan = if literal_only {
+                let allow_source_prefix = !has_companion
+                    && matches!(source.plan, EvaluationPlan::Literals)
+                    && normalization_barriers;
+                GroupPlan::for_literals(pipeline, &literals, &dictionary, allow_source_prefix)
             } else if let Some(tagged) = &tagged {
                 GroupPlan::Tagged(Arc::clone(tagged))
             } else {
@@ -547,6 +516,53 @@ impl Group {
             _ => None,
         };
         Ok((bind(pipeline, dictionary), paired))
+    }
+}
+
+impl GroupPlan {
+    // Companions can share a dictionary but use different scanners.
+    fn for_literals(
+        pipeline: Transform,
+        literals: &[&str],
+        dictionary: &Dictionary,
+        allow_source_prefix: bool,
+    ) -> Self {
+        if let [word] = literals {
+            let token = if pipeline == Transform::ROMANIZE {
+                crate::views::RomanizedToken::build(word)
+            } else {
+                None
+            };
+            return Self::SingleLiteral(token);
+        }
+        if let Some(plan) = crate::views::Shift::build(pipeline, literals) {
+            return Self::Shift(plan);
+        }
+        if (pipeline == Transform::DELETE
+            || (pipeline == Transform::NORMALIZE && NORMALIZE_ASCII_FOLD_SAFE))
+            && dictionary.index.dfa().is_some()
+            && literals.iter().all(|word| word.is_ascii())
+        {
+            return Self::Stream;
+        }
+        // A selective start filter can already skip to a small suffix
+        // and finish there without a document preflight.
+        if allow_source_prefix
+            && pipeline == Transform::NORMALIZE
+            && dictionary
+                .starts
+                .as_ref()
+                .is_none_or(|probe| probe.clustered)
+            && let Some(Index::Prefix(prefix)) =
+                Index::independent_prefix(literals, PrefixPlan::Literal)
+        {
+            return Self::SourcePrefix(Arc::from(prefix));
+        }
+        Self::Literals(if pipeline == Transform::ROMANIZE {
+            crate::views::RomanizedTokens::build(literals)
+        } else {
+            None
+        })
     }
 }
 
