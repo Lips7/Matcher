@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{
     CompiledRule, EvaluationPlan, ExistencePlan, GeneralRules, Group, InputPlan, RuleInput,
-    RuleSpec, SkippedRules, Starts, facts, input, plan,
+    RuleSpec, SkippedRules, Starts, facts, group::GroupMode, input, plan,
 };
 use crate::{MatcherError, syntax, views::Transform};
 
@@ -129,7 +129,7 @@ fn build_groups(
             plan,
         };
         let ids = (0..rules.len()).collect();
-        if let Ok((group, _)) = Group::build(pipeline, ids, &source, false, None, layout, None)
+        if let Ok((group, _)) = Group::build(pipeline, ids, &source, GroupMode::Ordinary, layout)
             && plan::prefer_joint(&source, layout.max_fanout(), &group)
         {
             return Ok(vec![group]);
@@ -145,19 +145,22 @@ fn build_groups(
     };
     let mut groups = Vec::with_capacity(pipelines.len());
     while let Some((pipeline, (ids, shared))) = pipelines.pop_first() {
-        // DELETE is the first stage. Only pair exact companion sets.
-        let other = pipeline | Transform::DELETE;
-        let companion = (shared
-            && other != pipeline
-            && pipelines
-                .get(&other)
-                .is_some_and(|(members, shared)| *shared && *members == ids))
-        .then_some(other);
-        let (group, paired) =
-            Group::build(pipeline, ids, &source, shared, companion, layout, None)?;
+        let mode = if shared {
+            // DELETE is the first stage. Only pair exact companion sets.
+            let other = pipeline | Transform::DELETE;
+            let pair = (other != pipeline
+                && pipelines
+                    .get(&other)
+                    .is_some_and(|(members, shared)| *shared && *members == ids))
+            .then_some(other);
+            GroupMode::Shared { pair }
+        } else {
+            GroupMode::Ordinary
+        };
+        let (group, paired) = Group::build(pipeline, ids, &source, mode, layout)?;
         groups.push(group);
         if let Some(paired) = paired {
-            pipelines.remove(&other);
+            pipelines.remove(&paired.pipeline);
             groups.push(paired);
         }
     }

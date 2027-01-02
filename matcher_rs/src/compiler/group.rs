@@ -11,15 +11,22 @@ use crate::{
     views::{NORMALIZE_ASCII_FOLD_SAFE, Transform},
 };
 
+pub(super) enum GroupMode<'a> {
+    Ordinary,
+    // Rules share evidence across views. Equal subscriber sets can
+    // also share one dictionary.
+    Shared { pair: Option<Transform> },
+    Identity(&'a [Group]),
+    Remap,
+}
+
 impl Group {
     pub(super) fn build(
         pipeline: Transform,
         rules: Vec<usize>,
         source: &RuleInput<'_>,
-        has_companion: bool,
-        companion: Option<Transform>,
+        mode: GroupMode<'_>,
         layout: &mut super::facts::Layout,
-        merge: Option<&[Self]>,
     ) -> Result<(Self, Option<Self>), MatcherError> {
         let (parsed, rule_meta) = (source.parsed, source.rules);
         let literal_exists = rules.iter().all(|&id| crate::syntax::is_direct(parsed[id]));
@@ -65,11 +72,12 @@ impl Group {
         by_literal.sort_by_key(|&(literal, _)| literal);
         // The merged view contains every rule once. An existing dictionary
         // with the same subscribers may already own its index and targets.
-        let reuse = merge.and_then(|groups| {
-            groups
+        let reuse = match mode {
+            GroupMode::Identity(groups) => groups
                 .iter()
-                .find(|g| g.rules.len() == rules.len() && !g.targets.is_empty() && !g.ascii_folded)
-        });
+                .find(|g| g.rules.len() == rules.len() && !g.targets.is_empty() && !g.ascii_folded),
+            _ => None,
+        };
         // A private alternative rules out an equal condition anywhere
         // else in this group, even if another alternative is very common.
         let mut distinct = 0;
@@ -82,6 +90,7 @@ impl Group {
             distinct += 1;
         }
         // Only self-contained groups may settle their rules locally.
+        let has_companion = matches!(mode, GroupMode::Shared { .. });
         let local = !has_companion && !literal_exists;
         let direct = matches!(source.plan, EvaluationPlan::Direct);
         let general = matches!(source.plan, EvaluationPlan::General);
@@ -107,11 +116,14 @@ impl Group {
         };
         // A local anchor plan settles counts, vetoes and positions itself.
         // Direct-hit shortcuts and joined views still read shared targets.
-        let remap = joint && merge.is_some();
+        let remap = matches!(mode, GroupMode::Remap);
+        debug_assert!(!remap || (joint && pipeline == Transform::NORMALIZE));
         let direct_majority = !joint && !literal_exists && direct_count > rules.len() / 2;
         let build_targets = !literal_exists
             && reuse.is_none()
-            && (anchors.is_none() || direct_majority || merge.is_some());
+            && (anchors.is_none()
+                || direct_majority
+                || matches!(mode, GroupMode::Identity(_) | GroupMode::Remap));
         if build_targets || literal_exists {
             layout.prepare();
         }
@@ -277,9 +289,7 @@ impl Group {
             // Threshold-one alternatives take independent minima. For larger
             // thresholds, end order must hold across all alternatives.
             let independent = build_targets
-                && !remap
-                && !has_companion
-                && merge.is_none()
+                && matches!(mode, GroupMode::Ordinary)
                 && anchors.is_none()
                 && (joint || matches!(pipeline, Transform::NONE | Transform::NORMALIZE))
                 && !matches!(source.plan, EvaluationPlan::SingleVeto(_))
@@ -587,7 +597,10 @@ impl Group {
                 dictionary,
             }
         };
-        let paired = companion.map(|other| bind(other, Arc::clone(&dictionary)));
+        let paired = match mode {
+            GroupMode::Shared { pair: Some(other) } => Some(bind(other, Arc::clone(&dictionary))),
+            _ => None,
+        };
         Ok((bind(pipeline, dictionary), paired))
     }
 }

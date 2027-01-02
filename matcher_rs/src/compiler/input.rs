@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{GeneralRules, Group, GroupPlan};
+use super::{GeneralRules, Group, GroupPlan, group::GroupMode};
 use crate::{
     syntax::{Parsed, Segment, UNCONDITIONAL},
     views::{Required, Transform},
@@ -302,7 +302,12 @@ fn reduced_groups(
             }) {
                 return Some(same.clone());
             }
-            Group::build(pipeline, ids, source, shared, None, layout, None)
+            let mode = if shared {
+                GroupMode::Shared { pair: None }
+            } else {
+                GroupMode::Ordinary
+            };
+            Group::build(pipeline, ids, source, mode, layout)
                 .ok()
                 .map(|(group, _)| group)
         })
@@ -447,10 +452,12 @@ impl InputPlan {
                 Transform::NORMALIZE,
                 (0..rules.len()).collect(),
                 &combined,
-                false,
-                None,
+                if remap {
+                    GroupMode::Remap
+                } else {
+                    GroupMode::Ordinary
+                },
                 layout,
-                remap.then_some(groups),
             ) && ((groups.iter().all(|g| g.local_anchors().is_none())
                 && group.targets.iter().all(|row| {
                     row.len() < super::AnchorPlan::MIN_FANOUT
@@ -468,10 +475,8 @@ impl InputPlan {
             Transform::NONE,
             (0..rules.len()).collect(),
             source,
-            false,
-            None,
+            GroupMode::Identity(groups),
             layout,
-            Some(groups),
         ) else {
             return Self::Separate;
         };
