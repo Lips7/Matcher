@@ -129,7 +129,10 @@ impl PrefixIndex {
         if size > 1 << 20 {
             return None;
         }
-        let continuations = if long_filter {
+        // NEON checks 16 starts per block. For ordinary prefix tables
+        // the scalar tag probes cost less than filtering them first.
+        // Standalone groups still need the filter to replace their index.
+        let continuations = if long_filter || (!require_filter && cfg!(target_arch = "aarch64")) {
             None
         } else {
             Continuations::build(words)

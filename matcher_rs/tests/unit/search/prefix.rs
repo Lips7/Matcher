@@ -339,12 +339,17 @@ fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
     words.extend([dense, "中文", "中文x", "文中"].map(str::to_owned));
     words.sort_unstable();
     let refs: Vec<_> = words.iter().map(String::as_str).collect();
-    let index = PrefixIndex::build(&refs).unwrap();
-    assert!(!index.long_filter);
+    let filtered = PrefixIndex::filtered(&refs);
     assert_eq!(
-        index.filters_starts(),
+        filtered.is_some(),
         crate::search::simd::Backend::detect().is_some_and(|b| b.rows() == 64),
     );
+    let ordinary = PrefixIndex::build(&refs).unwrap();
+    assert_eq!(
+        ordinary.filters_starts(),
+        filtered.is_some() && !cfg!(target_arch = "aarch64"),
+    );
+    assert!(!ordinary.long_filter);
     let text = words.concat();
     let ends: Vec<_> = words
         .iter()
@@ -358,7 +363,10 @@ fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
         ends: &ends,
     };
     let repeated = dense.repeat(36);
-    if let Some(filter) = &index.continuations {
+    if let Some(filter) = filtered
+        .as_ref()
+        .and_then(|index| index.continuations.as_ref())
+    {
         let end = filter.scan::<()>(repeated.as_bytes(), |_| ControlFlow::Continue(()));
         assert_eq!(end, ControlFlow::Continue(7));
         assert!(!repeated.is_char_boundary(7));
@@ -372,17 +380,19 @@ fn continuation_probe_preserves_spans_through_dense_and_partial_blocks() {
                 }
             }
         }
-        let mut actual = Vec::new();
-        let result = index.visit::<()>(patterns, sample, |id, r| {
-            actual.push((r.start, r.end, id));
-            ControlFlow::Continue(())
-        });
-        assert!(result.is_continue());
-        assert_eq!(actual, expected);
-        let stopped = index.visit(patterns, sample, |id, r| {
-            ControlFlow::Break((r.start, r.end, id))
-        });
-        assert_eq!(stopped.break_value(), expected.first().copied());
+        for index in std::iter::once(&ordinary).chain(&filtered) {
+            let mut actual = Vec::new();
+            let result = index.visit::<()>(patterns, sample, |id, r| {
+                actual.push((r.start, r.end, id));
+                ControlFlow::Continue(())
+            });
+            assert!(result.is_continue());
+            assert_eq!(actual, expected);
+            let stopped = index.visit(patterns, sample, |id, r| {
+                ControlFlow::Break((r.start, r.end, id))
+            });
+            assert_eq!(stopped.break_value(), expected.first().copied());
+        }
     };
     check(&text);
     check(&repeated);
