@@ -138,6 +138,16 @@ fn joined_prefix_scans_keep_both_scopes_and_resolve_late_vetoes() {
     assert!(matcher.general().joined_index("a-b").is_some());
     assert!(matcher.general().witness_index("a-b").is_none());
     assert!(matcher.general().witness_index("Ａ-b").is_some());
+    // A witness can stop a compact scan with a cut inside the next
+    // query's ordinary spelling. Reuse the very same scratch.
+    let mut scratch = Scratch::new();
+    assert_eq!(matcher.general().any("ﬃ---b", &mut scratch), Some(36));
+    assert!(scratch.gaps.is_empty());
+    let mut ids = Vec::new();
+    matcher.general().all("ﬃb", &mut scratch, &mut ids);
+    ids.sort_unstable();
+    assert_eq!(ids, [27, 36]);
+
     for n in [0, 64, 124, 125, 126, 127, 128, 129, 384, 4096] {
         for sample in [
             "a-b ab",

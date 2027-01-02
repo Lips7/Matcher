@@ -1837,6 +1837,24 @@ fn normalized_ids_preserve_distinct_thresholds_across_an_expansion() {
     let group = &matcher.general().groups[0];
     assert!(group.normalized_index("猫株 猫㍿").is_some());
     assert!(!group.route_limits.is_empty() && group.local_anchors().is_none());
+    // A scalar prefix can prove a witness immediately. If the second
+    // hit needs projection, the retiring byte scan leaves a nomination.
+    let rules = matcher.general();
+    let mut scratch = crate::query::Scratch::new();
+    scratch.ids.clear();
+    let goal = crate::query::Goal::Witness;
+    assert!(
+        rules
+            .joined_proofs("猫株 猫株 猫㍿", &mut scratch, goal)
+            .is_break()
+    );
+    scratch.ids.clear();
+    assert!(
+        rules
+            .joined_proofs("猫株 猫㍿", &mut scratch, goal)
+            .is_continue()
+    );
+    assert!(scratch.ids.matching_indices(rules).next().is_some());
     for (text, expected) in [
         ("猫株 ㍿", &[][..]),
         ("猫株 猫㍿", &[2][..]),

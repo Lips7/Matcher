@@ -119,7 +119,12 @@ impl ScanView<'_, '_> {
     pub(super) fn recycle(self, scratch: &mut Scratch) {
         match self {
             Self::Packed(flat, indices) => scratch.projection.recycle_offsets(flat, indices),
-            Self::Deferred(text) => scratch.projection.text.recycle(text),
+            Self::Deferred(text) => {
+                // Only deferred compact scans record deletion cuts. Expire
+                // them before a possible ordinary scan of the same input.
+                scratch.gaps.clear();
+                scratch.projection.text.recycle(text);
+            }
             Self::Full(view) => view.recycle(&mut scratch.projection),
             Self::Shared(_) => {}
         }
@@ -212,7 +217,6 @@ impl GeneralRules {
             });
         }
         view.recycle(scratch);
-        scratch.gaps.clear();
         covers
     }
 
@@ -485,7 +489,7 @@ impl GeneralRules {
                         pending -= 1;
                     }
                 } else {
-                    scratch.joined_id(self, target, goal, matches!(goal, Goal::Witness))?;
+                    scratch.joined_id(self, target, goal)?;
                 }
                 ControlFlow::Continue(())
             })?;
@@ -542,7 +546,6 @@ impl GeneralRules {
     ) -> ControlFlow<usize, Option<usize>> {
         use crate::syntax::{UNCONDITIONAL, boundary};
         let positions = goal.needs_positions();
-        let witness = matches!(goal, Goal::Witness);
         index.scan(&group.index, text, |pattern, span| {
             if RETIRE && scratch.patterns.contains(pattern) {
                 return ControlFlow::Continue(());
@@ -572,7 +575,7 @@ impl GeneralRules {
                     let progress = scratch.record_position(target, &span);
                     complete &= progress != Progress::Pending;
                 } else {
-                    complete &= scratch.joined_id(self, target, goal, witness)?;
+                    complete &= scratch.joined_id(self, target, goal)?;
                 }
             }
             if complete {
@@ -594,8 +597,15 @@ impl GeneralRules {
         goal: Goal,
     ) -> ControlFlow<usize, Coverage> {
         use crate::syntax::{UNCONDITIONAL, boundary};
+        // The scalar prefix can still settle a witness. A retiring byte
+        // scan collects all nominations, even for a witness request.
+        let prefix_goal = goal;
+        let goal = match goal {
+            Goal::Witness if RETIRE => Goal::Ids,
+            other => other,
+        };
         let positions = goal.needs_positions();
-        let witness = !RETIRE && matches!(goal, Goal::Witness);
+        let witness = matches!(goal, Goal::Witness);
         // Grow witness windows until a positive rule settles. A possible
         // veto still requires evidence from the entire document.
         let mut prefix = !REMAPPED && witness && text.len() >= 2 * WITNESS_PREFIX;
@@ -625,9 +635,9 @@ impl GeneralRules {
                 }
             }
             let cut = if RETIRE && !REMAPPED {
-                self.scan_normalized::<true>(index, group, text, scratch, goal)?
+                self.scan_normalized::<true>(index, group, text, scratch, prefix_goal)?
             } else {
-                self.scan_normalized::<false>(index, group, text, scratch, goal)?
+                self.scan_normalized::<false>(index, group, text, scratch, prefix_goal)?
             };
             let Some(cut) = cut else {
                 scratch.finish_positions();
@@ -770,7 +780,7 @@ impl GeneralRules {
                             }
                             complete &= progress != Progress::Pending;
                         } else {
-                            complete &= scratch.joined_id(self, target, goal, witness)?;
+                            complete &= scratch.joined_id(self, target, goal)?;
                         }
                     }
                     if complete {
@@ -874,7 +884,6 @@ impl GeneralRules {
             let next =
                 (head && result.is_continue()).then(|| compact.overlap_start(width, source.len()));
             compact.recycle(scratch);
-            scratch.gaps.clear();
             result?;
             let Some(skip) = next else { break };
             input = &text[skip..];
@@ -968,7 +977,6 @@ impl Scratch {
         compiled: &GeneralRules,
         target: &Evidence,
         goal: Goal,
-        witness: bool,
     ) -> ControlFlow<usize, bool> {
         if target.threshold != 1 {
             match self.record_count(target.fact, target.threshold) {
@@ -980,7 +988,8 @@ impl Scratch {
         if matches!(goal, Goal::MaskedIds) {
             self.ids.mask_fact(compiled, target.fact);
         } else {
-            self.ids.notify(compiled, target.fact, witness)?;
+            self.ids
+                .notify(compiled, target.fact, matches!(goal, Goal::Witness))?;
         }
         ControlFlow::Continue(true)
     }
