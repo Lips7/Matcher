@@ -124,117 +124,112 @@ struct ShortView<'a> {
 }
 
 impl GeneralRules {
-    #[inline]
+    #[inline(never)]
     pub(super) fn try_short_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
-        if text.len() >= crate::search::MIN_EVIDENCE_BYTES || !self.aligned_literal_plan() {
-            return false;
-        }
-        if !self.aligned_alternatives() {
-            return self.short_direct(text, false, &mut |hit| out.push(hit.id));
-        }
-        self.short_alternative_ids(text, out)
+        self.short_answer(text, (), |row| {
+            if row.group.single_posting_literals() {
+                self.short_direct(row, false, &mut |hit| out.push(hit.id));
+            } else {
+                self.short_alternative_ids(row, out);
+            }
+        })
+        .is_some()
     }
 
     #[inline(never)]
-    fn short_alternative_ids(&self, text: &str, out: &mut Vec<RuleId>) -> bool {
-        self.with_short_view(text, |row| {
-            let group = row.group;
-            if let Some(masks) = group.literal_masks() {
-                let proved = self.short_mask(row, masks, false, |_, _, _| {});
-                let rules = &self.rules;
-                out.extend(super::evaluate::mask_rules(group, proved).map(|i| rules[i].id()));
-                return;
-            }
-            if let Some(postings) = group.single_subscribers() {
-                return self.short_single_subscribers(row, postings, false, |hit| out.push(hit.id));
-            }
-            super::LITERAL_BITS.with_borrow_mut(|bits| {
-                let [patterns, ids, ..] = &mut bits.rules;
-                // A reduced ASCII view has fewer possible witnesses but
-                // its rule ordinals still index the entire dictionary.
-                let mut fresh = short_set(self.rules.len(), ids);
-                let start = out.len();
-                self.short_postings(row, false, patterns, |i, hit, count| {
-                    if fresh(i) {
-                        out.push(hit.id);
-                        if out.len() - start == count {
-                            return ControlFlow::Break(());
-                        }
+    fn short_alternative_ids(&self, row: ShortView<'_>, out: &mut Vec<RuleId>) {
+        let group = row.group;
+        if let Some(masks) = group.literal_masks() {
+            let proved = self.short_mask(row, masks, false, |_, _, _| {});
+            let rules = &self.rules;
+            out.extend(super::evaluate::mask_rules(group, proved).map(|i| rules[i].id()));
+            return;
+        }
+        if let Some(postings) = group.single_subscribers() {
+            return self.short_single_subscribers(row, postings, false, |hit| out.push(hit.id));
+        }
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let [patterns, ids, ..] = &mut bits.rules;
+            // A reduced ASCII view has fewer possible witnesses but
+            // its rule ordinals still index the entire dictionary.
+            let mut fresh = short_set(self.rules.len(), ids);
+            let start = out.len();
+            self.short_postings(row, false, patterns, |i, hit, count| {
+                if fresh(i) {
+                    out.push(hit.id);
+                    if out.len() - start == count {
+                        return ControlFlow::Break(());
                     }
-                    ControlFlow::Continue(())
-                })
+                }
+                ControlFlow::Continue(())
             })
         })
     }
 
-    #[inline]
+    #[inline(never)]
     pub(super) fn try_short_positions(&self, text: &str, out: &mut Vec<Match>) -> bool {
-        if text.len() >= crate::search::MIN_EVIDENCE_BYTES || !self.aligned_literal_plan() {
-            return false;
-        }
-        if !self.aligned_alternatives() {
-            return self.short_direct(text, true, &mut |hit| out.push(hit));
-        }
-        self.short_alternative_positions(text, out)
+        self.short_answer(text, (), |row| {
+            if row.group.single_posting_literals() {
+                self.short_direct(row, true, &mut |hit| out.push(hit));
+            } else {
+                self.short_alternative_positions(row, out);
+            }
+        })
+        .is_some()
     }
 
     #[inline(never)]
-    fn short_alternative_positions(&self, text: &str, out: &mut Vec<Match>) -> bool {
-        self.with_short_view(text, |row| {
-            let group = row.group;
-            if self.first_alternative_positions()
-                && let Some(masks) = group.literal_masks()
-            {
-                let rules = &self.rules;
-                self.short_mask(row, masks, true, |new, span, view| {
-                    if new == 0 {
-                        return;
+    fn short_alternative_positions(&self, row: ShortView<'_>, out: &mut Vec<Match>) {
+        let group = row.group;
+        let settled = self.first_literal_positions();
+        if settled && let Some(masks) = group.literal_masks() {
+            let rules = &self.rules;
+            self.short_mask(row, masks, true, |new, span, view| {
+                if new == 0 {
+                    return;
+                }
+                // Project only if this spelling proves at least one new rule.
+                let span = match view {
+                    Some(view) => view.original(span),
+                    None => span,
+                };
+                for id in super::evaluate::mask_rules(group, new) {
+                    out.push(Match {
+                        id: rules[id].id(),
+                        start: span.start,
+                        end: span.end,
+                    });
+                }
+            });
+            return;
+        }
+        if settled && let Some(postings) = group.single_subscribers() {
+            return self.short_single_subscribers(row, postings, true, |hit| out.push(hit));
+        }
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            let offsets = &mut bits.rows;
+            let start = out.len();
+            self.short_postings(row, true, &mut bits.rules[0], |i, hit, count| {
+                if i >= offsets.len() {
+                    offsets.resize(i + 1, 0);
+                }
+                // Validate stale offsets against this row and public ID.
+                // Even after all IDs are known a later alternative can
+                // improve the source interval, including across a retry.
+                if let Some(old) = out[start..].get_mut(offsets[i] as usize)
+                    && old.id == hit.id
+                {
+                    if (hit.start, hit.end) < (old.start, old.end) {
+                        *old = hit;
                     }
-                    // Project only if this spelling proves at least one new rule.
-                    let span = match view {
-                        Some(view) => view.original(span),
-                        None => span,
-                    };
-                    for id in super::evaluate::mask_rules(group, new) {
-                        out.push(Match {
-                            id: rules[id].id(),
-                            start: span.start,
-                            end: span.end,
-                        });
+                } else {
+                    offsets[i] = (out.len() - start) as u32;
+                    out.push(hit);
+                    if out.len() - start == count && settled {
+                        return ControlFlow::Break(());
                     }
-                });
-                return;
-            }
-            if self.first_alternative_positions()
-                && let Some(postings) = group.single_subscribers()
-            {
-                return self.short_single_subscribers(row, postings, true, |hit| out.push(hit));
-            }
-            super::LITERAL_BITS.with_borrow_mut(|bits| {
-                let offsets = &mut bits.rows;
-                let start = out.len();
-                self.short_postings(row, true, &mut bits.rules[0], |i, hit, count| {
-                    if i >= offsets.len() {
-                        offsets.resize(i + 1, 0);
-                    }
-                    // Validate stale offsets against this row and public ID.
-                    // Even after all IDs are known a later alternative can
-                    // improve the source interval, including across a retry.
-                    if let Some(old) = out[start..].get_mut(offsets[i] as usize)
-                        && old.id == hit.id
-                    {
-                        if (hit.start, hit.end) < (old.start, old.end) {
-                            *old = hit;
-                        }
-                    } else {
-                        offsets[i] = (out.len() - start) as u32;
-                        out.push(hit);
-                        if out.len() - start == count && self.first_alternative_positions() {
-                            return ControlFlow::Break(());
-                        }
-                    }
-                    ControlFlow::Continue(())
-                })
+                }
+                ControlFlow::Continue(())
             })
         })
     }
@@ -277,20 +272,20 @@ impl GeneralRules {
     // Both single-posting contracts share one visitor. Alternatives
     // can also use the local subscription masks.
     #[inline(never)]
-    fn short_direct(&self, text: &str, positions: bool, emit: &mut dyn FnMut(Match)) -> bool {
-        self.with_short_view(text, |row| {
-            super::LITERAL_BITS.with_borrow_mut(|bits| {
-                self.short_postings(row, positions, &mut bits.rules[0], |_, hit, _| {
-                    emit(hit);
-                    ControlFlow::Continue(())
-                })
+    fn short_direct(&self, row: ShortView<'_>, positions: bool, emit: &mut dyn FnMut(Match)) {
+        super::LITERAL_BITS.with_borrow_mut(|bits| {
+            self.short_postings(row, positions, &mut bits.rules[0], |_, hit, _| {
+                emit(hit);
+                ControlFlow::Continue(())
             })
         })
     }
 
-    #[inline(always)]
-    fn with_short_view(&self, text: &str, visit: impl FnOnce(ShortView<'_>)) -> bool {
-        self.short_answer(text, (), visit).is_some()
+    // Check this before either try_short collector. Only an aligned plan
+    // can settle every rule from one view of the input.
+    #[inline]
+    pub(super) fn short_literals(&self, text: &str) -> bool {
+        text.len() < crate::search::MIN_EVIDENCE_BYTES && self.aligned_literal_plan()
     }
 
     // Some includes a definitive miss. None delegates to the general
@@ -394,7 +389,7 @@ impl GeneralRules {
             // Reserve early delivery for at least two distinct spellings
             // per rule on average. A lone alternative rarely saves a block.
             let early = group.rules.len() <= group.literal_count() / 2
-                && (!positions || self.first_alternative_positions());
+                && (!positions || self.first_literal_positions());
             let _ = group.index.evidence(text, early, hit);
             return;
         };

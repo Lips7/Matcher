@@ -18,8 +18,7 @@ pub(crate) enum ExistencePlan {
 pub(super) enum EvaluationPlan {
     Literals,
     IndependentLiterals,
-    AlignedLiterals,
-    AlignedAlternatives { first_positions: bool },
+    AlignedLiterals { first_positions: bool },
     Direct,
     SingleVeto(Box<str>),
     JointFold(Transform),
@@ -197,11 +196,9 @@ impl EvaluationPlan {
         };
         if !aligned {
             self
-        } else if single {
-            Self::AlignedLiterals
         } else {
-            Self::AlignedAlternatives {
-                first_positions: first_positions(group, parsed),
+            Self::AlignedLiterals {
+                first_positions: single || first_positions(group, parsed),
             }
         }
     }
@@ -339,32 +336,20 @@ impl GeneralRules {
             self.evaluation_plan,
             EvaluationPlan::Literals
                 | EvaluationPlan::IndependentLiterals
-                | EvaluationPlan::AlignedLiterals
-                | EvaluationPlan::AlignedAlternatives { .. }
+                | EvaluationPlan::AlignedLiterals { .. }
         )
     }
 
     #[inline]
     pub(crate) fn aligned_literal_plan(&self) -> bool {
-        matches!(
-            self.evaluation_plan,
-            EvaluationPlan::AlignedLiterals | EvaluationPlan::AlignedAlternatives { .. }
-        )
+        matches!(self.evaluation_plan, EvaluationPlan::AlignedLiterals { .. })
     }
 
     #[inline]
-    pub(crate) fn aligned_alternatives(&self) -> bool {
+    pub(crate) fn first_literal_positions(&self) -> bool {
         matches!(
             self.evaluation_plan,
-            EvaluationPlan::AlignedAlternatives { .. }
-        )
-    }
-
-    #[inline]
-    pub(crate) fn first_alternative_positions(&self) -> bool {
-        matches!(
-            self.evaluation_plan,
-            EvaluationPlan::AlignedAlternatives {
+            EvaluationPlan::AlignedLiterals {
                 first_positions: true
             }
         )

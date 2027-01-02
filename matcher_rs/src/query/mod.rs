@@ -126,7 +126,7 @@ impl GeneralRules {
     }
 
     fn append_match_ids(&self, text: &str, output: &mut Vec<RuleId>) {
-        if text.is_empty() || self.try_short_ids(text, output) {
+        if text.is_empty() || (self.short_literals(text) && self.try_short_ids(text, output)) {
             return;
         }
         if self.literal_queries() {
@@ -137,7 +137,8 @@ impl GeneralRules {
     }
 
     fn append_find_all(&self, text: &str, output: &mut Vec<Match>) {
-        if text.is_empty() || self.try_short_positions(text, output) {
+        if text.is_empty() || (self.short_literals(text) && self.try_short_positions(text, output))
+        {
             return;
         }
         // Dispatch before borrowing scratch so transformed literals can

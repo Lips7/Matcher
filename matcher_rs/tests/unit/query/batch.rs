@@ -495,6 +495,42 @@ fn check_batch_proofs(matcher: &Matcher, rows: &[&str]) {
 }
 
 #[test]
+fn reduced_ascii_view_can_settle_before_unicode_alternatives() {
+    let mut b = Matcher::builder();
+    for id in 0..65 {
+        b = b.add_literal(id, Transform::NORMALIZE, format!("天气{id}"));
+    }
+    let m = b
+        .add_expression(70, Transform::NORMALIZE, "乙丙|甲乙丙1日")
+        .add_literal(71, Transform::NORMALIZE, "bank")
+        .add_literal(72, Transform::NORMALIZE, "cash")
+        .add_literal(73, Transform::NORMALIZE, "debit")
+        .add_literal(74, Transform::NORMALIZE, "fee")
+        .add_literal(75, Transform::NORMALIZE, "BANK")
+        .build()
+        .unwrap();
+    let rules = m.general();
+    assert!(!rules.first_literal_positions());
+    let docs = ["BANK cash DEBIT fee", "甲乙丙㏠", "BANK BANK", "miss"].repeat(4);
+    if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
+        let (group, _) = rules.aligned_literals(&docs).unwrap();
+        assert!(std::ptr::eq(group, rules.ascii_literals().unwrap()));
+        assert!(group.single_posting_literals());
+    }
+    check_batch_proofs(&m, &docs);
+    let mut hits = m.find_all("BANK BANK");
+    hits.sort_by_key(|hit| hit.id);
+    assert_eq!(
+        hits.iter()
+            .map(|h| (h.id, h.start, h.end))
+            .collect::<Vec<_>>(),
+        [(71, 0, 4), (75, 0, 4)]
+    );
+    let hit = m.find("甲乙丙㏠").unwrap();
+    assert_eq!((hit.id, hit.start, hit.end), (70, 0, "甲乙丙㏠".len()));
+}
+
+#[test]
 fn presence_proofs_keep_suffixes_and_late_vetoes_local_to_each_row() {
     let high = "term063 term064 term067 term068 term070 term071 term073 term074";
     let dense = format!(
@@ -1457,7 +1493,7 @@ fn check_settled_rows(p: Transform) {
     .take(195)
     .collect();
     if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-        assert!(m.general().first_alternative_positions());
+        assert!(m.general().first_literal_positions());
         assert!(m.general().aligned_literals(&rows).is_some());
     }
     check_batch_proofs(&m, &rows);
@@ -1482,7 +1518,7 @@ fn raw_alternatives_preserve_case_unicode_and_source_offsets() {
         .add_expression(3, p, "BANK|dog")
         .build()
         .unwrap();
-    assert!(m.general().first_alternative_positions());
+    assert!(m.general().first_literal_positions());
     let rows = [
         "猫bank",
         "ＢＡＮＫ",
@@ -1518,7 +1554,7 @@ fn raw_alternatives_preserve_later_improvements_after_all_ids() {
         .add_expression(2, Transform::NONE, "b|xyz")
         .build()
         .unwrap();
-    assert!(!m.general().first_alternative_positions());
+    assert!(!m.general().first_literal_positions());
     for mut hits in std::iter::once(m.find_all("abc")).chain(m.batch_find_all(&["abc"; 16])) {
         hits.sort_by_key(|h| h.id);
         assert_eq!(
@@ -1555,7 +1591,7 @@ fn alternative_mask_rows_cover_all_bits_and_preserve_suffixes() {
         let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
             let (group, _) = m.general().aligned_literals(&rows).unwrap();
-            assert!(m.general().first_alternative_positions());
+            assert!(m.general().first_literal_positions());
             assert_eq!(group.literal_masks().is_some(), count <= 64);
         }
         check_batch_proofs(&m, &rows);
@@ -1595,7 +1631,7 @@ fn alternative_mask_rows_map_local_bits_across_unicode_fallbacks() {
         let (group, _) = m.general().aligned_literals(&rows).unwrap();
         assert_eq!(group.rules.len(), 64);
         assert!(group.literal_masks().is_some());
-        assert!(m.general().first_alternative_positions());
+        assert!(m.general().first_literal_positions());
     }
     check_batch_proofs(&m, &rows);
     for (row, start) in [(0, 6), (1, 14)] {
@@ -1638,7 +1674,7 @@ fn alternative_rows_preserve_distinct_suffixes_after_rule_repeats() {
         let rows: Vec<_> = rows.into_iter().cycle().take(139).collect();
         if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
             let (group, _) = m.general().aligned_literals(&rows).unwrap();
-            assert!(m.general().first_alternative_positions());
+            assert!(m.general().first_literal_positions());
             assert!(group.literal_masks().is_none());
             assert!(group.single_subscribers().is_some());
         }
@@ -1678,7 +1714,7 @@ fn alternative_mask_rows_include_inherited_suffix_chains_only_for_ids() {
         .collect();
         if p == Transform::NONE || crate::views::NORMALIZE_ASCII_FOLD_SAFE {
             let (group, _) = matcher.general().aligned_literals(&rows).unwrap();
-            assert!(matcher.general().first_alternative_positions());
+            assert!(matcher.general().first_literal_positions());
             assert!(group.literal_masks().is_some());
         }
         check_batch_proofs(&matcher, &rows);

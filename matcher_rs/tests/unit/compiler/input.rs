@@ -3020,7 +3020,8 @@ fn alternatives_can_improve_positions_after_every_id_is_proved() {
         .add_expression(9, P::NORMALIZE, "乙丙|明天")
         .build()
         .unwrap();
-    assert!(m.general().aligned_alternatives());
+    assert!(m.general().aligned_literal_plan());
+    assert!(!m.general().first_literal_positions());
     for _ in 0..2 {
         check_proofs(&m, "甲乙丙㏠", &[(7, "甲乙丙㏠"), (8, "乙丙"), (9, "乙丙")]);
         check_proofs(&m, "明天乙丙", &[(7, "乙丙"), (8, "乙丙"), (9, "明天")]);
@@ -3109,7 +3110,7 @@ fn rule_positions_settle_only_without_interior_alternatives() {
     ] {
         let m = build(expr);
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            assert!(m.general().first_alternative_positions(), "{expr}");
+            assert!(m.general().first_literal_positions(), "{expr}");
         }
         let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
         assert_eq!(&text[hit.start..hit.end], expected);
@@ -3121,7 +3122,7 @@ fn rule_positions_settle_only_without_interior_alternatives() {
         ("i|ffia", "ﬃa", "ﬃ"),
     ] {
         let m = build(expr);
-        assert!(!m.general().first_alternative_positions(), "{expr}");
+        assert!(!m.general().first_literal_positions(), "{expr}");
         let hit = m.find_all(text).into_iter().find(|h| h.id == 3).unwrap();
         assert_eq!(&text[hit.start..hit.end], expected);
         checked_positions(&m, text);
@@ -3178,7 +3179,7 @@ fn short_literal_retries_keep_single_subscriber_suffixes_and_best_intervals() {
             .build()
             .unwrap();
         if crate::views::NORMALIZE_ASCII_FOLD_SAFE {
-            assert_eq!(matcher.general().first_alternative_positions(), settled);
+            assert_eq!(matcher.general().first_literal_positions(), settled);
         }
         for _ in 0..2 {
             check_proofs(

@@ -503,7 +503,7 @@ pub(crate) fn collect<'t, T, const POS: bool>(
         if let Compiled::General(compiled) = compiled
             && let Some((group, batch)) = compiled.aligned_literals(texts)
             && (group.single_posting_literals()
-                || (group.literal_only() && (!POS || compiled.first_alternative_positions())))
+                || (group.literal_only() && (!POS || compiled.first_literal_positions())))
         {
             let rules = &compiled.rules;
             for row in &mut *output {
