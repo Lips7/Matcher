@@ -3253,3 +3253,29 @@ fn wide_literal_views_preserve_shared_rows_and_normalization_edits() {
         }
     }
 }
+
+#[test]
+fn shared_alternatives_keep_partial_overlaps_and_distinct_thresholds() {
+    let m = Matcher::builder()
+        .add_expression(1, P::NONE, "a|b{2,}")
+        .add_expression(2, P::NONE, "a|c{2,}")
+        .add_expression(3, P::NONE, "a|b{3,}")
+        .add_expression(4, P::NONE, "b|a{2,}")
+        .add_expression(5, P::NONE, "c|a{2,}")
+        .add_expression(6, P::NONE, "d{2,}")
+        .add_expression(7, P::NONE, "d{2,}")
+        .build()
+        .unwrap();
+    // Only a complete condition can share a counter. The d bucket
+    // must bind both rules even though it emits only one target.
+    let targets = &m.general().groups[0].targets;
+    assert_eq!(
+        targets.iter().map(|t| t.len()).collect::<Vec<_>>(),
+        [3, 2, 1, 1]
+    );
+    check_proofs(&m, "dd", &[(6, "dd"), (7, "dd")]);
+    check_proofs(&m, "bc", &[]);
+    check_proofs(&m, "ac", &[(2, "ac"), (5, "ac")]);
+    check_proofs(&m, "ab", &[(1, "ab"), (4, "ab")]);
+    check_proofs(&m, "bbb", &[(1, "bb"), (3, "bbb"), (4, "bb")]);
+}
