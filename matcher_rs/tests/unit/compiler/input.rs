@@ -784,6 +784,7 @@ fn keep_separate_groups_for_direct_and_high_fanout_terms() {
         .build()
         .unwrap();
     assert!(direct.general().joint_fold().is_none());
+    assert!(direct.general().combined_index().is_some());
 
     for (many, other) in [(P::NONE, P::NORMALIZE), (P::NORMALIZE, P::NONE)] {
         let mut b = Matcher::builder().add_expression(0, other, r"\btest\b");

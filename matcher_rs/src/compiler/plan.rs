@@ -1,4 +1,7 @@
-use super::{AnchorPlan, CompiledRule, GeneralRules, Group, GroupPlan, InputPlan, RuleMasks};
+use super::{
+    AnchorPlan, CompiledRule, GeneralRules, Group, GroupPlan, InputPlan, RuleMasks,
+    group::GroupMode,
+};
 use crate::search::{Dfa, Index, Literal};
 use crate::{
     syntax::{Parsed, UNCONDITIONAL},
@@ -90,13 +93,21 @@ pub(super) fn prefer_joint(source: &super::RuleInput<'_>, fanout: usize, group: 
     blocked == [true, true]
 }
 
-pub(super) fn joint_fold<const OPTIONAL: bool>(
-    rules: &[CompiledRule],
-    parsed: &[Parsed<'_>],
-) -> Option<(Transform, bool)> {
-    let pipeline = rules.iter().find(|r| !r.transform.is_empty())?.transform;
+// A rejected replacement can still be useful alongside the original
+// indexes. The two choices can therefore be available at the same time.
+#[derive(Default)]
+pub(super) struct FoldOptions {
+    replacement: Option<Transform>,
+    pub(super) combined: Option<GroupMode<'static>>,
+}
+
+pub(super) fn fold_options(rules: &[CompiledRule], parsed: &[Parsed<'_>]) -> FoldOptions {
+    let Some(rule) = rules.iter().find(|r| !r.transform.is_empty()) else {
+        return FoldOptions::default();
+    };
+    let pipeline = rule.transform;
     if pipeline.spaced() || pipeline.contains(Transform::DELETE) {
-        return None;
+        return FoldOptions::default();
     }
 
     // A single joint group requires stable raw spellings. A remapped
@@ -110,11 +121,11 @@ pub(super) fn joint_fold<const OPTIONAL: bool>(
             continue;
         }
         if rule.transform != Transform::NONE {
-            return None;
+            return FoldOptions::default();
         }
         for term in terms.iter().flat_map(|s| s.alternatives.iter()) {
             if term.literal.len() > crate::search::MAX_OVERLAP_PATTERN {
-                return None;
+                return FoldOptions::default();
             }
             if !unstable && crate::views::may_change(&term.literal, pipeline.bits()) {
                 unstable = true;
@@ -122,15 +133,18 @@ pub(super) fn joint_fold<const OPTIONAL: bool>(
         }
         raw |= !crate::syntax::is_direct(terms);
     }
-    // Replacing both indexes would lose a direct group's early exit.
-    // An optional full-scan index leaves both independent groups available.
-    // Pure literal dictionaries have their own paired scanner.
-    let eligible = if OPTIONAL {
-        raw || transformed
-    } else {
-        raw && transformed
-    };
-    eligible.then_some((pipeline, unstable))
+    // Keep direct groups for early exits. Only an optional normalized
+    // scan can verify changed raw spellings against the source.
+    FoldOptions {
+        replacement: (raw && transformed && !unstable).then_some(pipeline),
+        combined: (pipeline == Transform::NORMALIZE && (raw || transformed)).then_some(
+            if unstable {
+                GroupMode::Remap
+            } else {
+                GroupMode::Ordinary
+            },
+        ),
+    }
 }
 
 impl EvaluationPlan {
@@ -145,7 +159,7 @@ impl EvaluationPlan {
             EvaluationPlan::Literals
         } else if group_count == 2
             && parsed.iter().copied().any(needs_shared_evidence)
-            && let Some((pipeline, false)) = joint_fold::<false>(rules, parsed)
+            && let Some(pipeline) = fold_options(rules, parsed).replacement
         {
             EvaluationPlan::JointFold(pipeline)
         } else if group_count == 1 && !has_vetoes {

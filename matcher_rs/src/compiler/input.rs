@@ -441,8 +441,7 @@ impl InputPlan {
             && raw.pipeline == Transform::NONE
             && normalized.pipeline == Transform::NORMALIZE
             && crate::views::NORMALIZE_NONEMPTY
-            && let Some((Transform::NORMALIZE, remap)) =
-                super::plan::joint_fold::<true>(rules, parsed)
+            && let Some(mode) = super::plan::fold_options(rules, parsed).combined
         {
             let combined = super::RuleInput {
                 plan: &super::EvaluationPlan::JointFold(Transform::NORMALIZE),
@@ -452,11 +451,7 @@ impl InputPlan {
                 Transform::NORMALIZE,
                 (0..rules.len()).collect(),
                 &combined,
-                if remap {
-                    GroupMode::Remap
-                } else {
-                    GroupMode::Ordinary
-                },
+                mode,
                 layout,
             ) && ((groups.iter().all(|g| g.local_anchors().is_none())
                 && group.targets.iter().all(|row| {
