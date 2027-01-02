@@ -2,18 +2,16 @@ use super::*;
 use crate::views::Transform;
 
 fn check(needle: &str, text: &str) {
-    let index = Index::build(&[needle], true).unwrap();
+    let index = Literal::new(needle, true);
     let view = Transform::NORMALIZE.projected(text);
-    let expected = index
-        .first_literal(&view.text)
-        .map(|span| view.original(span));
+    let expected = index.first(&view.text).map(|span| view.original(span));
     let actual = match index.normalize_scan(text) {
         NormalizeScan::Found(range) => Some(range),
         NormalizeScan::Miss => None,
         NormalizeScan::Resume(start) => {
             assert!(text.is_char_boundary(start));
             let suffix = Transform::NORMALIZE.projected(&text[start..]);
-            index.first_literal(&suffix.text).map(|span| {
+            index.first(&suffix.text).map(|span| {
                 let range = suffix.original(span);
                 start + range.start..start + range.end
             })

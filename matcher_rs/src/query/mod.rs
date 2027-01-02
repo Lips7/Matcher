@@ -73,7 +73,7 @@ impl GeneralRules {
             return ControlFlow::Continue(());
         }
         if group.pipeline != Transform::NONE
-            || !matches!(group.index, crate::search::Index::Literal { .. })
+            || !matches!(group.index, crate::search::Index::Literal(_))
         {
             return ControlFlow::Continue(());
         }

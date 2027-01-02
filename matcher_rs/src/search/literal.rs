@@ -5,42 +5,50 @@ use std::{
 
 use memchr::memmem::Finder;
 
-use super::Index;
 use crate::views::{NORMALIZE_ASCII_FOLD_SAFE, Transform, ascii_uppercase};
 
 const MAX_WINDOW_NEEDLE: usize = 128;
 
-impl Index {
-    pub(crate) fn first_literal(&self, text: &str) -> Option<Range<usize>> {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the plan requires a single-literal index");
-        };
+pub(crate) struct Literal {
+    pub(super) finder: Finder<'static>,
+    prefix: Box<[usize]>,
+}
+
+impl Literal {
+    pub(super) fn new(word: &str, probe: bool) -> Self {
+        Self {
+            finder: Finder::new(word).into_owned(),
+            prefix: if probe {
+                failure_links(word.as_bytes())
+            } else {
+                Box::default()
+            },
+        }
+    }
+
+    pub(crate) fn first(&self, text: &str) -> Option<Range<usize>> {
+        let finder = &self.finder;
         let start = finder.find(text.as_bytes())?;
         Some(start..start + finder.needle().len())
     }
 
     #[inline]
-    pub(crate) fn literal_start<'a>(&self, text: &'a str) -> Option<(usize, &'a str, &[u8])> {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the literal start requires a single-literal index");
-        };
-        let needle = finder.needle();
+    pub(crate) fn start<'a>(&self, text: &'a str) -> Option<(usize, &'a str, &[u8])> {
+        let needle = self.finder.needle();
         let start = memchr::memchr(needle[0], text.as_bytes())?;
         // The first byte of a UTF-8 literal cannot be a continuation byte.
         Some((start, &text[start..], needle))
     }
 
     fn delete_required_byte(&self) -> u8 {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("the delete prefilter requires a single-literal index");
-        };
-        *finder
+        *self
+            .finder
             .needle()
             .last()
             .expect("indexed literals are nonempty")
     }
 
-    pub(crate) fn is_delete_literal_possible(&self, text: &str) -> bool {
+    pub(crate) fn may_match_delete(&self, text: &str) -> bool {
         memchr::memchr(self.delete_required_byte(), text.as_bytes()).is_some()
     }
 
@@ -50,14 +58,13 @@ impl Index {
         &self,
         pipeline: Transform,
         text: &'a str,
-        single: bool,
     ) -> ControlFlow<bool, &'a str> {
-        if single && pipeline == Transform::DELETE {
+        if pipeline == Transform::DELETE {
             self.probe_delete(text)
-        } else if single && pipeline.bits().count_ones() > 1 {
+        } else if pipeline.bits().count_ones() > 1 {
             self.probe_fused(pipeline, text)
         } else {
-            self.probe_filtered(pipeline, text, false)
+            self.probe_filtered(pipeline, text)
         }
     }
 
@@ -73,13 +80,12 @@ impl Index {
             && text.as_bytes()[..PROBE_BYTES]
                 .iter()
                 .any(|byte| !byte.is_ascii())
-            && let Self::Literal { finder, prefix } = self
-            && !prefix.is_empty()
+            && !self.prefix.is_empty()
         {
-            let needle = finder.needle();
+            let needle = self.finder.needle();
             let mut matched = 0;
             if pipeline.probe_prefix_fused(text, PROBE_BYTES, |bytes| {
-                kmp_consume(needle, prefix, &mut matched, bytes)
+                kmp_consume(needle, &self.prefix, &mut matched, bytes)
             }) == Some(true)
             {
                 return ControlFlow::Break(true);
@@ -91,7 +97,7 @@ impl Index {
     fn probe_delete<'a>(&self, text: &'a str) -> ControlFlow<bool, &'a str> {
         const PROBE_BYTES: usize = 64;
         let text = if text.len() > PROBE_BYTES {
-            let Some((_, suffix, needle)) = self.literal_start(text) else {
+            let Some((_, suffix, needle)) = self.start(text) else {
                 return ControlFlow::Break(false);
             };
             if suffix.len() < needle.len() {
@@ -108,18 +114,13 @@ impl Index {
         } else {
             text
         };
-        self.probe_filtered(Transform::DELETE, text, true)
+        self.probe_filtered(Transform::DELETE, text)
     }
 
-    fn probe_filtered<'a>(
-        &self,
-        pipeline: Transform,
-        text: &'a str,
-        delete: bool,
-    ) -> ControlFlow<bool, &'a str> {
+    fn probe_filtered<'a>(&self, pipeline: Transform, text: &'a str) -> ControlFlow<bool, &'a str> {
         const PROBE_BYTES: usize = 64;
         if pipeline == Transform::NONE {
-            return ControlFlow::Break(self.is_match(text));
+            return ControlFlow::Break(self.finder.find(text.as_bytes()).is_some());
         }
         let text = if pipeline == Transform::NORMALIZE {
             match self.normalize_scan(text) {
@@ -130,51 +131,38 @@ impl Index {
         } else {
             text
         };
-        if pipeline.one_scalar_stage()
-            && text.len() > PROBE_BYTES
-            && let Self::Literal { finder, prefix } = self
-            && !prefix.is_empty()
-        {
-            let needle = finder.needle();
+        if pipeline.one_scalar_stage() && text.len() > PROBE_BYTES && !self.prefix.is_empty() {
+            let needle = self.finder.needle();
             let mut matched = 0;
             if pipeline.probe_prefix(text, PROBE_BYTES, |bytes| {
-                kmp_consume(needle, prefix, &mut matched, bytes)
+                kmp_consume(needle, &self.prefix, &mut matched, bytes)
             }) {
                 return ControlFlow::Break(true);
             }
-            if self.can_chunk_literal(pipeline, text) {
-                return ControlFlow::Break(chunked_find(finder, pipeline, text).is_some());
+            if self.can_chunk(pipeline, text) {
+                return ControlFlow::Break(chunked_find(&self.finder, pipeline, text).is_some());
             }
         }
         // A proven DELETE literal can also match the raw view. If it
         // contains deleted characters the raw companion supplies the proof;
         // otherwise the same occurrence survives in the deleted view.
-        if delete
-            && let Self::Literal { finder, .. } = self
-            && finder.find(text.as_bytes()).is_some()
-        {
+        if pipeline == Transform::DELETE && self.finder.find(text.as_bytes()).is_some() {
             return ControlFlow::Break(true);
         }
         ControlFlow::Continue(text)
     }
 
-    pub(crate) fn can_chunk_literal(&self, pipeline: Transform, text: &str) -> bool {
+    pub(crate) fn can_chunk(&self, pipeline: Transform, text: &str) -> bool {
         pipeline.one_scalar_stage()
             && pipeline != Transform::DELETE
             && text.len() >= 16 * 1024
             && !text.as_bytes()[..64].is_ascii()
-            && matches!(self, Self::Literal { finder, prefix }
-                if !prefix.is_empty() && finder.needle().len() <= MAX_WINDOW_NEEDLE)
+            && !self.prefix.is_empty()
+            && self.finder.needle().len() <= MAX_WINDOW_NEEDLE
     }
 
-    pub(crate) fn chunked_literal_range(
-        &self,
-        pipeline: Transform,
-        text: &str,
-    ) -> Option<Range<usize>> {
-        let Self::Literal { finder, .. } = self else {
-            unreachable!("chunking requires a literal");
-        };
+    pub(crate) fn chunked_range(&self, pipeline: Transform, text: &str) -> Option<Range<usize>> {
+        let finder = &self.finder;
         let hit = chunked_find(finder, pipeline, text)?;
         Some(match hit {
             WindowHit::Direct(range) => range,
@@ -264,7 +252,7 @@ fn kmp_consume(needle: &[u8], prefix: &[usize], matched: &mut usize, bytes: &[u8
     false
 }
 
-pub(super) fn failure_links(needle: &[u8]) -> Vec<usize> {
+fn failure_links(needle: &[u8]) -> Box<[usize]> {
     let mut links = vec![0; needle.len()];
     let mut matched = 0;
     for (i, &byte) in needle.iter().enumerate().skip(1) {
@@ -276,7 +264,7 @@ pub(super) fn failure_links(needle: &[u8]) -> Vec<usize> {
         }
         links[i] = matched;
     }
-    links
+    links.into_boxed_slice()
 }
 
 pub(crate) enum NormalizeScan {
@@ -285,16 +273,14 @@ pub(crate) enum NormalizeScan {
     Resume(usize),
 }
 
-impl Index {
+impl Literal {
     // Search ASCII windows, leaving enough source bytes for a match spanning
     // the first non-ASCII scalar. Resume always points to a UTF-8 boundary.
     pub(crate) fn normalize_scan(&self, text: &str) -> NormalizeScan {
         if text.as_bytes().first().is_some_and(|byte| !byte.is_ascii()) {
             return NormalizeScan::Resume(0);
         }
-        let Self::Literal { finder, .. } = self else {
-            return NormalizeScan::Resume(0);
-        };
+        let finder = &self.finder;
         let needle = finder.needle();
         if !NORMALIZE_ASCII_FOLD_SAFE || needle.is_empty() || needle.len() > 64 {
             return NormalizeScan::Resume(0);

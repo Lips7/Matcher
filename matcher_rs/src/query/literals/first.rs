@@ -5,7 +5,7 @@ use crate::query::Goal;
 use crate::{
     Match,
     compiler::{GeneralRules, Group},
-    search::{Hit, Index, MIN_BLOCK_BYTES, NormalizeScan},
+    search::{Hit, Literal, MIN_BLOCK_BYTES, NormalizeScan},
     views::{Projected, Transform},
 };
 
@@ -27,16 +27,15 @@ fn with_projection<R>(
     })
 }
 
-fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
-    let index = &group.index;
+fn positional_literal_range(group: &Group, index: &Literal, text: &str) -> Option<Range<usize>> {
     let pipeline = group.search_pipeline(text);
     if let Some(token) = group.romanized_token() {
-        let raw = index.first_literal(text);
+        let raw = index.first(text);
         let prefix = raw.as_ref().map_or(text, |span| &text[..span.start]);
         return token.find(prefix).or(raw);
     }
     if pipeline == Transform::NONE {
-        return index.first_literal(text);
+        return index.first(text);
     }
     if pipeline == Transform::NORMALIZE {
         return match index.normalize_scan(text) {
@@ -47,7 +46,7 @@ fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
         };
     }
     if pipeline == Transform::DELETE && text.len() > PREFIX_BYTES {
-        let (base, suffix, needle) = index.literal_start(text)?;
+        let (base, suffix, needle) = index.start(text)?;
         if suffix.as_bytes().starts_with(needle) {
             return Some(base..base + needle.len());
         }
@@ -58,7 +57,7 @@ fn positional_literal_range(group: &Group, text: &str) -> Option<Range<usize>> {
     positional_view_range(index, pipeline, text)
 }
 
-fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Option<Range<usize>> {
+fn positional_view_range(index: &Literal, pipeline: Transform, text: &str) -> Option<Range<usize>> {
     if pipeline.spaced()
         || text.len() <= PREFIX_BYTES
         || (!pipeline.one_scalar_stage() && text.len() < 8 * 1024)
@@ -67,7 +66,7 @@ fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Opti
         // path.
         if pipeline.one_scalar_stage() && pipeline != Transform::VARIANT {
             return pipeline.with_literal_view(text, |view| {
-                let span = index.first_literal(view)?;
+                let span = index.first(view)?;
                 Some(if std::ptr::eq(view, text) {
                     span
                 } else {
@@ -77,32 +76,26 @@ fn positional_view_range(index: &Index, pipeline: Transform, text: &str) -> Opti
             });
         }
         return with_projection(pipeline, text, |view| {
-            index
-                .first_literal(&view.text)
-                .map(|span| view.original(span))
+            index.first(&view.text).map(|span| view.original(span))
         });
     }
     let end = text.floor_char_boundary(PREFIX_BYTES);
     let mut prefix = pipeline.projected(&text[..end]);
-    if let Some(span) = index.first_literal(&prefix.text) {
+    if let Some(span) = index.first(&prefix.text) {
         return Some(prefix.original(span));
     }
-    if pipeline == Transform::DELETE && !index.is_delete_literal_possible(text) {
+    if pipeline == Transform::DELETE && !index.may_match_delete(text) {
         return None;
     }
-    if !prefix.has_identity_offsets() && index.can_chunk_literal(pipeline, text) {
-        return index.chunked_literal_range(pipeline, text);
+    if !prefix.has_identity_offsets() && index.can_chunk(pipeline, text) {
+        return index.chunked_range(pipeline, text);
     }
     if pipeline.one_scalar_stage() {
         prefix.resume_one_stage(pipeline, text, end);
-        index
-            .first_literal(&prefix.text)
-            .map(|span| prefix.original(span))
+        index.first(&prefix.text).map(|span| prefix.original(span))
     } else {
         let view = pipeline.projected(text);
-        index
-            .first_literal(&view.text)
-            .map(|span| view.original(span))
+        index.first(&view.text).map(|span| view.original(span))
     }
 }
 
@@ -236,7 +229,8 @@ impl GeneralRules {
     pub(crate) fn independent_positions(&self, text: &str, output: &mut Vec<Match>) {
         let rules = &self.rules;
         for group in &self.groups {
-            if let Some(range) = positional_literal_range(group, text) {
+            let literal = group.single_literal().expect("independent literal plan");
+            if let Some(range) = positional_literal_range(group, literal, text) {
                 output.extend(group.rules.iter().map(|id| Match {
                     id: rules[id.0].id(),
                     start: range.start,
@@ -287,9 +281,9 @@ impl GeneralRules {
         let rules = &self.rules;
         if let [group] = self.groups.as_slice()
             && group.pipeline == Transform::NONE
-            && group.single_literal_proof()
+            && let Some(literal) = group.single_literal()
         {
-            return group.index.first_literal(text).map(|range| Match {
+            return literal.first(text).map(|range| Match {
                 id: rules[group.rules[0].0].id(),
                 start: range.start,
                 end: range.end,
@@ -320,9 +314,10 @@ impl GeneralRules {
             let text = best.as_ref().map_or(text, |(prior, _)| {
                 group.competing_prefix(text, prior.start, prior.end)
             });
+            let literal = group.single_literal();
             if group.pipeline != Transform::NONE
                 && text.len() >= LONG_PREFIX_THRESHOLD
-                && (!group.single_literal_proof()
+                && (literal.is_none()
                     || (group.pipeline.spaced() && group.romanized_token().is_none())
                     || best.as_ref().is_some_and(|(prior, _)| prior.end <= 1024))
                 && (settled_prefix_literal(group, text, PREFIX_BYTES, &mut best)
@@ -333,9 +328,9 @@ impl GeneralRules {
             {
                 continue;
             }
-            if group.single_literal_proof() {
+            if let Some(literal) = literal {
                 let id = group.rules[0].0;
-                if let Some(range) = positional_literal_range(group, text) {
+                if let Some(range) = positional_literal_range(group, literal, text) {
                     consider_first(&mut best, range, id);
                 }
                 continue;

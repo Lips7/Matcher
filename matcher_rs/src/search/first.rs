@@ -116,9 +116,9 @@ impl Index {
             Self::Prefix(p) => p.index.first(p.patterns(), text),
             Self::Charwise(index) => index.earliest(text),
             Self::Bytewise(index) => index.index.earliest(text),
-            Self::Literal { finder, .. } => finder
-                .find(text.as_bytes())
-                .map(|start| Hit::new(start, start + finder.needle().len(), 0)),
+            Self::Literal(literal) => literal
+                .first(text)
+                .map(|span| Hit::new(span.start, span.end, 0)),
         }
     }
 }

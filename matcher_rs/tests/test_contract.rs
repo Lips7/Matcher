@@ -329,6 +329,26 @@ fn reused_state_does_not_cross_inputs_or_threads() {
 }
 
 #[test]
+fn normalized_literal_crosses_a_chunk_with_an_expanding_scalar() {
+    let text = format!("Ａ{}bﬃ{}", ".".repeat(8188), ".".repeat(9000));
+    let matcher = Matcher::builder()
+        .add_literal(1, Pt::NORMALIZE, "bffi")
+        .add_literal(2, Pt::NORMALIZE, "bffi")
+        .build()
+        .unwrap();
+    assert!(matcher.is_match(&text));
+    let first = matcher.find(&text).unwrap();
+    assert_eq!((first.id, first.start, first.end), (1, 8191, 8195));
+    let mut hits: Vec<_> = matcher
+        .find_all(&text)
+        .into_iter()
+        .map(|hit| (hit.id, hit.start, hit.end))
+        .collect();
+    hits.sort_unstable();
+    assert_eq!(hits, [(1, 8191, 8195), (2, 8191, 8195)]);
+}
+
+#[test]
 fn transformed_literal_probe_and_fallback_agree_with_full_search() {
     for (transform, pattern, original_match, noise) in [
         (Pt::ROMANIZE, "zhong", "中", "無"),

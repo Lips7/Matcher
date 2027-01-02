@@ -1,5 +1,5 @@
 use super::{AnchorPlan, CompiledRule, GeneralRules, Group, GroupPlan, InputPlan, RuleMasks};
-use crate::search::Dfa;
+use crate::search::{Dfa, Index, Literal};
 use crate::{
     syntax::{Parsed, UNCONDITIONAL},
     views::{SharedPrefixes, Transform},
@@ -174,7 +174,7 @@ impl EvaluationPlan {
         if !matches!(self, Self::Literals) {
             return self;
         }
-        if groups.iter().all(Group::single_literal_proof)
+        if groups.iter().all(|g| g.single_literal().is_some())
             && groups.iter().map(|g| g.rules.len()).sum::<usize>() == parsed.len()
         {
             return Self::IndependentLiterals;
@@ -262,6 +262,17 @@ impl Group {
 
     pub(crate) fn local_literal_ids(&self) -> bool {
         !self.has_companion && self.single_posting_literals()
+    }
+
+    #[inline]
+    pub(crate) fn single_literal(&self) -> Option<&Literal> {
+        if self.single_literal_proof()
+            && let Index::Literal(literal) = &self.index
+        {
+            Some(literal)
+        } else {
+            None
+        }
     }
 
     #[inline]

@@ -224,10 +224,12 @@ impl Group {
             return self.any_literal_rule(text).is_some();
         }
         let pipeline = self.search_pipeline(text);
-        match self
-            .index
-            .probe_view(pipeline, text, self.single_literal_proof())
-        {
+        let probe = self
+            .single_literal()
+            .map_or(ControlFlow::Continue(text), |literal| {
+                literal.probe_view(pipeline, text)
+            });
+        match probe {
             ControlFlow::Break(found) => found,
             ControlFlow::Continue(rest) => {
                 pipeline.with_literal_view(rest, |view| self.index.is_match(view))

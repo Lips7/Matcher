@@ -1,7 +1,5 @@
 use std::ops::{ControlFlow, Range};
 
-use memchr::memmem::Finder;
-
 use crate::MatcherError;
 
 mod backend;
@@ -30,8 +28,7 @@ pub(crate) use filter::{Filter, FoldedStarts};
 pub(crate) use first::Hit;
 pub(crate) use impact::Impact;
 pub(crate) use lanes::{IdScan, MAX_OVERLAP_PATTERN, MIN_BLOCK_BYTES, MIN_EVIDENCE_BYTES};
-pub(crate) use literal::NormalizeScan;
-use literal::failure_links;
+pub(crate) use literal::{Literal, NormalizeScan};
 pub(crate) use prefix::{Patterns, PrefixIndex};
 pub(crate) use quads::Quads;
 pub(crate) use split::{SplitIndex, alphabet_boundary};
@@ -40,10 +37,7 @@ pub(crate) use window::Windows;
 pub(crate) use xor::Normalized;
 
 pub(crate) enum Index {
-    Literal {
-        finder: Finder<'static>,
-        prefix: Vec<usize>,
-    },
+    Literal(Literal),
     Automaton {
         index: Backend,
         start: Start,
@@ -223,14 +217,7 @@ impl Index {
         plan: plan::Plan,
     ) -> Result<Self, MatcherError> {
         if let [literal] = literals {
-            return Ok(Self::Literal {
-                finder: Finder::new(literal).into_owned(),
-                prefix: if probe {
-                    failure_links(literal.as_bytes())
-                } else {
-                    Vec::new()
-                },
-            });
+            return Ok(Self::Literal(Literal::new(literal, probe)));
         }
         let selected = match plan {
             plan::Plan::Charwise(suffix) => Charwise::build(literals, suffix).map(Self::Charwise),
@@ -318,7 +305,7 @@ impl Index {
     #[inline]
     pub(crate) fn first_pattern(&self, text: &str) -> Option<usize> {
         match self {
-            Self::Literal { finder, .. } => finder.find(text.as_bytes()).map(|_| 0),
+            Self::Literal(Literal { finder, .. }) => finder.find(text.as_bytes()).map(|_| 0),
             Self::Automaton { index, start, .. } => {
                 let start = start.offset(text)?;
                 index.find(text.as_bytes(), start).map(|hit| hit.pattern)
@@ -331,7 +318,7 @@ impl Index {
 
     pub(crate) fn max_pattern_len(&self) -> usize {
         match self {
-            Self::Literal { finder, .. } => finder.needle().len(),
+            Self::Literal(Literal { finder, .. }) => finder.needle().len(),
             Self::Automaton { max_len, .. } => *max_len,
             Self::Prefix(p) => p.max_len,
             Self::Charwise(index) => index.max_pattern_len(),
@@ -349,7 +336,7 @@ impl Index {
         mut on_hit: impl FnMut(usize, Range<usize>) -> ControlFlow<B>,
     ) -> ControlFlow<B> {
         match self {
-            Self::Literal { finder, .. } => {
+            Self::Literal(Literal { finder, .. }) => {
                 let mut from = 0;
                 while let Some(offset) = finder.find(&text.as_bytes()[from..]) {
                     let start = from + offset;
