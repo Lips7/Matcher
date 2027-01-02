@@ -1,4 +1,4 @@
-use super::{CompiledSegment, LocalRuleIndex, Subscriber};
+use super::{LocalRuleIndex, group::Subscriptions};
 use crate::{search::IdScan, syntax::UNCONDITIONAL};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -25,22 +25,18 @@ impl AnchorPlan {
 }
 
 impl AnchorPlan {
-    pub(super) fn build(
-        rule_count: usize,
-        segments: &[CompiledSegment],
-        postings: &[(&str, Subscriber)],
-        distinct: usize,
-        max_fanout: usize,
-    ) -> Option<Self> {
-        let anchor_limit = max_fanout / Self::MIN_FANOUT;
+    pub(super) fn build(rule_count: usize, subscriptions: &Subscriptions<'_>) -> Option<Self> {
+        let segments = &subscriptions.segments;
+        let distinct = subscriptions.distinct;
+        let anchor_limit = subscriptions.max_fanout / Self::MIN_FANOUT;
         // Every segment owns at least one posting. Anchors need exactly one.
-        if anchor_limit == 0 || postings.len() != segments.len() {
+        if anchor_limit == 0 || !subscriptions.one_posting_per_segment() {
             return None;
         }
         let mut terms = vec![usize::MAX; segments.len()];
         let mut thresholds = Vec::with_capacity(distinct);
         let mut frequency = vec![0usize; distinct];
-        for (term, row) in postings.chunk_by(|a, b| a.0 == b.0).enumerate() {
+        for (term, row) in subscriptions.buckets().enumerate() {
             let threshold = segments[row[0].1.target].threshold;
             thresholds.push(threshold);
             for &(_, posting) in row {

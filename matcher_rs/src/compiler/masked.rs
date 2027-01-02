@@ -1,6 +1,6 @@
 use std::ops::ControlFlow;
 
-use super::{CompiledRule, CompiledSegment, Subscriber};
+use super::{CompiledRule, group::Subscriptions};
 use crate::{
     search::Index,
     syntax::{UNCONDITIONAL, boundary},
@@ -581,12 +581,12 @@ impl RuleMasks {
     pub(super) fn build(
         rules: &[usize],
         metadata: &[CompiledRule],
-        segments: &[CompiledSegment],
-        postings: &[(&str, Subscriber)],
-        distinct: usize,
+        subscriptions: &Subscriptions<'_>,
         direct: bool,
         scoped: bool,
     ) -> Option<Self> {
+        let segments = &subscriptions.segments;
+        let distinct = subscriptions.distinct;
         let n = rules.len();
         if n > u64::BITS as usize {
             return None;
@@ -622,7 +622,7 @@ impl RuleMasks {
             !direct && n == metadata.len() && distinct <= super::input::MAX_TABLE_POSTINGS;
         let mut patterns = Vec::with_capacity(distinct);
         let mut edges = Vec::new();
-        for row in postings.chunk_by(|a, b| a.0 == b.0) {
+        for row in subscriptions.buckets() {
             let guarded = row.iter().any(|(_, sub)| sub.guard() != UNCONDITIONAL);
             if guarded && !scoped && !guarded_view {
                 return None;
