@@ -132,7 +132,7 @@ impl GeneralRules {
         }
         if self.literal_queries() {
             LITERAL_BITS.with_borrow_mut(|bits| self.all_literals(text, bits, output));
-        } else {
+        } else if !self.guarded_ids(text, output) {
             SCRATCH.with_borrow_mut(|scratch| self.all(text, scratch, output));
         }
     }

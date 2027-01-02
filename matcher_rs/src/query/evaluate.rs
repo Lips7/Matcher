@@ -143,6 +143,37 @@ impl GeneralRules {
         scratch.ids.matching_indices(self).next()
     }
 
+    // One spelling supplies every guard. No per-document facts are needed.
+    pub(super) fn guarded_ids(&self, text: &str, output: &mut Vec<RuleId>) -> bool {
+        let [group] = self.groups.as_slice() else {
+            return false;
+        };
+        let Some((literal, guards)) = group.guarded_single_literal() else {
+            return false;
+        };
+        let view = group.pipeline.apply(text);
+        let mut classes = 0;
+        for span in literal.occurrences(&view) {
+            classes |= boundary::class(&view, &span);
+            if classes & BOTH_EDGES != 0 {
+                output.extend(group.rules.iter().map(|&rule| self.rules[rule.0].id()));
+                return true;
+            }
+        }
+        if classes == 0 {
+            return true;
+        }
+        output.extend(
+            group
+                .rules
+                .iter()
+                .zip(guards)
+                .filter(|(_, guard)| *guard & classes != 0)
+                .map(|(&rule, _)| self.rules[rule.0].id()),
+        );
+        true
+    }
+
     pub(crate) fn all(&self, text: &str, scratch: &mut Scratch, output: &mut Vec<RuleId>) {
         let rules = &self.rules;
         if let Some(ids) = self.mask_indices(text, scratch, false) {
@@ -179,31 +210,6 @@ impl GeneralRules {
             if let Some(hit) = hit {
                 output.push(hit.id);
             }
-            return;
-        }
-        if let [group] = self.groups.as_slice()
-            && let Some((literal, guards)) = group.guarded_single_literal()
-        {
-            let view = group.pipeline.apply(text);
-            let mut classes = 0;
-            for span in literal.occurrences(&view) {
-                classes |= boundary::class(&view, &span);
-                if classes & BOTH_EDGES != 0 {
-                    output.extend(group.rules.iter().map(|&rule| rules[rule.0].id()));
-                    return;
-                }
-            }
-            if classes == 0 {
-                return;
-            }
-            output.extend(
-                group
-                    .rules
-                    .iter()
-                    .zip(guards)
-                    .filter(|(_, guard)| *guard & classes != 0)
-                    .map(|(&rule, _)| rules[rule.0].id()),
-            );
             return;
         }
         // The table fully resolves this view. No scratch fact list needs
